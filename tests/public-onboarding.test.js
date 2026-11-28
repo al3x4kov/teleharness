@@ -26,17 +26,39 @@ test("repo root has no zero-byte stub html files", () => {
   assert.equal(existsSync(path.join(ROOT, "settings.html")), false, "settings.html stub should be removed");
 });
 
-test("Dockerfile, .dockerignore, docker-compose.yml and render.yaml exist and match healthz/demo/selfhosted contracts", () => {
+test("multi-stage Dockerfile, ops/docker/*, .dockerignore, docker-compose.yml and render.yaml match full parity contracts", () => {
   const dockerfile = readFileSync(path.join(ROOT, "Dockerfile"), "utf8");
-  assert.match(dockerfile, /^FROM node:22-slim/m);
+  assert.match(dockerfile, /^FROM node:22-slim AS lite/m);
+  assert.match(dockerfile, /^FROM lite AS full/m);
+  assert.match(dockerfile, /^FROM node:22-slim AS opencode/m);
+  assert.match(dockerfile, /^FROM debian:bookworm-slim AS temporal-server/m);
+  assert.match(dockerfile, /^FROM python:3\.12-slim AS temporal-worker/m);
+  assert.match(dockerfile, /^FROM lite AS runtime/m, "default final stage must stay lite for fast demo/Render builds");
   assert.match(dockerfile, /TELEHARNESS_DEMO=1/);
   assert.match(dockerfile, /TELEHARNESS_DATA_DIR=\/data/);
   assert.match(dockerfile, /TELEHARNESS_HOME=\/workspace/);
   assert.match(dockerfile, /TELEHARNESS_FILE_ROOTS=\/workspace/);
+  assert.match(dockerfile, /HOME=\/data\/home/);
+  assert.match(dockerfile, /@anthropic-ai\/claude-code/);
+  assert.match(dockerfile, /@openai\/codex/);
+  assert.match(dockerfile, /piper-tts/);
+  assert.match(dockerfile, /sherpa-onnx/);
   assert.match(dockerfile, /VOLUME \["\/data"\]/);
   assert.match(dockerfile, /chown -R node:node \/app \/data \/workspace/);
   assert.match(dockerfile, /\/teleharness\/api\/healthz/);
   assert.match(dockerfile, /USER node/);
+
+  for (const rel of [
+    "ops/docker/entrypoint.sh",
+    "ops/docker/opencode-entrypoint.sh",
+    "ops/docker/opencode.json",
+    "ops/docker/postgres-init.sql",
+    "ops/docker/temporal-worker-entrypoint.sh",
+    "ops/docker/voice-init.sh",
+    "ops/docker/Caddyfile",
+  ]) {
+    assert.ok(existsSync(path.join(ROOT, rel)), `${rel} must exist`);
+  }
 
   const dockerignore = readFileSync(path.join(ROOT, ".dockerignore"), "utf8");
   assert.match(dockerignore, /^docs$/m);
@@ -45,16 +67,25 @@ test("Dockerfile, .dockerignore, docker-compose.yml and render.yaml exist and ma
   const compose = readFileSync(path.join(ROOT, "docker-compose.yml"), "utf8");
   assert.match(compose, /TELEHARNESS_DEMO:\s*"1"/);
   assert.match(compose, /TELEHARNESS_COOKIE_NAME:\s*"teleharness_t_demo"/);
-  assert.match(compose, /profiles:\s*\["selfhosted"\]/);
+  assert.match(compose, /profiles:\s*\["selfhosted",\s*"full"\]/);
   assert.match(compose, /PORT:\s*"4170"/);
   assert.match(compose, /TELEHARNESS_DATA_DIR:\s*"\/data"/);
   assert.match(compose, /TELEHARNESS_HOME:\s*"\/workspace"/);
-  assert.match(compose, /host\.docker\.internal:4196/);
+  assert.match(compose, /http:\/\/opencode:4196/);
   assert.doesNotMatch(compose, /:4096/, "docker-compose.yml must not reference legacy opencode 1.x port :4096");
   assert.match(compose, /TELEHARNESS_OC_API:/);
   assert.match(compose, /TELEHARNESS_OC_PASSWORD:/);
   assert.match(compose, /TELEHARNESS_ADMIN_TOKEN:/);
+  assert.match(compose, /TELEHARNESS_TEMPORAL_PIPELINES:/);
+  assert.match(compose, /TELEHARNESS_TEMPORAL_MODEL_SOCKET:\s*"\/data\/temporal-private\/worker\.sock"/);
   assert.match(compose, /teleharness-data:\/data/);
+  assert.match(compose, /teleharness-workspace:\/workspace/);
+  assert.match(compose, /^\s+opencode:/m);
+  assert.match(compose, /^\s+postgres:/m);
+  assert.match(compose, /^\s+temporal:/m);
+  assert.match(compose, /^\s+temporal-worker:/m);
+  assert.match(compose, /^\s+voice-init:/m);
+  assert.match(compose, /^\s+caddy:/m);
 
   const render = readFileSync(path.join(ROOT, "render.yaml"), "utf8");
   assert.match(render, /runtime:\s*docker/);
@@ -62,15 +93,18 @@ test("Dockerfile, .dockerignore, docker-compose.yml and render.yaml exist and ma
   assert.match(render, /TELEHARNESS_DEMO/);
 });
 
-test("CI and npm publish workflows exist with full docker from-scratch smoke and npm publish steps", () => {
+test("CI and npm publish workflows exist with full docker E2E stack checks and npm publish steps", () => {
   const ci = readFileSync(path.join(ROOT, ".github/workflows/ci.yml"), "utf8");
   assert.match(ci, /^\s+docker:/m);
+  assert.match(ci, /bash -n ops\/docker\/\*\.sh/);
   assert.match(ci, /docker compose config --quiet/);
-  assert.match(ci, /docker compose --profile selfhosted up -d teleharness/);
-  assert.match(ci, /docker compose --profile selfhosted restart teleharness/);
-  assert.match(ci, /PORT=10000/);
+  assert.match(ci, /docker compose --profile selfhosted config --quiet/);
   assert.match(ci, /\/teleharness\/api\/auth\/login/);
   assert.match(ci, /\/teleharness\/api\/healthz/);
+  assert.match(ci, /\/teleharness\/api\/git\/status/);
+  assert.match(ci, /\/teleharness\/api\/voice\/norm/);
+  assert.match(ci, /\/teleharness\/api\/temporal\/runs/);
+  assert.match(ci, /PORT=10000/);
 
   const pub = readFileSync(path.join(ROOT, ".github/workflows/publish-npm.yml"), "utf8");
   assert.match(pub, /npm publish --access public/);
@@ -84,6 +118,10 @@ test("EN and RU desktop demo GIFs exist, are non-empty and under 3 MB, and READM
     const size = statSync(abs).size;
     assert.ok(size > 100_000, `${rel} looks too small (${size} bytes)`);
     assert.ok(size < 3 * 1024 * 1024, `${rel} exceeds 3 MB budget (${size} bytes)`);
+  }
+
+  for (const rel of ["docs/docker.md", "docs/docker.ru.md"]) {
+    assert.ok(existsSync(path.join(ROOT, rel)), `${rel} must exist`);
   }
 
   const pkg = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8"));

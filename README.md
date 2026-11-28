@@ -115,7 +115,7 @@ Checks Node, stores state in `~/.teleharness`, serves the prebuilt UI bundle (or
 <summary><b>macOS / Linux</b></summary>
 
 ```bash
-git clone --branch v2.13.3 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.14.0 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci && npm run build
 
@@ -133,7 +133,7 @@ claude setup-token                 # put token into .env as CLAUDE_CODE_OAUTH_TO
 <summary><b>Windows (PowerShell)</b></summary>
 
 ```powershell
-git clone --branch v2.13.3 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.14.0 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci; npm run build
 
@@ -151,16 +151,16 @@ node server.js                     # → http://127.0.0.1:4170/teleharness/
 </details>
 
 <details>
-<summary><b>Docker (self-hosted profile)</b></summary>
+<summary><b>Docker (full self-hosted stack)</b></summary>
 
 ```bash
-git clone https://github.com/al3x4kov/teleharness.git && cd teleharness
-docker compose --profile selfhosted up -d teleharness
+git clone --branch v2.14.0 https://github.com/al3x4kov/teleharness.git && cd teleharness
+docker compose --profile selfhosted up -d --build
 docker compose --profile selfhosted logs teleharness | grep -i "admin token"
-# → http://127.0.0.1:4170/teleharness/
+# → http://127.0.0.1:4170/teleharness/  (Temporal UI: http://127.0.0.1:8233)
 ```
 
-State persists in the `teleharness-data` volume (`/data`); mount local repos to `/workspace` and pass `TELEHARNESS_UPSTREAM` / `TELEHARNESS_OC_PASSWORD` for OpenCode 2.x on the host. Full Docker notes (Linux vs macOS/Windows host access, local CLIs): [`docs/installation.md#docker`](docs/installation.md#docker-demo--self-hosted).
+Includes Claude Code CLI, Codex CLI, bundled OpenCode 2.x server, Git/Worktrees, `gh`, offline Voice runtime (Piper TTS + GigaAM v2 STT), and Temporal durable pipelines with PostgreSQL ledger. Engine logins (`claude login`, `codex login`, `gh auth login`) persist in `/data/home`. Optional: `--profile voice-init` (download voice models), `--profile tls` (Caddy HTTPS), `INSTALL_RENDER=1` (LibreOffice + Chromium). Full guide: [`docs/docker.md`](docs/docker.md).
 </details>
 
 > [!NOTE]

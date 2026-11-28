@@ -1,12 +1,24 @@
-# Teleharness — desktop web control room (with optional mobile PWA) for AI coding CLIs.
-# Runs in instant demo mode by default (TELEHARNESS_DEMO=1).
-# For self-hosted usage: set TELEHARNESS_DEMO=0, mount a persistent volume at /data,
-# and optionally mount your project repositories at /workspace.
-FROM node:22-slim
+# syntax=docker/dockerfile:1.7
+# Teleharness — multi-stage Docker image (linux/amd64 & linux/arm64).
+#
+# Targets:
+#   lite (default)    Fast demo / Render Blueprint image (~280 MB, Node 22 + git + built UI)
+#   full              Full self-hosted portal: Claude Code, Codex, OpenCode 2.x CLI, Temporal CLI,
+#                     Git/Worktrees, GitHub CLI (gh), ripgrep, jq, local Voice runtime (Piper + GigaAM),
+#                     persistent HOME=/data/home, and optional LibreOffice+Chromium document renderer.
+#   opencode          Dedicated OpenCode 2.x server (opencode serve on :4196 with Basic auth).
+#   temporal-server   Lightweight Temporal dev/single-node server with SQLite persistence & Web UI (:8233).
+#   temporal-worker   Python 3.12 Temporal pipeline worker sharing UID 1000 and /data Unix socket.
+
+# -----------------------------------------------------------------------------
+# 1. lite — fast demo & PaaS (Render) image
+# -----------------------------------------------------------------------------
+FROM node:22-slim AS lite
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends git ca-certificates \
-  && rm -rf /var/lib/apt/lists/*
+  && rm -rf /var/lib/apt/lists/* \
+  && git config --system safe.directory "*"
 
 WORKDIR /app
 
@@ -26,7 +38,9 @@ COPY src ./src
 COPY build.mjs server.js .env.example LICENSE README.md SECURITY.md ./
 
 RUN npm run build \
-  && mkdir -p /data /workspace \
+  && chmod +x /app/bin/teleharness.mjs /app/ops/docker/*.sh \
+  && mkdir -p /data /data/home /data/temporal-private /workspace \
+  && chmod 700 /data/temporal-private \
   && chown -R node:node /app /data /workspace
 
 USER node
@@ -46,7 +60,217 @@ ENV NODE_ENV=production \
 EXPOSE 4180
 VOLUME ["/data"]
 
-HEALTHCHECK --interval=15s --timeout=5s --start-period=5s --retries=3 \
+HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=4 \
   CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 4180) + '/teleharness/api/healthz').then((r) => (r.status === 200 || r.status === 503 ? r.json() : Promise.reject(r.status))).then((j) => process.exit(j && typeof j.version === 'string' ? 0 : 1)).catch(() => process.exit(1))"
 
-CMD ["node", "bin/teleharness.mjs"]
+ENTRYPOINT ["/app/ops/docker/entrypoint.sh"]
+CMD []
+
+# -----------------------------------------------------------------------------
+# 2. full — self-hosted portal with all CLI engines, tools, voice & optional render
+# -----------------------------------------------------------------------------
+FROM lite AS full
+
+ARG TARGETARCH
+ARG OPENCODE_VERSION=2.2.6
+ARG TEMPORAL_CLI_VERSION=1.10.1
+ARG INSTALL_VOICE=1
+ARG INSTALL_RENDER=0
+
+USER root
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+    curl \
+    jq \
+    ripgrep \
+    openssh-client \
+    gh \
+    python3 \
+    python3-venv \
+    python3-pip \
+    bzip2 \
+    xz-utils \
+  && rm -rf /var/lib/apt/lists/*
+
+# Install Claude Code CLI & OpenAI Codex CLI globally
+RUN npm install -g @anthropic-ai/claude-code @openai/codex \
+  && npm cache clean --force
+
+# Install OpenCode 2.x CLI and Temporal CLI for amd64 / arm64
+RUN set -eux; \
+    arch="${TARGETARCH:-amd64}"; \
+    case "$arch" in \
+      amd64) oc_arch="x64"; tc_arch="amd64" ;; \
+      arm64) oc_arch="arm64"; tc_arch="arm64" ;; \
+      *) echo "Unsupported TARGETARCH: $arch" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL "https://github.com/anomalyco/opencode/releases/download/v${OPENCODE_VERSION}/opencode-linux-${oc_arch}.tar.gz" \
+      | tar -xz -C /usr/local/bin opencode; \
+    chmod +x /usr/local/bin/opencode; \
+    curl -fsSL "https://github.com/temporalio/cli/releases/download/v${TEMPORAL_CLI_VERSION}/temporal_cli_${TEMPORAL_CLI_VERSION}_linux_${tc_arch}.tar.gz" \
+      | tar -xz -C /usr/local/bin temporal; \
+    chmod +x /usr/local/bin/temporal
+
+# Optional offline local voice runtime (Piper TTS + GigaAM v2 STT via sherpa-onnx)
+RUN if [ "$INSTALL_VOICE" = "1" ]; then \
+      mkdir -p /opt/teleharness \
+      && python3 -m venv /opt/teleharness/voice-venv \
+      && /opt/teleharness/voice-venv/bin/pip install --no-cache-dir piper-tts sherpa-onnx numpy; \
+    fi
+
+# Optional document preview renderer (LibreOffice + Chromium + teleharness-render wrapper)
+RUN if [ "$INSTALL_RENDER" = "1" ]; then \
+      apt-get update \
+      && apt-get install -y --no-install-recommends \
+        libreoffice-core \
+        libreoffice-writer \
+        libreoffice-impress \
+        libreoffice-calc \
+        poppler-utils \
+        fonts-dejavu-core \
+        fonts-liberation \
+        chromium \
+      && rm -rf /var/lib/apt/lists/* \
+      && printf '#!/usr/bin/env bash\nexec python3 -I /app/ops/render/teleharness_render.py --root /workspace "$@"\n' > /usr/local/bin/teleharness-render \
+      && chmod +x /usr/local/bin/teleharness-render; \
+    fi
+
+RUN mkdir -p /data/home /data/voice/models /data/temporal-private /opt/teleharness \
+  && chmod 700 /data/temporal-private \
+  && chown -R node:node /data /workspace /opt/teleharness
+
+USER node
+
+ENV HOME=/data/home \
+    PORT=4170 \
+    TELEHARNESS_DEMO=0 \
+    TELEHARNESS_OC_API=v2 \
+    TELEHARNESS_VOICE=1 \
+    TELEHARNESS_VOICE_PYTHON=/opt/teleharness/voice-venv/bin/python3 \
+    TELEHARNESS_VOICE_MODELS=/data/voice/models \
+    TELEHARNESS_TEMPORAL_CLI=/usr/local/bin/temporal \
+    TELEHARNESS_TEMPORAL_MODEL_SOCKET=/data/temporal-private/worker.sock \
+    TELEHARNESS_RENDER_CHROMIUM=/usr/bin/chromium
+
+EXPOSE 4170
+
+# -----------------------------------------------------------------------------
+# 3. opencode — dedicated OpenCode 2.x server container
+# -----------------------------------------------------------------------------
+FROM node:22-slim AS opencode
+
+ARG TARGETARCH
+ARG OPENCODE_VERSION=2.2.6
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+    git \
+    ca-certificates \
+    curl \
+    jq \
+    ripgrep \
+    openssh-client \
+    python3 \
+  && rm -rf /var/lib/apt/lists/* \
+  && git config --system safe.directory "*"
+
+RUN set -eux; \
+    arch="${TARGETARCH:-amd64}"; \
+    case "$arch" in \
+      amd64) oc_arch="x64" ;; \
+      arm64) oc_arch="arm64" ;; \
+      *) echo "Unsupported TARGETARCH: $arch" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL "https://github.com/anomalyco/opencode/releases/download/v${OPENCODE_VERSION}/opencode-linux-${oc_arch}.tar.gz" \
+      | tar -xz -C /usr/local/bin opencode; \
+    chmod +x /usr/local/bin/opencode
+
+WORKDIR /workspace
+
+COPY ops/docker/opencode.json /app/ops/docker/opencode.json
+COPY ops/docker/opencode-entrypoint.sh /app/ops/docker/opencode-entrypoint.sh
+COPY ops/opencode/skills /app/ops/opencode/skills
+COPY ops/opencode/prompts /app/ops/opencode/prompts
+
+RUN chmod +x /app/ops/docker/opencode-entrypoint.sh \
+  && mkdir -p /data /data/opencode /workspace \
+  && chown -R node:node /app /data /workspace
+
+USER node
+
+ENV OPENCODE_PORT=4196 \
+    OPENCODE_DATA_ROOT=/data/opencode
+
+EXPOSE 4196
+
+HEALTHCHECK --interval=10s --timeout=5s --start-period=5s --retries=6 \
+  CMD bash -c 'pw="${OPENCODE_SERVER_PASSWORD:-$(tr -d "\r\n" < /data/oc2-password 2>/dev/null || true)}"; curl -fsS --max-time 3 -u "opencode:$pw" "http://127.0.0.1:${OPENCODE_PORT:-4196}/api/info" >/dev/null'
+
+ENTRYPOINT ["/app/ops/docker/opencode-entrypoint.sh"]
+
+# -----------------------------------------------------------------------------
+# 4. temporal-server — lightweight single-node Temporal with SQLite & Web UI
+# -----------------------------------------------------------------------------
+FROM debian:bookworm-slim AS temporal-server
+
+ARG TARGETARCH
+ARG TEMPORAL_CLI_VERSION=1.10.1
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ca-certificates curl \
+  && rm -rf /var/lib/apt/lists/*
+
+RUN set -eux; \
+    arch="${TARGETARCH:-amd64}"; \
+    case "$arch" in \
+      amd64) tc_arch="amd64" ;; \
+      arm64) tc_arch="arm64" ;; \
+      *) echo "Unsupported TARGETARCH: $arch" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL "https://github.com/temporalio/cli/releases/download/v${TEMPORAL_CLI_VERSION}/temporal_cli_${TEMPORAL_CLI_VERSION}_linux_${tc_arch}.tar.gz" \
+      | tar -xz -C /usr/local/bin temporal; \
+    chmod +x /usr/local/bin/temporal \
+    && useradd -u 1000 -m -s /bin/sh temporal \
+    && mkdir -p /data/temporal \
+    && chown -R 1000:1000 /data/temporal
+
+USER 1000
+
+ENV TEMPORAL_NAMESPACE=teleharness
+
+EXPOSE 7233 8233
+VOLUME ["/data/temporal"]
+
+HEALTHCHECK --interval=10s --timeout=5s --start-period=5s --retries=6 \
+  CMD temporal operator namespace describe "${TEMPORAL_NAMESPACE:-teleharness}" --address 127.0.0.1:7233 >/dev/null 2>&1 || exit 1
+
+CMD ["sh", "-c", "exec temporal server start-dev --ip 0.0.0.0 --port 7233 --ui-port 8233 --namespace ${TEMPORAL_NAMESPACE:-teleharness} --db-filename /data/temporal/temporal.db"]
+
+# -----------------------------------------------------------------------------
+# 5. temporal-worker — Python 3.12 pipeline worker (UID 1000 matches node)
+# -----------------------------------------------------------------------------
+FROM python:3.12-slim AS temporal-worker
+
+RUN useradd -u 1000 -m -s /bin/bash node \
+  && mkdir -p /app /data \
+  && chown -R 1000:1000 /app /data
+
+WORKDIR /app
+
+COPY worker/temporal/requirements.txt /app/worker/temporal/requirements.txt
+RUN pip install --no-cache-dir -r /app/worker/temporal/requirements.txt
+
+COPY worker/temporal /app/worker/temporal
+COPY ops/docker/temporal-worker-entrypoint.sh /app/ops/docker/temporal-worker-entrypoint.sh
+RUN chmod +x /app/ops/docker/temporal-worker-entrypoint.sh \
+  && chown -R 1000:1000 /app
+
+USER 1000
+
+ENTRYPOINT ["/app/ops/docker/temporal-worker-entrypoint.sh"]
+
+# -----------------------------------------------------------------------------
+# Default final stage = lite (keeps `docker build .` and Render Blueprint fast)
+# -----------------------------------------------------------------------------
+FROM lite AS runtime

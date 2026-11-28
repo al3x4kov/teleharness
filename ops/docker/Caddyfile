@@ -1,0 +1,15 @@
+# Teleharness HTTPS reverse proxy (--profile tls)
+# Set TELEHARNESS_DOMAIN in .env:
+#   - public domain (e.g. teleharness.example.com) -> automatic Let's Encrypt TLS
+#   - localhost or LAN/Tailscale host              -> local internal TLS
+{$TELEHARNESS_DOMAIN:localhost} {
+	redir / /teleharness/ 302
+
+	reverse_proxy teleharness:4170 {
+		# Required for Server-Sent Events (/teleharness/api/events)
+		flush_interval -1
+		header_up Host {host}
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+}

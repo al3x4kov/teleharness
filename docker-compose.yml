@@ -1,14 +1,36 @@
-# Try Teleharness in 10 seconds (synthetic demo, no engines or API keys needed):
-#   docker compose up
-#   → http://127.0.0.1:4180/teleharness/  (login token: demo-demo-demo-demo)
+# Teleharness Docker Compose
 #
-# Self-hosted mode (persists state in the teleharness-data volume, connects to upstream engines):
-#   docker compose --profile selfhosted up -d teleharness
-#   docker compose --profile selfhosted logs teleharness | grep -i "admin token"
-#   → http://127.0.0.1:4170/teleharness/
+# 1) Instant interactive demo (no engines or API keys needed):
+#      docker compose up -d
+#      -> http://127.0.0.1:4180/teleharness/  (token: demo-demo-demo-demo)
+#
+# 2) Full self-hosted stack (Portal + Claude/Codex/ACP + OpenCode 2.x + Git/Worktrees
+#    + Temporal Pipelines + PostgreSQL ledger + Voice runtime):
+#      docker compose --profile selfhosted up -d
+#      docker compose --profile selfhosted logs teleharness | grep -i "admin token"
+#      -> http://127.0.0.1:4170/teleharness/  (Portal)
+#      -> http://127.0.0.1:8233/              (Temporal Web UI)
+#    (alias: `--profile full` starts the exact same stack)
+#
+# 3) Optional offline voice models (Piper TTS + GigaAM v2 STT):
+#      docker compose --profile voice-init run --rm voice-init
+#
+# 4) Optional HTTPS reverse proxy (for phone Safari mic, Web Push, QR pairing):
+#      TELEHARNESS_DOMAIN=teleharness.example.com docker compose --profile selfhosted --profile tls up -d
+#
+# 5) Optional document preview renderer (LibreOffice + Chromium):
+#      INSTALL_RENDER=1 docker compose --profile selfhosted up -d --build
+#
+# Full guide: docs/docker.md (RU: docs/docker.ru.md)
+
 services:
+  # ---------------------------------------------------------------------------
+  # Instant demo sandbox (default)
+  # ---------------------------------------------------------------------------
   demo:
-    build: .
+    build:
+      context: .
+      target: lite
     ports:
       - "${DEMO_PORT:-${PORT:-4180}}:4180"
     environment:
@@ -19,32 +41,217 @@ services:
       TELEHARNESS_COOKIE_NAME: "teleharness_t_demo"
     restart: unless-stopped
 
+  # ---------------------------------------------------------------------------
+  # Full self-hosted portal (Claude Code, Codex, ACP, Git/Worktrees, Voice, Temporal)
+  # ---------------------------------------------------------------------------
   teleharness:
-    build: .
-    profiles: ["selfhosted"]
+    build:
+      context: .
+      target: full
+      args:
+        INSTALL_VOICE: "${INSTALL_VOICE:-1}"
+        INSTALL_RENDER: "${INSTALL_RENDER:-0}"
+    profiles: ["selfhosted", "full"]
+    depends_on:
+      opencode:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      temporal:
+        condition: service_healthy
     ports:
       - "${SELFHOSTED_PORT:-4170}:4170"
     environment:
       PORT: "4170"
+      HOME: "/data/home"
       TELEHARNESS_LISTEN_HOST: "0.0.0.0"
       TELEHARNESS_DEMO: "0"
       TELEHARNESS_DATA_DIR: "/data"
       TELEHARNESS_HOME: "/workspace"
       TELEHARNESS_TENANT_HOME: "/data/tenants"
       TELEHARNESS_TENANT_VAULT: "/data/tenants-vault"
-      TELEHARNESS_FILE_ROOTS: "/workspace"
-      TELEHARNESS_UPSTREAM: "${TELEHARNESS_UPSTREAM:-http://host.docker.internal:4196}"
-      TELEHARNESS_OC_API: "${TELEHARNESS_OC_API:-v2}"
-      TELEHARNESS_OC_PASSWORD: "${TELEHARNESS_OC_PASSWORD:-}"
+      TELEHARNESS_FILE_ROOTS: "${TELEHARNESS_FILE_ROOTS:-/workspace}"
       TELEHARNESS_ADMIN_TOKEN: "${TELEHARNESS_ADMIN_TOKEN:-}"
       TELEHARNESS_PUBLIC_URL: "${TELEHARNESS_PUBLIC_URL:-}"
+      # OpenCode 2.x upstream (defaults to the bundled opencode container; override to use a host server)
+      TELEHARNESS_OC_API: "${TELEHARNESS_OC_API:-v2}"
+      TELEHARNESS_UPSTREAM: "${TELEHARNESS_UPSTREAM:-http://opencode:4196}"
+      TELEHARNESS_OC_PASSWORD: "${TELEHARNESS_OC_PASSWORD:-}"
+      # Engine credentials & optional proxy (or sign in interactively via `docker compose exec teleharness ...`)
+      CLAUDE_CODE_OAUTH_TOKEN: "${CLAUDE_CODE_OAUTH_TOKEN:-}"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      GOOGLE_API_KEY: "${GOOGLE_API_KEY:-}"
+      ZHIPU_API_KEY: "${ZHIPU_API_KEY:-}"
+      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
+      GH_TOKEN: "${GH_TOKEN:-}"
+      HTTP_PROXY: "${HTTP_PROXY:-}"
+      HTTPS_PROXY: "${HTTPS_PROXY:-}"
+      NO_PROXY: "${NO_PROXY:-localhost,127.0.0.1,opencode,temporal,postgres}"
+      # Local offline voice runtime (download models with `--profile voice-init`)
+      TELEHARNESS_VOICE: "${TELEHARNESS_VOICE:-1}"
+      TELEHARNESS_VOICE_PYTHON: "/opt/teleharness/voice-venv/bin/python3"
+      TELEHARNESS_VOICE_MODELS: "/data/voice/models"
+      # Temporal durable pipelines
+      TELEHARNESS_TEMPORAL_PIPELINES: "${TELEHARNESS_TEMPORAL_PIPELINES:-1}"
+      TELEHARNESS_TEMPORAL_CLI: "/usr/local/bin/temporal"
+      TELEHARNESS_TEMPORAL_ADDRESS: "${TELEHARNESS_TEMPORAL_ADDRESS:-temporal:7233}"
+      TELEHARNESS_TEMPORAL_NAMESPACE: "${TELEHARNESS_TEMPORAL_NAMESPACE:-teleharness}"
+      TELEHARNESS_TEMPORAL_QUEUE: "${TELEHARNESS_TEMPORAL_QUEUE:-teleharness-pipeline-v1}"
+      TELEHARNESS_TEMPORAL_LEDGER: "${TELEHARNESS_TEMPORAL_LEDGER:-postgres}"
+      TELEHARNESS_TEMPORAL_MODEL_SOCKET: "/data/temporal-private/worker.sock"
+      TELEHARNESS_TEMPORAL_MODELS: "${TELEHARNESS_TEMPORAL_MODELS:-claude,codex,acp,opencode}"
+      TELEHARNESS_TEMPORAL_SUBSCRIPTION_ATTESTED: "${TELEHARNESS_TEMPORAL_SUBSCRIPTION_ATTESTED:-1}"
+      TELEHARNESS_TEMPORAL_UI_URL: "${TELEHARNESS_TEMPORAL_UI_URL:-http://127.0.0.1:8233}"
+      TELEHARNESS_TEMPORAL_COMMAND_ROOTS: "${TELEHARNESS_TEMPORAL_COMMAND_ROOTS:-/workspace}"
     volumes:
       - teleharness-data:/data
-      # Optionally mount your local repositories into the portal workspace:
-      # - ./workspace:/workspace
+      - teleharness-workspace:/workspace
+      # To mount your existing host projects instead, use docker-compose.override.yml (see docs/docker.md)
+      # Optional: reuse existing host CLI logins instead of running login inside the container:
+      # - ${HOME}/.claude:/data/home/.claude
+      # - ${HOME}/.codex:/data/home/.codex
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
 
+  # ---------------------------------------------------------------------------
+  # OpenCode 2.x server (bundled upstream for self-hosted Teleharness)
+  # ---------------------------------------------------------------------------
+  opencode:
+    build:
+      context: .
+      target: opencode
+    profiles: ["selfhosted", "full"]
+    environment:
+      OPENCODE_PORT: "4196"
+      OPENCODE_SERVER_PASSWORD: "${TELEHARNESS_OC_PASSWORD:-}"
+      OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX: "${OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX:-65536}"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      GOOGLE_API_KEY: "${GOOGLE_API_KEY:-}"
+      ZHIPU_API_KEY: "${ZHIPU_API_KEY:-}"
+      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
+      HTTP_PROXY: "${HTTP_PROXY:-}"
+      HTTPS_PROXY: "${HTTPS_PROXY:-}"
+      NO_PROXY: "${NO_PROXY:-localhost,127.0.0.1,teleharness,temporal,postgres}"
+    volumes:
+      - teleharness-data:/data
+      - teleharness-opencode:/data/opencode
+      - teleharness-workspace:/workspace
+      # To mount your existing host projects instead, use docker-compose.override.yml (see docs/docker.md)
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # PostgreSQL ledger for Temporal pipeline permits & idempotency
+  # ---------------------------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["selfhosted", "full"]
+    environment:
+      POSTGRES_DB: "${TELEHARNESS_PG_DB:-teleharness}"
+      POSTGRES_USER: "${TELEHARNESS_PG_USER:-teleharness}"
+      POSTGRES_PASSWORD: "${TELEHARNESS_PG_PASSWORD:-teleharness_local_pg}"
+    volumes:
+      - teleharness-pg:/var/lib/postgresql/data
+      - ./ops/docker/postgres-init.sql:/docker-entrypoint-initdb.d/01-teleharness.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${TELEHARNESS_PG_USER:-teleharness} -d ${TELEHARNESS_PG_DB:-teleharness}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Temporal single-node server (SQLite persistence + built-in Web UI on :8233)
+  # ---------------------------------------------------------------------------
+  temporal:
+    build:
+      context: .
+      target: temporal-server
+    profiles: ["selfhosted", "full"]
+    ports:
+      - "127.0.0.1:${TEMPORAL_UI_PORT:-8233}:8233"
+    environment:
+      TEMPORAL_NAMESPACE: "${TELEHARNESS_TEMPORAL_NAMESPACE:-teleharness}"
+    volumes:
+      - teleharness-temporal:/data/temporal
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Temporal Python pipeline worker (shares UID 1000 & /data Unix socket)
+  # ---------------------------------------------------------------------------
+  temporal-worker:
+    build:
+      context: .
+      target: temporal-worker
+    profiles: ["selfhosted", "full"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      temporal:
+        condition: service_healthy
+      teleharness:
+        condition: service_healthy
+    environment:
+      TELEHARNESS_TEMPORAL_ADDRESS: "${TELEHARNESS_TEMPORAL_ADDRESS:-temporal:7233}"
+      TELEHARNESS_TEMPORAL_NAMESPACE: "${TELEHARNESS_TEMPORAL_NAMESPACE:-teleharness}"
+      TELEHARNESS_TEMPORAL_QUEUE: "${TELEHARNESS_TEMPORAL_QUEUE:-teleharness-pipeline-v1}"
+      TELEHARNESS_TEMPORAL_LEDGER: "${TELEHARNESS_TEMPORAL_LEDGER:-postgres}"
+      TELEHARNESS_TEMPORAL_MODEL_SOCKET: "/data/temporal-private/worker.sock"
+      PGHOST: "postgres"
+      PGPORT: "5432"
+      PGDATABASE: "${TELEHARNESS_PG_DB:-teleharness}"
+      PGUSER: "${TELEHARNESS_PG_USER:-teleharness}"
+      PGPASSWORD: "${TELEHARNESS_PG_PASSWORD:-teleharness_local_pg}"
+    volumes:
+      - teleharness-data:/data
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # One-shot downloader for offline voice models (Piper TTS + GigaAM v2 STT)
+  # ---------------------------------------------------------------------------
+  voice-init:
+    build:
+      context: .
+      target: full
+    profiles: ["voice-init"]
+    entrypoint: ["/app/ops/docker/voice-init.sh"]
+    environment:
+      TELEHARNESS_VOICE_MODELS: "/data/voice/models"
+      VOICE_PIPER_MODELS: "${VOICE_PIPER_MODELS:-ru_RU-irina-medium}"
+      VOICE_SKIP_STT: "${VOICE_SKIP_STT:-0}"
+      HTTP_PROXY: "${HTTP_PROXY:-}"
+      HTTPS_PROXY: "${HTTPS_PROXY:-}"
+    volumes:
+      - teleharness-data:/data
+    restart: "no"
+
+  # ---------------------------------------------------------------------------
+  # Optional HTTPS reverse proxy (Safari mic, Web Push, QR pairing)
+  # ---------------------------------------------------------------------------
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["tls"]
+    depends_on:
+      teleharness:
+        condition: service_healthy
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    environment:
+      TELEHARNESS_DOMAIN: "${TELEHARNESS_DOMAIN:-localhost}"
+    volumes:
+      - ./ops/docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - teleharness-caddy-data:/data
+      - teleharness-caddy-config:/config
+    restart: unless-stopped
+
 volumes:
   teleharness-data:
+  teleharness-workspace:
+  teleharness-opencode:
+  teleharness-pg:
+  teleharness-temporal:
+  teleharness-caddy-data:
+  teleharness-caddy-config:

@@ -41,18 +41,22 @@ jobs:
       - run: npm test
 
   docker:
-    name: docker (demo, compose, selfhosted, render)
+    name: docker (demo, full selfhosted stack, render)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
-      - name: Validate docker-compose.yml (demo and selfhosted profiles)
+      - name: Validate shell scripts and docker-compose.yml (all profiles)
         run: |
+          set -euo pipefail
+          bash -n ops/docker/*.sh
           docker compose config --quiet
           docker compose --profile selfhosted config --quiet
+          docker compose --profile full config --quiet
+          docker compose --profile selfhosted --profile tls --profile voice-init config --quiet
 
-      - name: Build Docker image
+      - name: Build default lite Docker image (Render Blueprint target)
         run: docker build -t teleharness:ci .
 
       - name: Scenario 1 — docker compose up (demo mode end-to-end)
@@ -82,51 +86,179 @@ jobs:
           rm -f "$COOKIES"
           echo "Scenario 1 (compose demo) PASS"
 
-      - name: Scenario 2 — docker compose --profile selfhosted (fresh volume, login, workspace, restart persistence)
+      - name: Scenario 2 — full selfhosted stack (OpenCode 2.x + CLIs + Git + Voice + Temporal/Postgres + persistence)
         run: |
           set -euo pipefail
-          trap "docker compose --profile selfhosted logs teleharness || true; docker compose --profile selfhosted down -v || true" EXIT
-          docker compose --profile selfhosted up -d teleharness
-          CID="$(docker compose --profile selfhosted ps -q teleharness)"
-          for i in $(seq 1 30); do
-            STATUS="$(docker inspect -f "{{.State.Health.Status}}" "$CID" 2>/dev/null || echo starting)"
-            if [ "$STATUS" = "healthy" ]; then break; fi
-            sleep 1
+          WS_DIR="$(mktemp -d)"
+          mkdir -p "$WS_DIR/repo"
+          git -C "$WS_DIR/repo" init -b main
+          git -C "$WS_DIR/repo" config user.name "CI Tester"
+          git -C "$WS_DIR/repo" config user.email "ci@example.com"
+          printf '# CI Repo\n' > "$WS_DIR/repo/README.md"
+          git -C "$WS_DIR/repo" add README.md
+          git -C "$WS_DIR/repo" commit -m "initial commit"
+          chmod -R a+rwX "$WS_DIR"
+
+          OVERRIDE="$(mktemp --suffix=.yml)"
+          cat > "$OVERRIDE" <<YAML
+          services:
+            teleharness:
+              volumes:
+                - ${WS_DIR}:/workspace
+            opencode:
+              volumes:
+                - ${WS_DIR}:/workspace
+          YAML
+
+          COMPOSE="docker compose -f docker-compose.yml -f $OVERRIDE --profile selfhosted"
+          COOKIES="$(mktemp)"
+          cleanup() {
+            rc=$?
+            if [ "$rc" -ne 0 ]; then
+              $COMPOSE ps || true
+              $COMPOSE logs --tail=80 || true
+            fi
+            $COMPOSE down -v || true
+            rm -rf "$WS_DIR" "$OVERRIDE" "$COOKIES"
+          }
+          trap cleanup EXIT
+
+          # Bring up the entire selfhosted stack (teleharness + opencode + postgres + temporal + temporal-worker)
+          $COMPOSE up -d --build
+
+          CID_TH="$($COMPOSE ps -q teleharness)"
+          CID_OC="$($COMPOSE ps -q opencode)"
+          CID_PG="$($COMPOSE ps -q postgres)"
+          CID_TP="$($COMPOSE ps -q temporal)"
+          CID_TW="$($COMPOSE ps -q temporal-worker)"
+          [ -n "$CID_TH" ] && [ -n "$CID_OC" ] && [ -n "$CID_PG" ] && [ -n "$CID_TP" ] && [ -n "$CID_TW" ]
+
+          # 2a. Wait for teleharness, opencode, postgres, temporal healthy
+          for pair in "opencode:$CID_OC" "postgres:$CID_PG" "temporal:$CID_TP" "teleharness:$CID_TH"; do
+            svc="${pair%%:*}"
+            cid="${pair#*:}"
+            for i in $(seq 1 60); do
+              st="$(docker inspect -f "{{.State.Health.Status}}" "$cid" 2>/dev/null || echo starting)"
+              if [ "$st" = "healthy" ]; then break; fi
+              sleep 1
+            done
+            echo "Service $svc health: $(docker inspect -f '{{.State.Health.Status}}' "$cid")"
+            [ "$(docker inspect -f "{{.State.Health.Status}}" "$cid")" = "healthy" ]
           done
-          [ "$(docker inspect -f "{{.State.Health.Status}}" "$CID")" = "healthy" ]
-          curl -fsS http://127.0.0.1:4170/teleharness/ | grep -q "app.js"
-          docker exec "$CID" node -e "fetch('http://127.0.0.1:4170/teleharness/api/healthz').then(async r=>{const j=await r.json();console.log(r.status,JSON.stringify(j));process.exit((r.status===200||r.status===503)&&typeof j.version==='string'&&!j.mock?0:1)})"
-          # Verify /data and /workspace separation
-          docker exec "$CID" sh -c "test -f /data/users.json && test -f /data/admin-token.txt && ! test -e /workspace/admin-token.txt && ! test -e /workspace/users.json"
-          # Extract generated admin token from container logs (as documented for first-time users)
+
+          # Portal healthz must return HTTP 200 with ok:true and mock:false (real OpenCode 2.x upstream!)
+          docker exec "$CID_TH" node -e "fetch('http://127.0.0.1:4170/teleharness/api/healthz').then(async r=>{const j=await r.json();console.log('healthz',r.status,JSON.stringify(j));process.exit(r.status===200&&j.ok===true&&j.mock===false?0:1)})"
+
+          # 2b. Verify all CLI engines, tools, voice venv, and HOME=/data/home inside teleharness
+          docker exec "$CID_TH" bash -euo pipefail -c '
+            [ "$HOME" = "/data/home" ]
+            claude --version
+            codex --version
+            opencode --version
+            temporal --version
+            gh --version | head -n 1
+            rg --version | head -n 1
+            jq --version
+            git --version
+            ssh -V 2>&1
+            python3 --version
+            /opt/teleharness/voice-venv/bin/python3 -c "import piper, sherpa_onnx, numpy; print(\"voice-venv ok\")"
+            test -f /data/users.json
+            test -f /data/admin-token.txt
+            test -s /data/oc2-password
+            ! test -e /workspace/admin-token.txt
+            ! test -e /workspace/users.json
+            test -S /data/temporal-private/worker.sock
+            [ "$(stat -c %a /data/temporal-private)" = "700" ]
+          '
+
+          # 2c. First-boot admin login via token printed in logs
           TOKEN=""
           for i in $(seq 1 15); do
-            TOKEN="$(docker compose --profile selfhosted logs teleharness | sed -n 's/.*Admin token (sign in to the portal): //p' | tr -d '\r\n' | tail -n 1)"
+            TOKEN="$($COMPOSE logs teleharness | sed -n 's/.*Admin token (sign in to the portal): //p' | tr -d '\r\n' | tail -n 1)"
             if [ "${#TOKEN}" -ge 16 ]; then break; fi
             sleep 1
           done
           [ "${#TOKEN}" -ge 16 ]
-          COOKIES="$(mktemp)"
+          curl -fsS http://127.0.0.1:4170/teleharness/ | grep -q "app.js"
           curl -fsS -c "$COOKIES" -H "Content-Type: application/json" \
             -d "{\"token\":\"$TOKEN\"}" \
             http://127.0.0.1:4170/teleharness/api/auth/login | grep -q '"role":"admin"'
           curl -fsS -b "$COOKIES" http://127.0.0.1:4170/teleharness/api/auth/me | grep -q '"role":"admin"'
-          curl -fsS -b "$COOKIES" "http://127.0.0.1:4170/teleharness/api/dircheck?directory=/workspace" | grep -q '"ok":true'
-          # Restart container and verify token persists in named volume
-          docker compose --profile selfhosted restart teleharness
-          for i in $(seq 1 30); do
-            STATUS="$(docker inspect -f "{{.State.Health.Status}}" "$CID" 2>/dev/null || echo starting)"
-            if [ "$STATUS" = "healthy" ]; then break; fi
+          curl -fsS -b "$COOKIES" "http://127.0.0.1:4170/teleharness/api/dircheck?directory=/workspace/repo" | grep -q '"ok":true'
+
+          # 2d. Real OpenCode 2.x session round-trip through portal
+          SID="$(curl -fsS -b "$COOKIES" -X POST -H "Content-Type: application/json" \
+            -d '{}' \
+            "http://127.0.0.1:4170/teleharness/api/session?directory=/workspace/repo" \
+            | node -e "const j=JSON.parse(require('fs').readFileSync(0,'utf8'));if(!j.id)process.exit(1);console.log(j.id)")"
+          echo "Created live OpenCode 2.x session: $SID"
+          curl -fsS -b "$COOKIES" -X DELETE "http://127.0.0.1:4170/teleharness/api/session/$SID" >/dev/null
+
+          # 2e. Real Git status through portal on mounted host repo
+          curl -fsS -b "$COOKIES" "http://127.0.0.1:4170/teleharness/api/git/status?directory=/workspace/repo" \
+            | node -e "const j=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log('git status:',JSON.stringify({branch:j.branch,root:j.root}));process.exit(j.branch==='main'?0:1)"
+
+          # 2f. Real Voice worker through portal HTTP API (enabled + Russian text normalization)
+          curl -fsS -b "$COOKIES" "http://127.0.0.1:4170/teleharness/api/voice" \
+            | node -e "const j=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log('voice:',JSON.stringify(j));process.exit(j.enabled===true?0:1)"
+          curl -fsS -b "$COOKIES" -X POST -H "Content-Type: application/json" \
+            -d '{"text":"API v2.14 работает 100%"}' \
+            "http://127.0.0.1:4170/teleharness/api/voice/norm" \
+            | node -e "const j=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log('voice norm:',JSON.stringify(j));process.exit(typeof j.text==='string'&&j.text.length>5?0:1)"
+
+          # 2g. Real Temporal durable pipeline + Postgres ledger + Temporal Web UI (:8233)
+          docker exec "$CID_PG" psql -U teleharness -d teleharness -tAc "SELECT count(*) FROM temporal_limits;" | grep -qx "5"
+          curl -fsS -o /dev/null http://127.0.0.1:8233/
+          # Wait briefly for temporal-worker to be running
+          for i in $(seq 1 20); do
+            [ "$(docker inspect -f "{{.State.Running}}" "$CID_TW")" = "true" ] && break
             sleep 1
           done
-          [ "$(docker inspect -f "{{.State.Health.Status}}" "$CID")" = "healthy" ]
+          [ "$(docker inspect -f "{{.State.Running}}" "$CID_TW")" = "true" ]
+
+          DEF_JSON="$(curl -fsS -b "$COOKIES" -X POST -H "Content-Type: application/json" \
+            -d '{"draft":{"name":"CI Smoke Timer","directory":"/workspace/repo","inputs":[],"steps":[{"id":"t1","name":"Wait 1s","type":"timer","dependsOn":[],"seconds":1}]}}' \
+            "http://127.0.0.1:4170/teleharness/api/temporal/definitions")"
+          DEF_ID="$(printf '%s' "$DEF_JSON" | node -e "const j=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log(j.id||'')")"
+          DEF_REV="$(printf '%s' "$DEF_JSON" | node -e "const j=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log(j.revision||'')")"
+          [ -n "$DEF_ID" ] && [ -n "$DEF_REV" ]
+          curl -fsS -b "$COOKIES" -X POST -H "Content-Type: application/json" \
+            -d "{\"revision\":$DEF_REV}" \
+            "http://127.0.0.1:4170/teleharness/api/temporal/definitions/$DEF_ID/publish" >/dev/null
+          REQ_ID="$(node -e "console.log(require('crypto').randomUUID())")"
+          WF_ID="$(curl -fsS -b "$COOKIES" -X POST -H "Content-Type: application/json" \
+            -d "{\"definitionId\":\"$DEF_ID\",\"version\":1,\"requestId\":\"$REQ_ID\",\"inputs\":{}}" \
+            "http://127.0.0.1:4170/teleharness/api/temporal/runs" \
+            | node -e "const j=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log(j.workflowId||'')")"
+          echo "Launched live Temporal pipeline workflow: $WF_ID"
+          [ -n "$WF_ID" ]
+          WF_STATUS=""
+          for i in $(seq 1 30); do
+            WF_STATUS="$(curl -fsS -b "$COOKIES" "http://127.0.0.1:4170/teleharness/api/temporal/runs/$WF_ID" \
+              | node -e "const j=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log(j.status||'')")"
+            if [ "$WF_STATUS" = "COMPLETED" ]; then break; fi
+            sleep 1
+          done
+          echo "Temporal workflow final status: $WF_STATUS"
+          [ "$WF_STATUS" = "COMPLETED" ]
+
+          # 2h. Restart persistence: token + /data/home CLI login state survive restart
+          docker exec "$CID_TH" bash -c "mkdir -p /data/home/.claude && printf 'persisted\n' > /data/home/.claude/ci-persist"
+          $COMPOSE restart teleharness
+          for i in $(seq 1 30); do
+            st="$(docker inspect -f "{{.State.Health.Status}}" "$CID_TH" 2>/dev/null || echo starting)"
+            if [ "$st" = "healthy" ]; then break; fi
+            sleep 1
+          done
+          [ "$(docker inspect -f "{{.State.Health.Status}}" "$CID_TH")" = "healthy" ]
+          docker exec "$CID_TH" grep -qx "persisted" /data/home/.claude/ci-persist
           rm -f "$COOKIES"
           COOKIES="$(mktemp)"
           curl -fsS -c "$COOKIES" -H "Content-Type: application/json" \
             -d "{\"token\":\"$TOKEN\"}" \
             http://127.0.0.1:4170/teleharness/api/auth/login | grep -q '"role":"admin"'
-          rm -f "$COOKIES"
-          echo "Scenario 2 (compose selfhosted + volume persistence) PASS"
+          echo "Scenario 2 (full selfhosted stack E2E) PASS"
 
       - name: Scenario 3 — docker run with Render Blueprint contract (PORT=10000)
         run: |

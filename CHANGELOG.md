@@ -6,6 +6,23 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.14.0] — 2026-11-28
+
+Full-parity Docker self-hosted stack with real end-to-end verification in CI.
+
+### Added
+- **Multi-stage `Dockerfile` (linux/amd64 & linux/arm64).** Keeps the default `lite` target fast (~280 MB) for instant demos and Render Blueprint, while adding `full`, `opencode`, `temporal-server`, and `temporal-worker` targets for complete feature parity inside Docker.
+- **Turnkey self-hosted stack in `docker-compose.yml` (`--profile selfhosted` / `--profile full`).** Starts `teleharness` (Claude Code CLI, OpenAI Codex CLI, OpenCode CLI, Temporal CLI, `gh`, `rg`, `jq`, `git`, `ssh`, Python voice venv, persistent `HOME=/data/home`), dedicated `opencode` 2.x server (zero-config 48-hex Basic auth shared via `/data/oc2-password`), `postgres` 16 (auto-initialized Temporal ledger & concurrency limits), `temporal` single-node server with SQLite persistence and Web UI (`:8233`), and `temporal-worker` sharing UID 1000 and `/data/temporal-private/worker.sock`.
+- **Optional Compose profiles & build args.** Added one-shot `--profile voice-init` downloader (Piper TTS + GigaAM v2 STT), `--profile tls` Caddy HTTPS reverse proxy with SSE support, and `INSTALL_RENDER=1` build arg (LibreOffice + Chromium + `teleharness-render`).
+- **Docker entrypoint & helper scripts (`ops/docker/`).** Added `entrypoint.sh`, `opencode-entrypoint.sh`, clean Linux `opencode.json`, `postgres-init.sql`, `temporal-worker-entrypoint.sh`, `voice-init.sh`, and `Caddyfile`.
+- **Dedicated Docker guides.** Added [`docs/docker.md`](docs/docker.md) (EN) and [`docs/docker.ru.md`](docs/docker.ru.md) (RU) covering demo, full stack, interactive CLI logins, mounting local repos, offline voice, Temporal pipelines, document rendering, and HTTPS.
+
+### Fixed
+- **`bin/teleharness.mjs` v2 upstream detection.** When `TELEHARNESS_OC_API=v2`, the startup reachability check now prefers explicit `TELEHARNESS_UPSTREAM` (e.g. `http://opencode:4196`) before falling back to `TELEHARNESS_UPSTREAM_V2` or `127.0.0.1:4196`.
+
+### Testing
+- Upgraded GitHub Actions `docker` job to verify every subsystem end-to-end inside the real 5-container self-hosted stack: `healthz` HTTP `200` with `ok: true` against live OpenCode 2.x, all CLI binaries and Python voice venv, live OpenCode session create/delete, live Git status on a mounted host repo, live Voice worker API (`/api/voice` + `/api/voice/norm`), live Postgres-backed Temporal pipeline definition/publish/run to `COMPLETED` + Web UI `:8233`, and container restart persistence of both admin token and `/data/home`.
+
 ## [2.13.3] — 2026-11-28
 
 End-to-end installation & Docker fixes so every documented setup path works cleanly from scratch.

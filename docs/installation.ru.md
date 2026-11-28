@@ -56,10 +56,10 @@ git --version     # 2.20 или новее
 
 ## 2. Установка и сборка портала
 
-Клонируйте релизный тег (`v2.13.3`), поставьте dev-зависимости сборки, соберите фронтенд и создайте `.env`:
+Клонируйте релизный тег (`v2.14.0`), поставьте dev-зависимости сборки, соберите фронтенд и создайте `.env`:
 
 ```bash
-git clone --branch v2.13.3 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.14.0 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci
 TELEHARNESS_BUILD_PROD=1 npm run build
@@ -69,7 +69,7 @@ cp .env.example .env
 В Windows PowerShell:
 
 ```powershell
-git clone --branch v2.13.3 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.14.0 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci
 $env:TELEHARNESS_BUILD_PROD = "1"; npm run build
@@ -182,39 +182,34 @@ Ollama/LM Studio), субагентам `oh-my-opencode-slim` и скиллам.
 
 ---
 
-## Docker (демо и self-hosted)
+## Docker (демо и полный self-hosted стек)
 
-В репозитории есть `Dockerfile` (Node 22 slim, запуск от `USER node`) и `docker-compose.yml` с двумя независимыми сервисами на разных портах.
+В репозитории лежат многоступенчатый `Dockerfile` (`lite` для быстрого демо/PaaS и `full` + `opencode` + `temporal-server` + `temporal-worker` для полного self-hosted паритета) и `docker-compose.yml`.
 
 ### Демо-режим (без движков и ключей)
 
 ```bash
-git clone https://github.com/al3x4kov/teleharness.git && cd teleharness
+git clone --branch v2.14.0 https://github.com/al3x4kov/teleharness.git && cd teleharness
 docker compose up
 # → http://127.0.0.1:4180/teleharness/  (токен: demo-demo-demo-demo)
 ```
 
-### Self-hosted режим
+### Полный self-hosted стек
 
 ```bash
-docker compose --profile selfhosted up -d teleharness
+docker compose --profile selfhosted up -d --build
 docker compose --profile selfhosted logs teleharness | grep -i "admin token"
-# → http://127.0.0.1:4170/teleharness/
+# → http://127.0.0.1:4170/teleharness/  (Temporal UI: http://127.0.0.1:8233)
 ```
 
-Как устроен контейнер:
-- **Данные портала (`/data`):** монтируются в named volume `teleharness-data` (`users.json`, `admin-token.txt`, SQLite-индекс и учёт стоимости) и сохраняются при перезапусках. При желании можно заранее задать `TELEHARNESS_ADMIN_TOKEN` в `.env` до первого старта.
-- **Рабочая папка проектов (`/workspace`):** отделена от `/data`. Раскомментируйте `- ./workspace:/workspace` в `docker-compose.yml`, чтобы дать порталу доступ к локальным репозиториям.
-- **Подключение OpenCode 2.x на хосте:** задайте в `.env` переменные `TELEHARNESS_OC_API=v2`, `TELEHARNESS_UPSTREAM=http://host.docker.internal:4196` и `TELEHARNESS_OC_PASSWORD=...`. На macOS и Windows (Docker Desktop) `host.docker.internal` автоматически доходит до `127.0.0.1` хоста. На Linux `serve-v2.sh` по умолчанию слушает только `127.0.0.1`, поэтому либо повесьте OpenCode на интерфейс Docker-моста / LAN, либо запускайте портал нативно на хосте.
-- **Локальные CLI (Claude Code, Codex, Gemini/ACP):** в базовом образе их нет, чтобы не раздувать образ и не тащить OAuth-сессии внутрь контейнера. Если основной движок — `claude` или `codex`, проще запускать Teleharness прямо на хосте (`npx teleharness` или `systemd`/`launchd`). Если CLI нужны именно в контейнере, соберите дочерний образ:
+Что работает из коробки в `--profile selfhosted`:
+- **Движки и CLI:** Claude Code CLI, OpenAI Codex CLI, встроенный сервер OpenCode 2.x (авто-спаривание через `/data/oc2-password`), Git и Worktrees, `gh`, `rg`, `jq`, `ssh`, Python 3. Интерактивный вход (`docker compose --profile selfhosted exec -it teleharness claude login`) сохраняется в `HOME=/data/home`.
+- **Рабочая папка проектов (`/workspace`):** по умолчанию именованный том; свои локальные репозитории подключаются через `docker-compose.override.yml`.
+- **Пайплайны Temporal + PostgreSQL:** таблицы журнала и лимиты параллельности создаются автоматически, Temporal Web UI доступен на `:8233`.
+- **Локальный голос (Piper TTS + GigaAM v2 STT):** runtime уже в образе; модели скачиваются один раз командой `docker compose --profile voice-init run --rm voice-init`.
+- **Опции:** рендер документов (`INSTALL_RENDER=1`) и HTTPS через Caddy (`--profile tls`).
 
-```dockerfile
-FROM teleharness:latest
-USER root
-RUN npm install -g @anthropic-ai/claude-code @openai/codex
-USER node
-```
-
+Подробное руководство по Docker: [`docs/docker.ru.md`](docker.ru.md).
 ---
 
 ## 5. HTTPS, мобильный PWA, вход по QR и Web Push

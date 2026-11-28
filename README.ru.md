@@ -115,7 +115,7 @@ npx teleharness                                # → http://127.0.0.1:4180/teleh
 <summary><b>macOS / Linux</b></summary>
 
 ```bash
-git clone --branch v2.13.3 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.14.0 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci && npm run build
 
@@ -133,7 +133,7 @@ claude setup-token                 # прописать токен в .env ка�
 <summary><b>Windows (PowerShell)</b></summary>
 
 ```powershell
-git clone --branch v2.13.3 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.14.0 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci; npm run build
 
@@ -151,16 +151,16 @@ node server.js                     # → http://127.0.0.1:4170/teleharness/
 </details>
 
 <details>
-<summary><b>Docker (self-hosted профиль)</b></summary>
+<summary><b>Docker (полный self-hosted стек)</b></summary>
 
 ```bash
-git clone https://github.com/al3x4kov/teleharness.git && cd teleharness
-docker compose --profile selfhosted up -d teleharness
+git clone --branch v2.14.0 https://github.com/al3x4kov/teleharness.git && cd teleharness
+docker compose --profile selfhosted up -d --build
 docker compose --profile selfhosted logs teleharness | grep -i "admin token"
-# → http://127.0.0.1:4170/teleharness/
+# → http://127.0.0.1:4170/teleharness/  (Temporal UI: http://127.0.0.1:8233)
 ```
 
-Данные сохраняются в volume `teleharness-data` (`/data`), проекты монтируются в `/workspace`, для OpenCode 2.x на хосте задайте `TELEHARNESS_UPSTREAM` и `TELEHARNESS_OC_PASSWORD`. Подробности (Linux vs macOS/Windows, локальные CLI): [`docs/installation.ru.md#docker-демо-и-self-hosted`](docs/installation.ru.md#docker-демо-и-self-hosted).
+Включает Claude Code CLI, Codex CLI, встроенный сервер OpenCode 2.x, Git/Worktrees, `gh`, локальный голос (Piper TTS + GigaAM v2 STT) и пайплайны Temporal с PostgreSQL. Логины движков (`claude login`, `codex login`, `gh auth login`) сохраняются в `/data/home`. Опционально: `--profile voice-init` (скачать голосовые модели), `--profile tls` (HTTPS через Caddy), `INSTALL_RENDER=1` (LibreOffice + Chromium). Подробное руководство: [`docs/docker.ru.md`](docs/docker.ru.md).
 </details>
 
 > [!NOTE]
