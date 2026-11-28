@@ -59,3 +59,10 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Notify IndexNow (Bing, Yandex, DuckDuckGo)
+        env:
+          INDEXNOW_KEY: "0c93fdc9422ac2193f9079e8ba1379a9"
+        run: |
+          BODY="{\"host\":\"al3x4kov.github.io\",\"key\":\"${INDEXNOW_KEY}\",\"keyLocation\":\"https://al3x4kov.github.io/teleharness/${INDEXNOW_KEY}.txt\",\"urlList\":[\"https://al3x4kov.github.io/teleharness/\",\"https://al3x4kov.github.io/teleharness/ru/\"]}"
+          curl -fsS -X POST "https://api.indexnow.org/indexnow" -H "Content-Type: application/json; charset=utf-8" -d "$BODY" || true
+          curl -fsS -X POST "https://yandex.com/indexnow" -H "Content-Type: application/json; charset=utf-8" -d "$BODY" || true

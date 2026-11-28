@@ -181,6 +181,12 @@ test("GitHub Pages static SEO site (EN/RU), sitemap, robots and workflow match c
   assert.match(pagesWf, /actions\/upload-pages-artifact@v3/);
   assert.match(pagesWf, /actions\/deploy-pages@v4/);
   assert.match(pagesWf, /pages:\s*write/);
+  assert.match(pagesWf, /api\.indexnow\.org\/indexnow/);
+  const keyMatch = pagesWf.match(/INDEXNOW_KEY:\s*"([a-f0-9]{32})"/);
+  assert.ok(keyMatch, "pages.yml must define 32-hex INDEXNOW_KEY");
+  const keyFilePath = path.join(ROOT, "site", `${keyMatch[1]}.txt`);
+  assert.ok(existsSync(keyFilePath), "IndexNow key file must exist in site/");
+  assert.equal(readFileSync(keyFilePath, "utf8").trim(), keyMatch[1], "IndexNow key file content must match key");
 
   for (const [rel, canonical, lang] of [
     ["site/index.html", "https://al3x4kov.github.io/teleharness/", "en"],
