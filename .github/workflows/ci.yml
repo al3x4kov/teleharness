@@ -147,7 +147,7 @@ jobs:
           done
 
           # Portal healthz must return HTTP 200 with ok:true and mock:false (real OpenCode 2.x upstream!)
-          docker exec "$CID_TH" node -e "fetch('http://127.0.0.1:4170/teleharness/api/healthz').then(async r=>{const j=await r.json();console.log('healthz',r.status,JSON.stringify(j));process.exit(r.status===200&&j.ok===true&&j.mock===false?0:1)})"
+          docker exec "$CID_TH" node -e "fetch('http://127.0.0.1:4170/teleharness/api/healthz').then(async r=>{const j=await r.json();console.log('healthz',r.status,JSON.stringify(j));process.exit(r.status===200&&j.ok===true&&!j.mock&&j.upstream&&j.upstream.ok===true?0:1)})"
 
           # 2b. Verify all CLI engines, tools, voice venv, and HOME=/data/home inside teleharness
           docker exec "$CID_TH" bash -euo pipefail -c '
@@ -156,8 +156,8 @@ jobs:
             codex --version
             opencode --version
             temporal --version
-            gh --version | head -n 1
-            rg --version | head -n 1
+            gh --version
+            rg --version
             jq --version
             git --version
             ssh -V 2>&1
