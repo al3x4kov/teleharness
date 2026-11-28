@@ -119,7 +119,7 @@ jobs:
               $COMPOSE logs --tail=80 || true
             fi
             $COMPOSE down -v || true
-            rm -rf "$WS_DIR" "$OVERRIDE" "$COOKIES"
+            rm -rf "$WS_DIR" "$OVERRIDE" "$COOKIES" 2>/dev/null || sudo rm -rf "$WS_DIR" "$OVERRIDE" "$COOKIES" || true
           }
           trap cleanup EXIT
 
