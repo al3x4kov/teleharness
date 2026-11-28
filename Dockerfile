@@ -242,8 +242,8 @@ ENV TEMPORAL_NAMESPACE=teleharness
 EXPOSE 7233 8233
 VOLUME ["/data/temporal"]
 
-HEALTHCHECK --interval=10s --timeout=5s --start-period=5s --retries=6 \
-  CMD temporal operator namespace describe "${TEMPORAL_NAMESPACE:-teleharness}" --address 127.0.0.1:7233 >/dev/null 2>&1 || exit 1
+HEALTHCHECK --interval=5s --timeout=5s --start-period=5s --retries=12 \
+  CMD temporal operator namespace describe --namespace "${TEMPORAL_NAMESPACE:-teleharness}" --address 127.0.0.1:7233 >/dev/null 2>&1 || exit 1
 
 CMD ["sh", "-c", "exec temporal server start-dev --ip 0.0.0.0 --port 7233 --ui-port 8233 --namespace ${TEMPORAL_NAMESPACE:-teleharness} --db-filename /data/temporal/temporal.db"]
 
