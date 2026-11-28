@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teleharness — Self-Hosted Web UI for Claude Code, Codex, Gemini &amp; OpenCode</title>
+  <meta name="description" content="Teleharness (al3x4kov/teleharness) is an open-source self-hosted web UI and mobile PWA for Claude Code, Codex, Gemini (ACP), and OpenCode. Diff review, git worktrees, quota relay, Docker, Temporal.">
+  <meta name="keywords" content="teleharness, claude code web ui, openai codex web ui, opencode web ui, gemini cli web ui, self-hosted coding agent, git worktrees, diff review, temporal pipelines, mobile pwa">
+  <meta name="theme-color" content="#f8f8f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#262624" media="(prefers-color-scheme: dark)">
+
+  <link rel="canonical" href="https://al3x4kov.github.io/teleharness/">
+  <link rel="alternate" hreflang="en" href="https://al3x4kov.github.io/teleharness/">
+  <link rel="alternate" hreflang="ru" href="https://al3x4kov.github.io/teleharness/ru/">
+  <link rel="alternate" hreflang="x-default" href="https://al3x4kov.github.io/teleharness/">
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Teleharness">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="ru_RU">
+  <meta property="og:title" content="Teleharness — Self-Hosted Web UI for Claude Code, Codex, Gemini &amp; OpenCode">
+  <meta property="og:description" content="Run local AI coding CLIs from one browser tab on existing subscriptions. Attention Board, Diff Review &amp; Git Worktrees, Cross-CLI Relay, Temporal Pipelines, full-parity Docker stack.">
+  <meta property="og:url" content="https://al3x4kov.github.io/teleharness/">
+  <meta property="og:image" content="https://al3x4kov.github.io/teleharness/assets/social-preview.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="658">
+  <meta property="og:image:alt" content="Teleharness: self-hosted web UI for Claude Code, Codex, Gemini (ACP), and OpenCode">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Teleharness — Self-Hosted Web UI for Claude Code, Codex, Gemini &amp; OpenCode">
+  <meta name="twitter:description" content="Self-hosted web UI &amp; mobile PWA for Claude Code, Codex, Gemini (ACP), and OpenCode. Diff review, git worktrees, quota relay, Docker, Temporal.">
+  <meta name="twitter:image" content="https://al3x4kov.github.io/teleharness/assets/social-preview.png">
+
+  <link rel="stylesheet" href="site.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "Teleharness",
+        "alternateName": ["al3x4kov/teleharness", "teleharness npm"],
+        "applicationCategory": "DeveloperApplication",
+        "applicationSubCategory": "AI Coding Agent Web UI",
+        "operatingSystem": "Linux, macOS, Windows, Docker",
+        "softwareVersion": "2.14.0",
+        "description": "Open-source self-hosted web UI and optional mobile PWA for running local AI coding CLIs — Claude Code, OpenAI Codex, Gemini/ACP, and OpenCode — with Attention Board, Diff Review, Git Worktrees, Cross-CLI Quota Relay, and Temporal Pipelines.",
+        "url": "https://al3x4kov.github.io/teleharness/",
+        "codeRepository": "https://github.com/al3x4kov/teleharness",
+        "downloadUrl": "https://www.npmjs.com/package/teleharness",
+        "installUrl": "https://github.com/al3x4kov/teleharness#try-it-in-10-seconds",
+        "releaseNotes": "https://github.com/al3x4kov/teleharness/releases/tag/v2.14.0",
+        "license": "https://github.com/al3x4kov/teleharness/blob/main/LICENSE",
+        "screenshot": "https://al3x4kov.github.io/teleharness/assets/social-preview.png",
+        "inLanguage": ["en", "ru"],
+        "sameAs": [
+          "https://github.com/al3x4kov/teleharness",
+          "https://www.npmjs.com/package/teleharness"
+        ],
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "author": {
+          "@type": "Person",
+          "name": "al3x4kov",
+          "url": "https://github.com/al3x4kov"
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "What is Teleharness (al3x4kov/teleharness)?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Teleharness is an MIT-licensed, self-hosted web UI and optional mobile PWA for local coding CLIs (Claude Code, OpenAI Codex, Gemini/ACP, and OpenCode), published on GitHub at al3x4kov/teleharness and on npm as teleharness. It is an independent developer tool and is not affiliated with Telegram."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does Teleharness require extra API billing?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Teleharness launches the real local CLIs installed on your machine or container, so it uses the subscriptions you already pay for and keeps your local skills, MCP servers, hooks, and project files."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does the Docker setup run the full stack or only a demo?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Both. Running docker compose up launches a 10-second zero-config demo on port 4180, while docker compose --profile selfhosted up -d --build starts the full-parity stack: Teleharness with Claude Code, Codex, OpenCode 2.2.6, Temporal pipelines, PostgreSQL, offline voice, and optional Caddy HTTPS."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How do I access Teleharness securely from a phone?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Teleharness binds to localhost by default for single-user safety. For phone access, pair over Tailscale or enable the bundled Caddy HTTPS profile (--profile tls) to get Web Push permission alerts and mobile voice input."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="./" aria-label="Teleharness home">
+        <img src="assets/icon.svg" alt="" width="28" height="28">
+        <span>Teleharness</span>
+      </a>
+
+      <nav class="nav" aria-label="Primary">
+        <a href="#try">Try in 10s</a>
+        <a href="#features">Features</a>
+        <a href="#docker">Docker</a>
+        <a href="#compare">Compare</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <a class="btn btn-ghost" href="ru/" hreflang="ru" lang="ru">RU</a>
+        <button class="btn btn-ghost btn-icon" type="button" data-theme-toggle data-light-label="Light" data-dark-label="Dark" aria-label="Toggle color theme">Theme</button>
+        <a class="btn btn-ghost btn-hide-sm" href="https://www.npmjs.com/package/teleharness" rel="noopener">npm</a>
+        <a class="btn btn-primary" href="https://github.com/al3x4kov/teleharness" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <div class="hero-head">
+          <div class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            <span>MIT Open Source · v2.14.0 · Node ≥ 22 &amp; Docker</span>
+          </div>
+          <h1>Teleharness — Self-Hosted Web UI for Claude Code, Codex, Gemini &amp; OpenCode</h1>
+          <p class="hero-lead">
+            Run your local AI coding CLIs from one browser tab using the subscriptions you already pay for.
+            Review diffs in isolated git worktrees, hand off a chat when a quota hits, or chain agents into Temporal pipelines — on desktop and as an optional mobile PWA.
+          </p>
+
+          <div class="hero-cta">
+            <div class="cmd-pill">
+              <code><span class="prompt">$ </span>npx teleharness --demo</code>
+              <button class="copy-btn" type="button" data-copy="npx teleharness --demo" data-copied-label="Copied">Copy</button>
+            </div>
+            <a class="btn btn-primary" href="https://github.com/al3x4kov/teleharness" rel="noopener">View on GitHub</a>
+            <a class="btn" href="https://github.com/al3x4kov/teleharness/blob/main/docs/tour.md" rel="noopener">Visual Tour</a>
+          </div>
+
+          <div class="hero-meta">
+            <span>Zero extra API billing</span>
+            <span>·</span>
+            <span>Keeps local skills, MCP &amp; hooks</span>
+            <span>·</span>
+            <span>macOS, Linux, Windows &amp; Docker</span>
+          </div>
+        </div>
+
+        <figure class="media-frame">
+          <div class="media-bar">
+            <span class="media-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="media-url">127.0.0.1:4170/teleharness/</span>
+            <span>Desktop walkthrough</span>
+          </div>
+          <img src="assets/desktop-demo.gif" alt="Teleharness desktop walkthrough showing Multi-CLI Chat, Attention Board, Diff Review, Git Worktrees, Cross-CLI Relay, and Temporal Pipelines" width="960" height="640">
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" id="try">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-kicker">Quick Start</p>
+          <h2>Try in 10 seconds, or self-host the full stack</h2>
+          <p class="section-lead">Explore the live interface on synthetic demo chats without installing any agent CLIs or API keys — or spin up the complete self-hosted environment.</p>
+        </div>
+
+        <div class="grid-3">
+          <article class="card">
+            <span class="tag">10-second demo · npm</span>
+            <h3>Node.js ≥ 22</h3>
+            <p>Runs in a temporary directory on port 4180 and cleans up on exit. Nothing written to your home folder.</p>
+            <pre class="code-block"><code>npx teleharness --demo
+# http://127.0.0.1:4180/teleharness/
+# token: demo-demo-demo-demo</code></pre>
+            <div class="card-foot">
+              <a href="https://www.npmjs.com/package/teleharness" rel="noopener">teleharness on npm →</a>
+              <button class="btn btn-ghost" type="button" data-copy="npx teleharness --demo" data-copied-label="Copied">Copy</button>
+            </div>
+          </article>
+
+          <article class="card">
+            <span class="tag">Full parity · Docker</span>
+            <h3>Self-Hosted Docker Stack</h3>
+            <p>Multi-stage stack with Claude Code, Codex, OpenCode 2.2.6, Temporal + PostgreSQL, offline voice, and optional Caddy TLS.</p>
+            <pre class="code-block"><code>git clone https://github.com/al3x4kov/teleharness
+cd teleharness &amp;&amp; cp .env.example .env
+docker compose --profile selfhosted \
+  up -d --build</code></pre>
+            <div class="card-foot">
+              <a href="https://github.com/al3x4kov/teleharness/blob/main/docs/docker.md" rel="noopener">Docker guide →</a>
+              <button class="btn btn-ghost" type="button" data-copy="docker compose --profile selfhosted up -d --build" data-copied-label="Copied">Copy</button>
+            </div>
+          </article>
+
+          <article class="card">
+            <span class="tag">Zero install · Cloud</span>
+            <h3>1-Click Cloud Sandbox</h3>
+            <p>Deploy a free-tier read-only demo directly from the bundled <code>render.yaml</code> blueprint, or install natively on macOS, Linux, or Windows.</p>
+            <div class="card-foot" style="margin-top: auto;">
+              <a class="btn btn-accent" href="https://render.com/deploy?repo=https://github.com/al3x4kov/teleharness" rel="noopener">Deploy to Render</a>
+              <a href="https://github.com/al3x4kov/teleharness/blob/main/docs/installation.md" rel="noopener">Install guide →</a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-kicker">What It Does</p>
+          <h2>Built for running multiple coding agents without losing control</h2>
+          <p class="section-lead">Every feature is wired to your real local CLIs and git repositories — no proprietary cloud proxy and no lock-in to a single model vendor.</p>
+        </div>
+
+        <div class="grid-2">
+          <article class="card feature-card">
+            <div class="feature-media">
+              <img src="assets/desktop-dark-claude.png" alt="Teleharness multi-CLI chat running Claude Code with steps, cost and context bar" width="1600" height="1000" decoding="async">
+            </div>
+            <div class="feature-body">
+              <h3>Four CLI families in one workspace</h3>
+              <p>Run <strong>Claude Code</strong>, <strong>OpenAI Codex</strong>, <strong>Gemini / ACP agents</strong>, and <strong>OpenCode 2.2.6</strong> side by side. Track tool calls, token usage, context fill, and permission modes in real time.</p>
+            </div>
+          </article>
+
+          <article class="card feature-card">
+            <div class="feature-media">
+              <img src="assets/desktop-light-board.png" alt="Teleharness Attention Board showing agents waiting for approval or completed" width="1440" height="900" decoding="async">
+            </div>
+            <div class="feature-body">
+              <h3>Attention Board &amp; push approvals</h3>
+              <p>Stop polling tabs. See every active agent across projects, filter by <em>Needs you</em>, approve tool permissions in one tap, and get Web Push alerts when an agent blocks or finishes.</p>
+            </div>
+          </article>
+
+          <article class="card feature-card">
+            <div class="feature-media">
+              <img src="assets/desktop-light-review.png" alt="Teleharness Diff Review showing per-turn file changes and git actions" width="1600" height="1000" decoding="async">
+            </div>
+            <div class="feature-body">
+              <h3>Per-turn Diff Review &amp; Git Worktrees</h3>
+              <p>Inspect unified diffs for each agent turn, revert or commit selectively, and isolate risky tasks in dedicated <strong>git worktrees</strong> without dirtying your main checkout.</p>
+            </div>
+          </article>
+
+          <article class="card feature-card">
+            <div class="feature-media">
+              <img src="assets/desktop-light-relay.png" alt="Teleharness Cross-CLI Relay handing off a session to another coding agent" width="1600" height="1000" decoding="async">
+            </div>
+            <div class="feature-body">
+              <h3>Cross-CLI Relay on quota limit</h3>
+              <p>When Claude hits a usage cap mid-task, hand the session over to Codex or OpenCode with a structured context transfer — manually or automatically via Auto-Relay.</p>
+            </div>
+          </article>
+
+          <article class="card feature-card">
+            <div class="feature-media">
+              <img src="assets/desktop-light-temporal-runs.png" alt="Teleharness Temporal Pipelines run history and step status" width="1440" height="900" decoding="async">
+            </div>
+            <div class="feature-body">
+              <h3>Temporal Pipelines &amp; GitHub Triggers</h3>
+              <p>Chain implementation, automated code review, shell commands, and PR creation into durable <strong>Temporal</strong> workflows with cron schedules, GitHub triggers, and daily quota guards.</p>
+            </div>
+          </article>
+
+          <article class="card feature-card">
+            <div class="feature-media feature-media-phone">
+              <img src="assets/phone-dark-home.png" alt="Teleharness optional mobile PWA on phone screen in dark mode" width="780" height="1688" decoding="async">
+            </div>
+            <div class="feature-body">
+              <h3>Desktop-first + optional Mobile PWA</h3>
+              <p>Pair your phone by QR code over Tailscale or HTTPS. Check Attention Board, review diffs, approve permissions, or dictate prompts with offline voice from anywhere.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="docker">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-kicker">Full-Parity Docker</p>
+          <h2>Not a toy container — every subsystem works inside Docker</h2>
+          <p class="section-lead">Multi-stage rootless <code>Dockerfile</code> (<code>amd64</code> &amp; <code>arm64</code>) verified end-to-end in GitHub Actions CI across all five containers.</p>
+        </div>
+
+        <div class="stack-grid">
+          <ul class="check-list">
+            <li><strong>Portal container (<code>full</code>):</strong> <span>Node 22 + <code>claude</code>, <code>codex</code>, <code>opencode</code> 2.2.6, <code>temporal</code> CLI, <code>git</code>, <code>gh</code>, <code>rg</code>, <code>jq</code>, persistent <code>HOME=/data/home</code>, and optional LibreOffice/Chromium document preview.</span></li>
+            <li><strong>OpenCode 2.2.6 sidecar:</strong> <span>Dedicated <code>opencode serve</code> container on <code>:4196</code> with Basic auth, clean Linux config, bundled skills, and shared <code>/workspace</code>.</span></li>
+            <li><strong>Temporal + PostgreSQL:</strong> <span>SQLite-backed <code>temporal server start-dev</code> with Web UI on <code>:8233</code>, Python 3.12 worker over a private <code>0700</code> Unix socket, and PostgreSQL ledger/permits/limits.</span></li>
+            <li><strong>Offline Voice &amp; Caddy TLS profiles:</strong> <span>Add <code>--profile voice-init</code> for local Piper TTS + GigaAM STT models and <code>--profile tls</code> for automatic HTTPS with SSE streaming.</span></li>
+          </ul>
+
+          <div class="card">
+            <span class="tag">Worktree + CLI ready</span>
+            <img src="assets/desktop-light-worktrees.png" alt="Teleharness Git Worktrees manager showing isolated branches per chat" width="1280" height="820" decoding="async" style="border-radius: 10px; border: 1px solid var(--border);">
+            <p>Mount your local projects into <code>/workspace</code>, reuse existing <code>~/.claude</code> / <code>~/.codex</code> logins or sign in interactively inside <code>/data/home</code> — credentials survive container rebuilds.</p>
+            <div class="card-foot">
+              <a href="https://github.com/al3x4kov/teleharness/blob/main/docs/docker.md" rel="noopener">Read full Docker guide →</a>
+              <a href="https://github.com/al3x4kov/teleharness/releases/tag/v2.14.0" rel="noopener">v2.14.0 release notes →</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="compare">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-kicker">Comparison</p>
+          <h2>How Teleharness compares</h2>
+          <p class="section-lead">Teleharness orchestrates the local CLIs already installed on your host instead of wrapping a single metered API.</p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Capability</th>
+                <th class="col-th">Teleharness</th>
+                <th>Claude Code Web</th>
+                <th>OpenCode Web</th>
+                <th>Cursor</th>
+                <th>Vibe Kanban</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Uses existing CLI subscriptions (no extra API billing)</td>
+                <td class="col-th">Yes</td>
+                <td>Claude only</td>
+                <td>BYO API / OAuth</td>
+                <td>Own plan</td>
+                <td>Yes</td>
+              </tr>
+              <tr>
+                <td>Claude Code + Codex + Gemini/ACP + OpenCode in one UI</td>
+                <td class="col-th">Yes (4 families)</td>
+                <td>No</td>
+                <td>OpenCode only</td>
+                <td>IDE models</td>
+                <td>Partial</td>
+              </tr>
+              <tr>
+                <td>Hand off chat to another CLI on quota limit (Relay)</td>
+                <td class="col-th">Yes (manual &amp; auto)</td>
+                <td>No</td>
+                <td>No</td>
+                <td>No</td>
+                <td>No</td>
+              </tr>
+              <tr>
+                <td>Attention Board + Diff Review + Git Worktrees</td>
+                <td class="col-th">Yes</td>
+                <td>Partial</td>
+                <td>Partial</td>
+                <td>IDE only</td>
+                <td>Board + Worktrees</td>
+              </tr>
+              <tr>
+                <td>Durable Temporal pipelines, schedules &amp; GitHub triggers</td>
+                <td class="col-th">Yes</td>
+                <td>No</td>
+                <td>No</td>
+                <td>Background agents</td>
+                <td>No</td>
+              </tr>
+              <tr>
+                <td>Self-hosted + optional Mobile PWA &amp; Web Push</td>
+                <td class="col-th">Yes (MIT)</td>
+                <td>Cloud</td>
+                <td>Self-hosted</td>
+                <td>Desktop + Web</td>
+                <td>Self-hosted</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="faq">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-kicker">FAQ</p>
+          <h2>Common questions</h2>
+        </div>
+
+        <div class="faq-list">
+          <article class="faq-item">
+            <h3>What is Teleharness (<code>al3x4kov/teleharness</code>)?</h3>
+            <p>Teleharness is an MIT-licensed, self-hosted web UI and optional mobile PWA for local coding CLIs (Claude Code, Codex, Gemini/ACP, OpenCode), published on <a href="https://github.com/al3x4kov/teleharness" rel="noopener">GitHub</a> and <a href="https://www.npmjs.com/package/teleharness" rel="noopener">npm</a>. It is an independent open-source developer tool and is not affiliated with Telegram.</p>
+          </article>
+
+          <article class="faq-item">
+            <h3>Does it require extra API billing?</h3>
+            <p>No. Teleharness invokes the real local CLIs on your machine or Docker host, reusing the Claude, Codex, Gemini, or OpenCode subscriptions you already pay for — along with your local MCP servers, skills, and hooks.</p>
+          </article>
+
+          <article class="faq-item">
+            <h3>Does Docker include everything or only a demo?</h3>
+            <p>Both. <code>docker compose up</code> runs the 10-second demo on port 4180, while <code>docker compose --profile selfhosted up -d --build</code> launches the full 5-container stack (all CLIs, OpenCode 2.2.6, Temporal + PostgreSQL, offline voice, and optional Caddy HTTPS).</p>
+          </article>
+
+          <article class="faq-item">
+            <h3>How does security and remote phone access work?</h3>
+            <p>Teleharness is designed for single-user self-hosting and binds to <code>127.0.0.1</code> by default. For phone access, connect via Tailscale or enable the bundled Caddy HTTPS profile (<code>--profile tls</code>). See <a href="https://github.com/al3x4kov/teleharness/blob/main/SECURITY.md" rel="noopener">SECURITY.md</a>.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div>
+        <strong>Teleharness</strong> · MIT License · <a href="https://github.com/al3x4kov/teleharness" rel="noopener">github.com/al3x4kov/teleharness</a>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/al3x4kov/teleharness/releases/latest" rel="noopener">Releases (v2.14.0)</a>
+        <a href="https://www.npmjs.com/package/teleharness" rel="noopener">npm</a>
+        <a href="https://github.com/al3x4kov/teleharness/blob/main/docs/installation.md" rel="noopener">Install</a>
+        <a href="https://github.com/al3x4kov/teleharness/blob/main/docs/docker.md" rel="noopener">Docker</a>
+        <a href="https://github.com/al3x4kov/teleharness/blob/main/docs/tour.md" rel="noopener">Visual Tour</a>
+        <a href="https://github.com/al3x4kov/teleharness/blob/main/SECURITY.md" rel="noopener">Security</a>
+        <a href="ru/" hreflang="ru" lang="ru">Русский</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="site.js" defer></script>
+</body>
+</html>

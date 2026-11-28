@@ -15,7 +15,7 @@ test("package.json: publishable npm package with explicit compact files list", (
   for (const req of ["bin/", "lib/", "routes/", "shared/", "ops/", "public/", "fixtures-demo/", "server.js", "build.mjs"]) {
     assert.ok(pkg.files.includes(req), `files must include ${req}`);
   }
-  for (const heavy of ["docs/", "docs/screenshots/", "tests/", "openspec/"]) {
+  for (const heavy of ["docs/", "docs/screenshots/", "tests/", "openspec/", "site/"]) {
     assert.ok(!pkg.files.includes(heavy), `files must exclude heavy directory ${heavy}`);
   }
   assert.equal(pkg.scripts?.prepublishOnly, "npm run build");
@@ -63,6 +63,7 @@ test("multi-stage Dockerfile, ops/docker/*, .dockerignore, docker-compose.yml an
   const dockerignore = readFileSync(path.join(ROOT, ".dockerignore"), "utf8");
   assert.match(dockerignore, /^docs$/m);
   assert.match(dockerignore, /^tests$/m);
+  assert.match(dockerignore, /^site$/m);
 
   const compose = readFileSync(path.join(ROOT, "docker-compose.yml"), "utf8");
   assert.match(compose, /TELEHARNESS_DEMO:\s*"1"/);
@@ -139,4 +140,83 @@ test("EN and RU desktop demo GIFs exist, are non-empty and under 3 MB, and READM
 
   const sec = readFileSync(path.join(ROOT, "SECURITY.md"), "utf8");
   assert.match(sec, /Single-user on `localhost` \/ Tailscale/);
+});
+
+test("README.md and README.ru.md expose explicit H1 with Teleharness and website links", () => {
+  for (const [rel, siteUrl] of [
+    ["README.md", "https://al3x4kov.github.io/teleharness/"],
+    ["README.ru.md", "https://al3x4kov.github.io/teleharness/ru/"],
+  ]) {
+    const md = readFileSync(path.join(ROOT, rel), "utf8");
+    assert.match(md.slice(0, 1200), /^# Teleharness\b/m, `${rel} must have an explicit H1 starting with Teleharness`);
+    assert.ok(md.slice(0, 2500).includes(siteUrl), `${rel} must link to ${siteUrl}`);
+  }
+});
+
+test("GitHub Pages static SEO site (EN/RU), sitemap, robots and workflow match contracts", () => {
+  const pkg = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8"));
+  for (const rel of [
+    "site/index.html",
+    "site/ru/index.html",
+    "site/site.css",
+    "site/site.js",
+    "site/robots.txt",
+    "site/sitemap.xml",
+    ".github/workflows/pages.yml",
+  ]) {
+    assert.ok(existsSync(path.join(ROOT, rel)), `${rel} must exist`);
+  }
+
+  const robots = readFileSync(path.join(ROOT, "site/robots.txt"), "utf8");
+  assert.match(robots, /Allow:\s*\//);
+  assert.match(robots, /Sitemap:\s*https:\/\/al3x4kov\.github\.io\/teleharness\/sitemap\.xml/);
+
+  const sitemap = readFileSync(path.join(ROOT, "site/sitemap.xml"), "utf8");
+  assert.ok(sitemap.includes("<loc>https://al3x4kov.github.io/teleharness/</loc>"));
+  assert.ok(sitemap.includes("<loc>https://al3x4kov.github.io/teleharness/ru/</loc>"));
+  assert.ok(sitemap.includes("hreflang=\"x-default\""));
+
+  const pagesWf = readFileSync(path.join(ROOT, ".github/workflows/pages.yml"), "utf8");
+  assert.match(pagesWf, /actions\/configure-pages@v5/);
+  assert.match(pagesWf, /actions\/upload-pages-artifact@v3/);
+  assert.match(pagesWf, /actions\/deploy-pages@v4/);
+  assert.match(pagesWf, /pages:\s*write/);
+
+  for (const [rel, canonical, lang] of [
+    ["site/index.html", "https://al3x4kov.github.io/teleharness/", "en"],
+    ["site/ru/index.html", "https://al3x4kov.github.io/teleharness/ru/", "ru"],
+  ]) {
+    const html = readFileSync(path.join(ROOT, rel), "utf8");
+    assert.ok(html.includes(`<html lang="${lang}">`), `${rel} lang attribute`);
+    assert.ok(html.includes(`<link rel="canonical" href="${canonical}">`), `${rel} canonical`);
+    assert.ok(html.includes("hreflang=\"en\""), `${rel} hreflang en`);
+    assert.ok(html.includes("hreflang=\"ru\""), `${rel} hreflang ru`);
+    assert.ok(html.includes("hreflang=\"x-default\""), `${rel} hreflang x-default`);
+    assert.ok(html.includes("property=\"og:image\""), `${rel} og:image`);
+    assert.ok(html.includes("name=\"twitter:card\""), `${rel} twitter:card`);
+
+    const h1s = [...html.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi)];
+    assert.equal(h1s.length, 1, `${rel} must have exactly one <h1>`);
+    assert.match(h1s[0][1], /Teleharness/, `${rel} <h1> must contain Teleharness`);
+
+    const ldMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+    assert.ok(ldMatch, `${rel} must contain JSON-LD`);
+    const ld = JSON.parse(ldMatch[1]);
+    const appNode = ld["@graph"]?.find((n) => n["@type"] === "SoftwareApplication");
+    assert.ok(appNode, `${rel} JSON-LD must define SoftwareApplication`);
+    assert.equal(appNode.codeRepository, "https://github.com/al3x4kov/teleharness");
+    assert.equal(appNode.downloadUrl, "https://www.npmjs.com/package/teleharness");
+    assert.equal(appNode.softwareVersion, pkg.version);
+    const faqNode = ld["@graph"]?.find((n) => n["@type"] === "FAQPage");
+    assert.ok(faqNode && faqNode.mainEntity.length >= 3, `${rel} JSON-LD must define FAQPage`);
+
+    // Every local asset referenced in HTML must exist in repo sources copied by pages.yml
+    for (const m of html.matchAll(/src="(?:\.\.\/)?assets\/([^"]+)"/g)) {
+      const asset = m[1];
+      const srcPath = asset === "icon.svg"
+        ? path.join(ROOT, "public/icons/icon.svg")
+        : path.join(ROOT, "docs/screenshots", asset);
+      assert.ok(existsSync(srcPath), `${rel} references missing source asset: ${asset}`);
+    }
+  }
 });

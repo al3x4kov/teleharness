@@ -1,0 +1,61 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "public/icons/icon.svg"
+      - "docs/screenshots/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Assemble static site
+        run: |
+          rm -rf _site
+          mkdir -p _site/assets/ru
+          cp -R site/. _site/
+          touch _site/.nojekyll
+          cp public/icons/icon.svg _site/assets/icon.svg
+          for f in \
+            social-preview.png \
+            desktop-demo.gif \
+            desktop-dark-claude.png \
+            desktop-light-board.png \
+            desktop-light-review.png \
+            desktop-light-worktrees.png \
+            desktop-light-relay.png \
+            desktop-light-temporal-runs.png \
+            phone-dark-home.png; do
+            cp "docs/screenshots/$f" "_site/assets/$f"
+            cp "docs/screenshots/ru/$f" "_site/assets/ru/$f"
+          done
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

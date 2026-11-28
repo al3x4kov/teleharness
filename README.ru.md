@@ -2,7 +2,7 @@
 
 <img src="docs/screenshots/ru/social-preview.png" alt="Teleharness: self-hosted веб-интерфейс для Claude Code, Codex, Gemini (ACP) и opencode, с опциональной мобильной PWA" width="100%">
 
-## Self-hosted веб-интерфейс для Claude Code, Codex, Gemini (ACP) и opencode
+# Teleharness — self-hosted веб-интерфейс для Claude Code, Codex, Gemini (ACP) и opencode
 
 **Запускайте локальные CLI-агенты в одной вкладке браузера на уже оплаченных подписках. Ревью диффов в изолированных git worktrees, передача чата другому CLI при лимите квоты и многошаговые пайпы на Temporal. Работает на десктопе и как опциональная мобильная PWA.**
 
@@ -15,6 +15,7 @@
 [![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org)
 [![Платформы](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-0ea5e9?style=flat-square)](#поддержка-платформ)
 
+[Сайт](https://al3x4kov.github.io/teleharness/ru/) •
 [Попробовать за 10 с](#попробовать-за-10-секунд) •
 [Сравнение](#сравнение-с-альтернативами) •
 [Что умеет](#что-умеет) •

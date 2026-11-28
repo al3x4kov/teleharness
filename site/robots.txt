@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://al3x4kov.github.io/teleharness/sitemap.xml

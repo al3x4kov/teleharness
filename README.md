@@ -2,7 +2,7 @@
 
 <img src="docs/screenshots/social-preview.png" alt="Teleharness: self-hosted web UI for Claude Code, Codex, Gemini (ACP) and opencode, with optional mobile PWA" width="100%">
 
-## Self-hosted web UI for Claude Code, Codex, Gemini (ACP), and opencode
+# Teleharness — Self-Hosted Web UI for Claude Code, Codex, Gemini (ACP), and opencode
 
 **Run your local coding CLIs from one browser tab using the subscriptions you already pay for. Review diffs in isolated git worktrees, hand off a chat to another CLI when a usage limit hits, or chain agents into Temporal pipelines. Works on desktop and as an optional mobile PWA.**
 
@@ -15,6 +15,7 @@
 [![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org)
 [![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-0ea5e9?style=flat-square)](#platform-support)
 
+[Website](https://al3x4kov.github.io/teleharness/) •
 [Try in 10s](#try-it-in-10-seconds) •
 [Comparison](#how-teleharness-compares) •
 [Features](#what-it-does) •
