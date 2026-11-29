@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const SKIP_DIRS = new Set([".git", "node_modules", "data", "public", "__pycache__", ".venv", "venv"]);
+const SKIP_DIRS = new Set([".git", "node_modules", "data", "public", "_site", "__pycache__", ".venv", "venv"]);
 const TEXT_EXT = new Set([".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".py", ".json", ".jsonc", ".md", ".yml", ".yaml", ".sh", ".ps1", ".cmd", ".css", ".html", ".svg", ".example", ".plist", ".service"]);
 const ALLOW_FILES = new Set(["tests/no-legacy-brand.test.js", "CHANGELOG.md"]);
 

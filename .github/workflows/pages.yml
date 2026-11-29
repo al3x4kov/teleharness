@@ -5,7 +5,15 @@ on:
     branches: [main]
     paths:
       - "site/**"
-      - "public/icons/icon.svg"
+      - "scripts/build-pages.mjs"
+      - "fixtures-demo/**"
+      - "lib/mock-249.js"
+      - "lib/mock-temporal.js"
+      - "lib/temporal/resume-plan.js"
+      - "shared/temporal-templates.js"
+      - "shared/temporal-resume.js"
+      - "src/**"
+      - "public/**"
       - "docs/screenshots/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
@@ -24,27 +32,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
       - uses: actions/configure-pages@v5
-      - name: Assemble static site
+      - name: Install build dependencies
+        run: npm ci --omit=optional
+      - name: Build frontend and static Pages bundle (landing + live demo)
         run: |
-          rm -rf _site
-          mkdir -p _site/assets/ru
-          cp -R site/. _site/
-          touch _site/.nojekyll
-          cp public/icons/icon.svg _site/assets/icon.svg
-          for f in \
-            social-preview.png \
-            desktop-demo.gif \
-            desktop-dark-claude.png \
-            desktop-light-board.png \
-            desktop-light-review.png \
-            desktop-light-worktrees.png \
-            desktop-light-relay.png \
-            desktop-light-temporal-runs.png \
-            phone-dark-home.png; do
-            cp "docs/screenshots/$f" "_site/assets/$f"
-            cp "docs/screenshots/ru/$f" "_site/assets/ru/$f"
-          done
+          npm run build
+          node scripts/build-pages.mjs --out _site
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
@@ -63,6 +61,6 @@ jobs:
         env:
           INDEXNOW_KEY: "0c93fdc9422ac2193f9079e8ba1379a9"
         run: |
-          BODY="{\"host\":\"al3x4kov.github.io\",\"key\":\"${INDEXNOW_KEY}\",\"keyLocation\":\"https://al3x4kov.github.io/teleharness/${INDEXNOW_KEY}.txt\",\"urlList\":[\"https://al3x4kov.github.io/teleharness/\",\"https://al3x4kov.github.io/teleharness/ru/\"]}"
+          BODY="{\"host\":\"al3x4kov.github.io\",\"key\":\"${INDEXNOW_KEY}\",\"keyLocation\":\"https://al3x4kov.github.io/teleharness/${INDEXNOW_KEY}.txt\",\"urlList\":[\"https://al3x4kov.github.io/teleharness/\",\"https://al3x4kov.github.io/teleharness/ru/\",\"https://al3x4kov.github.io/teleharness/demo/\"]}"
           curl -fsS -X POST "https://api.indexnow.org/indexnow" -H "Content-Type: application/json; charset=utf-8" -d "$BODY" || true
           curl -fsS -X POST "https://yandex.com/indexnow" -H "Content-Type: application/json; charset=utf-8" -d "$BODY" || true

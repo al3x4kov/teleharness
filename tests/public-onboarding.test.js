@@ -2,8 +2,10 @@
 // focused README showcase (desktop GIF + comparison table), and repo cleanliness.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -224,5 +226,63 @@ test("GitHub Pages static SEO site (EN/RU), sitemap, robots and workflow match c
         : path.join(ROOT, "docs/screenshots", asset);
       assert.ok(existsSync(srcPath), `${rel} references missing source asset: ${asset}`);
     }
+  }
+});
+
+test("GitHub Pages interactive browser demo (/demo/) builder, links, and packaging contracts", () => {
+  for (const rel of [
+    "scripts/build-pages.mjs",
+    "site/demo/index.html",
+    "site/demo/shim.js",
+  ]) {
+    assert.ok(existsSync(path.join(ROOT, rel)), `${rel} must exist`);
+  }
+
+  // README EN/RU + landing pages + sitemap + pages.yml link to /demo/
+  assert.ok(readFileSync(path.join(ROOT, "README.md"), "utf8").includes("https://al3x4kov.github.io/teleharness/demo/?lang=en"));
+  assert.ok(readFileSync(path.join(ROOT, "README.ru.md"), "utf8").includes("https://al3x4kov.github.io/teleharness/demo/?lang=ru"));
+  assert.ok(readFileSync(path.join(ROOT, "site/index.html"), "utf8").includes("href=\"demo/?lang=en\""));
+  assert.ok(readFileSync(path.join(ROOT, "site/ru/index.html"), "utf8").includes("href=\"../demo/?lang=ru\""));
+  assert.ok(readFileSync(path.join(ROOT, "site/sitemap.xml"), "utf8").includes("<loc>https://al3x4kov.github.io/teleharness/demo/</loc>"));
+  const pagesWf = readFileSync(path.join(ROOT, ".github/workflows/pages.yml"), "utf8");
+  assert.ok(pagesWf.includes("scripts/build-pages.mjs"));
+  assert.ok(pagesWf.includes("https://al3x4kov.github.io/teleharness/demo/"));
+
+  // site/demo/index.html loads demo-shim.js synchronously BEFORE app.js and omits sw/manifest
+  const demoHtml = readFileSync(path.join(ROOT, "site/demo/index.html"), "utf8");
+  const shimIdx = demoHtml.indexOf("<script src=\"demo-shim.js\"></script>");
+  const appIdx = demoHtml.indexOf("<script src=\"app.js\"></script>");
+  assert.ok(shimIdx > 0 && appIdx > shimIdx, "demo-shim.js must load synchronously before app.js");
+  assert.ok(!demoHtml.includes("manifest.webmanifest"), "demo page must not register PWA manifest");
+  assert.ok(demoHtml.includes("https://al3x4kov.github.io/teleharness/demo/"), "demo canonical URL");
+
+  // npm package must NOT include site/ or scripts/build-pages.mjs
+  const pkg = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8"));
+  assert.ok(!pkg.files.includes("site") && !pkg.files.includes("site/"), "site/ must stay excluded from npm package");
+  assert.ok(!pkg.files.includes("scripts/build-pages.mjs"), "scripts/build-pages.mjs must stay excluded from npm package");
+
+  // Build static site into a temp dir and verify assembled /demo/ artifacts
+  const tmpOut = mkdtempSync(path.join(os.tmpdir(), "th-pages-test-"));
+  try {
+    execFileSync(process.execPath, [path.join(ROOT, "scripts/build-pages.mjs"), "--out", tmpOut], { cwd: ROOT, stdio: "pipe" });
+    for (const rel of [
+      ".nojekyll",
+      "index.html",
+      "ru/index.html",
+      "sitemap.xml",
+      "demo/index.html",
+      "demo/demo-shim.js",
+      "demo/app.js",
+      "demo/app.css",
+      "demo/fonts.css",
+      "demo/icons/icon.svg",
+    ]) {
+      const f = path.join(tmpOut, rel);
+      assert.ok(existsSync(f), `built Pages artifact missing: ${rel}`);
+      if (rel !== ".nojekyll") assert.ok(statSync(f).size > 0, `built Pages artifact empty: ${rel}`);
+    }
+    assert.ok(!existsSync(path.join(tmpOut, "demo/shim.js")), "raw demo shim source must not be published");
+  } finally {
+    rmSync(tmpOut, { recursive: true, force: true });
   }
 });

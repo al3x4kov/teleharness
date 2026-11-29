@@ -4,6 +4,7 @@ node_modules
 data
 docs
 site
+_site
 openspec
 tests
 fixtures

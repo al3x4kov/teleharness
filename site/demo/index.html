@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="google-site-verification" content="l3WPHfrvuyT_YZiqairKB2M7sJEGxPHQZstT0MyvoI8" />
+  <title>Teleharness — Live Interactive Demo</title>
+  <meta name="description" content="Try Teleharness live in your browser with zero install: Multi-CLI Chat, Attention Board, Mobile Diff Review, Git Worktrees, Costs, and Temporal Pipelines." />
+  <meta name="robots" content="index,follow" />
+  <meta name="apple-mobile-web-app-title" content="Teleharness Demo" />
+  <meta name="application-name" content="Teleharness Demo" />
+  <meta name="theme-color" content="#262624" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="canonical" href="https://al3x4kov.github.io/teleharness/demo/" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Teleharness" />
+  <meta property="og:title" content="Teleharness — Live Interactive Demo" />
+  <meta property="og:description" content="Explore the real Teleharness web UI directly in your browser on synthetic demo data — no install, no server, no API keys." />
+  <meta property="og:url" content="https://al3x4kov.github.io/teleharness/demo/" />
+  <meta property="og:image" content="https://al3x4kov.github.io/teleharness/assets/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Teleharness — Live Interactive Demo" />
+  <meta name="twitter:description" content="Explore the real Teleharness web UI directly in your browser on synthetic demo data." />
+  <meta name="twitter:image" content="https://al3x4kov.github.io/teleharness/assets/social-preview.png" />
+  <script>
+    function setThemeColor(light) {
+      var m = document.querySelector('meta[name="theme-color"]');
+      if (!m) {
+        m = document.createElement("meta");
+        m.name = "theme-color";
+        document.head.appendChild(m);
+      }
+      m.content = light ? "#f8f8f6" : "#262624";
+    }
+    var params;
+    try { params = new URLSearchParams(location.search); } catch (e) { params = null; }
+    try {
+      var ql = params && params.get("lang");
+      if (ql === "en" || ql === "ru") {
+        localStorage.setItem("teleharness.lang", ql);
+        document.documentElement.lang = ql;
+      } else {
+        var l = localStorage.getItem("teleharness.lang");
+        if (l !== "en" && l !== "ru") l = /^ru/i.test(navigator.language || "") ? "ru" : "en";
+        document.documentElement.lang = l;
+      }
+    } catch (e) {}
+    try {
+      var qt = params && params.get("theme");
+      if (qt === "dark" || qt === "light") localStorage.setItem("teleharness.theme", qt);
+      var t = localStorage.getItem("teleharness.theme");
+      if (t === "dark" || t === "light") {
+        document.documentElement.dataset.theme = t;
+        document.documentElement.style.colorScheme = t;
+        setThemeColor(t === "light");
+      } else {
+        var light = matchMedia("(prefers-color-scheme: light)").matches;
+        document.documentElement.style.colorScheme = light ? "light" : "dark";
+        setThemeColor(light);
+      }
+    } catch (e) {
+      var light = matchMedia("(prefers-color-scheme: light)").matches;
+      document.documentElement.style.colorScheme = light ? "light" : "dark";
+      setThemeColor(light);
+    }
+  </script>
+  <link rel="stylesheet" href="fonts.css" />
+  <link rel="stylesheet" href="app.css" />
+</head>
+<body>
+  <div id="root"></div>
+  <noscript>Teleharness Live Demo needs JavaScript to run. Return to <a href="../">Teleharness</a>.</noscript>
+  <script src="demo-shim.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

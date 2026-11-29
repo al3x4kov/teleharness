@@ -16,6 +16,7 @@
 [![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-0ea5e9?style=flat-square)](#platform-support)
 
 [Website](https://al3x4kov.github.io/teleharness/) •
+[Live Demo](https://al3x4kov.github.io/teleharness/demo/?lang=en) •
 [Try in 10s](#try-it-in-10-seconds) •
 [Comparison](#how-teleharness-compares) •
 [Features](#what-it-does) •
@@ -36,20 +37,24 @@
 
 Runs on synthetic demo chats in a temporary directory. No agent CLIs, no API keys, nothing written to your home folder.
 
-**1. Node.js ≥ 22:**
+**1. Instant browser demo (0 seconds, no install):**
+
+👉 **[Open Teleharness Live Demo](https://al3x4kov.github.io/teleharness/demo/?lang=en)** — interactive SPA sandbox right in your browser (chats, Attention Board, diff review, worktrees, costs, Temporal pipelines).
+
+**2. Node.js ≥ 22:**
 ```bash
 npx teleharness --demo
 # → http://127.0.0.1:4180/teleharness/  (token: demo-demo-demo-demo)
 ```
 
-**2. Docker Compose:**
+**3. Docker Compose:**
 ```bash
 git clone https://github.com/al3x4kov/teleharness.git && cd teleharness
 docker compose up
 # → http://127.0.0.1:4180/teleharness/  (token: demo-demo-demo-demo)
 ```
 
-**3. Free-tier cloud sandbox (read-only demo via [`render.yaml`](render.yaml)):**
+**4. Free-tier cloud sandbox (read-only demo via [`render.yaml`](render.yaml)):**
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/al3x4kov/teleharness)
 

@@ -16,6 +16,7 @@
 [![Платформы](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-0ea5e9?style=flat-square)](#поддержка-платформ)
 
 [Сайт](https://al3x4kov.github.io/teleharness/ru/) •
+[Живое демо](https://al3x4kov.github.io/teleharness/demo/?lang=ru) •
 [Попробовать за 10 с](#попробовать-за-10-секунд) •
 [Сравнение](#сравнение-с-альтернативами) •
 [Что умеет](#что-умеет) •
@@ -36,20 +37,24 @@
 
 Работает на синтетических чатах во временной папке. Движки и API-ключи не нужны, домашний каталог не трогается.
 
-**1. Node.js ≥ 22:**
+**1. Живое демо прямо в браузере (0 секунд, без установки):**
+
+👉 **[Открыть живое демо Teleharness](https://al3x4kov.github.io/teleharness/demo/?lang=ru)** — интерактивная песочница настоящего интерфейса (чаты, Доска внимания, ревью диффов, Worktrees, расходы, пайпы Temporal).
+
+**2. Node.js ≥ 22:**
 ```bash
 npx teleharness --demo
 # → http://127.0.0.1:4180/teleharness/  (токен: demo-demo-demo-demo)
 ```
 
-**2. Docker Compose:**
+**3. Docker Compose:**
 ```bash
 git clone https://github.com/al3x4kov/teleharness.git && cd teleharness
 docker compose up
 # → http://127.0.0.1:4180/teleharness/  (токен: demo-demo-demo-demo)
 ```
 
-**3. Облачная песочница в 1 клик (бесплатный тариф, read-only демо из [`render.yaml`](render.yaml)):**
+**4. Облачная песочница в 1 клик (бесплатный тариф, read-only демо из [`render.yaml`](render.yaml)):**
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/al3x4kov/teleharness)
 
