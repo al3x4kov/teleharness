@@ -134,23 +134,55 @@ function isFileRefText(text, files) {
   });
 }
 
+const WRAPPER_TAG_RE = /^\/?(?:html|body|meta|style|title|a|span|div|p|figure)(?:[\s/]|$)/i;
+const IMG_TAG_RE = /^img(?:[\s/]|$)/i;
+const DOCTYPE_TAG_RE = /^!doctype(?:\s|$)/i;
+const HEAD_OPEN_RE = /^head(?:[\s/]|$)/i;
+
 // Browser "Copy image" puts a single <img> in text/html (possibly wrapped in
 // <a>/<html>/<body>/<!--StartFragment-->) and the image URL in text/plain.
 function isSingleImageHtml(html) {
   if (typeof html !== "string" || !html.trim()) return false;
-  let cleaned = html;
-  for (let i = 0; i < 16; i++) {
-    const next = cleaned
-      .replace(/<!--[\s\S]*?-->/g, "")
-      .replace(/<!doctype[^>]*>/gi, "")
-      .replace(/<head\b[\s\S]*?<\/head>/gi, "")
-      .replace(/<\/?(?:html|body|meta|style|title|a|span|div|p|figure)\b[^>]*>/gi, "");
-    if (next === cleaned) break;
-    cleaned = next;
+  let i = 0;
+  let imgCount = 0;
+  const n = html.length;
+  while (i < n) {
+    while (i < n && /\s/.test(html[i])) i++;
+    if (i >= n) break;
+    if (html.startsWith("<!--", i)) {
+      const end = html.indexOf("-->", i + 4);
+      if (end === -1) return false;
+      i = end + 3;
+      continue;
+    }
+    if (html[i] !== "<") return false;
+    const gt = html.indexOf(">", i + 1);
+    if (gt === -1) return false;
+    const rawTag = html.slice(i + 1, gt);
+    if (rawTag.includes("<")) return false;
+    if (DOCTYPE_TAG_RE.test(rawTag)) {
+      i = gt + 1;
+      continue;
+    }
+    if (HEAD_OPEN_RE.test(rawTag)) {
+      const close = html.toLowerCase().indexOf("</head>", gt + 1);
+      if (close === -1) return false;
+      i = close + 7;
+      continue;
+    }
+    if (IMG_TAG_RE.test(rawTag)) {
+      imgCount++;
+      if (imgCount > 1) return false;
+      i = gt + 1;
+      continue;
+    }
+    if (WRAPPER_TAG_RE.test(rawTag)) {
+      i = gt + 1;
+      continue;
+    }
+    return false;
   }
-  cleaned = cleaned.trim();
-  if (/<!--|<\/?(?:script|style)\b/i.test(cleaned)) return false;
-  return /^<img\b[^<>]*\/?>$/i.test(cleaned);
+  return imgCount === 1;
 }
 
 // Decide paste behavior:
