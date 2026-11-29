@@ -1,4 +1,4 @@
-temporalio==1.36.1
+temporalio==1.37.0
 psycopg==3.3.9
 psycopg-binary==3.3.9
 protobuf==7.36.2
