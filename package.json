@@ -26,7 +26,7 @@
     "esbuild": "^0.25.0",
     "highlight.js": "^11.11.0",
     "marked": "^16.0.0",
-    "preact": "^10.26.0"
+    "preact": "^11.2.0"
   },
   "devDependencies": {
     "happy-dom": "^21.0.4"
