@@ -125,7 +125,7 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 
 # Install Claude Code CLI & OpenAI Codex CLI globally
-RUN npm install -g @anthropic-ai/claude-code @openai/codex \
+RUN npm install -g --allow-scripts=@anthropic-ai/claude-code @anthropic-ai/claude-code @openai/codex \
   && npm cache clean --force
 
 # Install OpenCode 2.x CLI and Temporal CLI for amd64 / arm64

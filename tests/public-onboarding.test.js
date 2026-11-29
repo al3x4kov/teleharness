@@ -399,6 +399,8 @@ test("Security CI (SAST, OSS, Gitleaks, Dependabot), SHA-pinned workflows, and D
   assert.ok(dockerfile.includes("COPY --from=builder /app/node_modules/@preact ./node_modules/@preact"), "lite stage must copy pure-JS @preact for i18n.js");
   assert.ok(!dockerfile.includes("COPY --from=builder /app/node_modules ./node_modules"), "lite stage must not copy full node_modules (esbuild)");
   assert.ok(dockerfile.includes('SHELL ["/bin/bash", "-o", "pipefail", "-c"]'), "Dockerfile must enable pipefail before piped RUN");
+  assert.ok(dockerfile.includes("--allow-scripts=@anthropic-ai/claude-code"), "full stage must allow claude-code postinstall under npm>=11");
+  assert.ok(dep.includes("groups:"), "dependabot.yml must group updates to avoid flooding Actions");
 
   const renderDf = readFileSync(path.join(ROOT, "ops/sandbox/linux/Dockerfile.render"), "utf8");
   assert.ok(!renderDf.includes(":latest"), "Dockerfile.render must not use :latest tag");
