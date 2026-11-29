@@ -215,8 +215,9 @@ def office_to_pdf(copy: Path, work: Path) -> Path:
     out = work / "pdf"
     out.mkdir()
     env = child_env()
+    copy_arg = str(copy.resolve())
     args = [LO, "--headless", "--norestore", "--nolockcheck", "--nologo", "--nodefault", "-env:UserInstallation=" + lo_profile(work),
-            "--convert-to", "pdf", "--outdir", str(out), str(copy)]
+            "--convert-to", "pdf", "--outdir", str(out.resolve()), "--", copy_arg]
     p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, cwd=str(work), start_new_session=os.name != "nt")
     try:
         log, _ = p.communicate(timeout=TIMEOUT)
@@ -245,7 +246,8 @@ def web_to_pdf(src: Path, work: Path) -> Path:
             shutil.copyfile(f, site / f.name)
     pdf = work / (src.stem + ".pdf")
     env = child_env()
-    p = subprocess.Popen([NODE, str(HTML2PDF), str(site), src.name, str(pdf)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, cwd=str(work), start_new_session=os.name != "nt")
+    safe_name = src.name if not src.name.startswith("-") else "./" + src.name
+    p = subprocess.Popen([NODE, str(HTML2PDF.resolve()), str(site.resolve()), safe_name, str(pdf.resolve())], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, cwd=str(work), start_new_session=os.name != "nt")
     try:
         log, _ = p.communicate(timeout=TIMEOUT)
     except subprocess.TimeoutExpired:

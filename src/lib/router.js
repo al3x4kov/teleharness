@@ -34,12 +34,14 @@ const ROUTES = [
 // an unknown settings section).
 let pendingReplace = false;
 export function navigate(to, { replace = false } = {}) {
-  const h = to.startsWith("#") ? to : "#" + to;
-  if (typeof location === "undefined") return;
+  const raw = String(to ?? "/");
+  const h = raw.startsWith("#") ? raw : "#" + raw;
+  if (!h.startsWith("#") || typeof location === "undefined") return;
   if (location.hash === h || (h === "#/" && (location.hash === "" || location.hash === "#"))) return;
   if (replace) {
     pendingReplace = true;
-    location.replace(h);
+    const safeHash = "#" + h.slice(1).replace(/[\r\n]/g, "");
+    location.replace(safeHash);
   } else location.hash = h;
 }
 

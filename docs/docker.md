@@ -58,15 +58,15 @@ Both `--profile selfhosted` and `--profile full` start the exact same 5-service 
 
 ### Pre-built Images (Docker Hub & GHCR)
 
-Every release publishes signed multi-arch images (`linux/amd64`, `linux/arm64`) built on official Debian Bookworm slim base images to both **[Docker Hub](https://hub.docker.com/r/al3x4kov/teleharness)** and **GitHub Container Registry (GHCR)**:
+Every release publishes signed multi-arch images (`linux/amd64`, `linux/arm64`) built on official Debian Trixie slim base images to both **[Docker Hub](https://hub.docker.com/r/al3x4kov/teleharness)** and **GitHub Container Registry (GHCR)**:
 
 | Image | Target | Base image | Tags |
 |---|---|---|---|
-| `al3x4kov/teleharness` | `lite` (default) | `node:22-slim` | `latest`, `2.14.0`, `2.14`, `lite`, `2.14.0-lite` |
-| `al3x4kov/teleharness` | `full` | `node:22-slim` | `full`, `2.14.0-full`, `2.14-full` |
-| `al3x4kov/teleharness-opencode` | `opencode` | `node:22-slim` | `latest`, `2.14.0`, `2.14` |
-| `al3x4kov/teleharness-temporal` | `temporal-server` | `debian:bookworm-slim` | `latest`, `2.14.0`, `2.14` |
-| `al3x4kov/teleharness-temporal-worker` | `temporal-worker` | `python:3.12-slim` | `latest`, `2.14.0`, `2.14` |
+| `al3x4kov/teleharness` | `lite` (default) | `node:22-trixie-slim` | `latest`, `2.14.0`, `2.14`, `lite`, `2.14.0-lite` |
+| `al3x4kov/teleharness` | `full` | `node:22-trixie-slim` | `full`, `2.14.0-full`, `2.14-full` |
+| `al3x4kov/teleharness-opencode` | `opencode` | `node:22-trixie-slim` | `latest`, `2.14.0`, `2.14` |
+| `al3x4kov/teleharness-temporal` | `temporal-server` | `debian:trixie-slim` | `latest`, `2.14.0`, `2.14` |
+| `al3x4kov/teleharness-temporal-worker` | `temporal-worker` | `python:3.12-slim-trixie` | `latest`, `2.14.0`, `2.14` |
 
 To pull the entire Compose stack from GHCR instead of Docker Hub, set `TELEHARNESS_IMAGE_REGISTRY`:
 

@@ -1,0 +1,22 @@
+title = "Teleharness Gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Synthetic test fixtures and unit test dummy tokens"
+paths = [
+  '''^tests/fixtures/.*\.jsonl$''',
+  '''^tests/.*\.test\.js$''',
+  '''^tests/components/.*\.test\.js$''',
+  '''^fixtures-demo/.*$''',
+]
+
+[[allowlists]]
+description = "Public IndexNow site-verification key (intentionally published at /<key>.txt)"
+paths = [
+  '''^\.github/workflows/pages\.yml$''',
+]
+regexes = [
+  '''0c93fdc9422ac2193f9079e8ba1379a9''',
+]

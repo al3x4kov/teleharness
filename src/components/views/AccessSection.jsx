@@ -228,7 +228,8 @@ function UserCard({ u, mine, armed, onArm, onRegen, onToggle, onDelete, onClaude
   const confirmId = `acct-confirm-${u.id}`;
   const actionBtn = (kind) => {
     const armedNow = isArmed && armed.kind === kind;
-    const [label, armedLabel] = ACTION_LABEL[kind](u);
+    const labelFn = Object.hasOwn(ACTION_LABEL, kind) ? ACTION_LABEL[kind] : null;
+    const [label, armedLabel] = labelFn ? labelFn(u) : ["", ""];
     const danger = kind === "delete";
     const armedCls = armedNow ? (confirm?.tone === "danger" ? " is-armed" : " is-warn-armed") : "";
     return (
@@ -338,7 +339,9 @@ export default function AccessSection() {
       setName("");
       await refresh();
     } catch (err) {
-      setCreateErr(CREATE_ERR_RU[err?.status]?.(n) ?? t("access.err.create"));
+      const st = err?.status;
+      const errFn = st != null && Object.hasOwn(CREATE_ERR_RU, st) ? CREATE_ERR_RU[st] : null;
+      setCreateErr(errFn ? errFn(n) : t("access.err.create"));
     } finally {
       setCreating(false);
     }

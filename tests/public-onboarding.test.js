@@ -30,11 +30,12 @@ test("repo root has no zero-byte stub html files", () => {
 
 test("multi-stage Dockerfile, ops/docker/*, .dockerignore, docker-compose.yml and render.yaml match full parity contracts", () => {
   const dockerfile = readFileSync(path.join(ROOT, "Dockerfile"), "utf8");
-  assert.match(dockerfile, /^FROM node:22-slim AS lite/m);
+  assert.match(dockerfile, /^FROM node:22-trixie-slim AS builder/m);
+  assert.match(dockerfile, /^FROM node:22-trixie-slim AS lite/m);
   assert.match(dockerfile, /^FROM lite AS full/m);
-  assert.match(dockerfile, /^FROM node:22-slim AS opencode/m);
-  assert.match(dockerfile, /^FROM debian:bookworm-slim AS temporal-server/m);
-  assert.match(dockerfile, /^FROM python:3\.12-slim AS temporal-worker/m);
+  assert.match(dockerfile, /^FROM node:22-trixie-slim AS opencode/m);
+  assert.match(dockerfile, /^FROM debian:trixie-slim AS temporal-server/m);
+  assert.match(dockerfile, /^FROM python:3\.12-slim-trixie AS temporal-worker/m);
   assert.match(dockerfile, /^FROM lite AS runtime/m, "default final stage must stay lite for fast demo/Render builds");
   assert.match(dockerfile, /TELEHARNESS_DEMO=1/);
   assert.match(dockerfile, /TELEHARNESS_DATA_DIR=\/data/);
@@ -179,9 +180,9 @@ test("GitHub Pages static SEO site (EN/RU), sitemap, robots and workflow match c
   assert.ok(sitemap.includes("hreflang=\"x-default\""));
 
   const pagesWf = readFileSync(path.join(ROOT, ".github/workflows/pages.yml"), "utf8");
-  assert.match(pagesWf, /actions\/configure-pages@v5/);
-  assert.match(pagesWf, /actions\/upload-pages-artifact@v3/);
-  assert.match(pagesWf, /actions\/deploy-pages@v4/);
+  assert.match(pagesWf, /actions\/configure-pages@[0-9a-f]{40}/);
+  assert.match(pagesWf, /actions\/upload-pages-artifact@[0-9a-f]{40}/);
+  assert.match(pagesWf, /actions\/deploy-pages@[0-9a-f]{40}/);
   assert.match(pagesWf, /pages:\s*write/);
   assert.match(pagesWf, /api\.indexnow\.org\/indexnow/);
   const keyMatch = pagesWf.match(/INDEXNOW_KEY:\s*"([a-f0-9]{32})"/);
@@ -316,9 +317,9 @@ test("Docker registry publishing workflow, OCI labels, compose images, and docs 
   for (const label of [
     'org.opencontainers.image.source="https://github.com/al3x4kov/teleharness"',
     'org.opencontainers.image.licenses="MIT"',
-    "FROM node:22-slim",
-    "FROM debian:bookworm-slim",
-    "FROM python:3.12-slim",
+    "FROM node:22-trixie-slim",
+    "FROM debian:trixie-slim",
+    "FROM python:3.12-slim-trixie",
   ]) {
     assert.ok(dockerfile.includes(label), `Dockerfile missing: ${label}`);
   }
@@ -345,9 +346,9 @@ test("Docker registry publishing workflow, OCI labels, compose images, and docs 
     for (const needle of [
       "ghcr.io/al3x4kov",
       "TELEHARNESS_IMAGE_REGISTRY",
-      "node:22-slim",
-      "debian:bookworm-slim",
-      "python:3.12-slim",
+      "node:22-trixie-slim",
+      "debian:trixie-slim",
+      "python:3.12-slim-trixie",
       "teleharness-opencode",
       "teleharness-temporal",
       "teleharness-temporal-worker",
@@ -355,4 +356,48 @@ test("Docker registry publishing workflow, OCI labels, compose images, and docs 
       assert.ok(text.includes(needle), `${rel} missing: ${needle}`);
     }
   }
+});
+
+test("Security CI (SAST, OSS, Gitleaks, Dependabot), SHA-pinned workflows, and Docker hardening contracts", () => {
+  const secWf = readFileSync(path.join(ROOT, ".github/workflows/security.yml"), "utf8");
+  for (const needle of [
+    "github/codeql-action/init@",
+    "javascript-typescript",
+    "python",
+    "actions",
+    "aquasecurity/trivy-action@",
+    "npm audit --audit-level=high",
+    "osv-scanner",
+    "gitleaks git --config .gitleaks.toml",
+    "actions/dependency-review-action@",
+    "ossf/scorecard-action@",
+  ]) {
+    assert.ok(secWf.includes(needle), `security.yml missing: ${needle}`);
+  }
+
+  const dep = readFileSync(path.join(ROOT, ".github/dependabot.yml"), "utf8");
+  for (const eco of ['package-ecosystem: "npm"', 'package-ecosystem: "pip"', 'package-ecosystem: "docker"', 'package-ecosystem: "github-actions"']) {
+    assert.ok(dep.includes(eco), `dependabot.yml missing: ${eco}`);
+  }
+
+  assert.ok(existsSync(path.join(ROOT, ".gitleaks.toml")), ".gitleaks.toml must exist");
+
+  // Every GitHub Action in .github/workflows/*.yml must be pinned to a 40-hex commit SHA
+  for (const wfName of ["ci.yml", "pages.yml", "publish-npm.yml", "publish-docker.yml", "security.yml"]) {
+    const content = readFileSync(path.join(ROOT, ".github/workflows", wfName), "utf8");
+    assert.match(content, /^permissions:\r?\n  contents: read\r?\n(?:\r?\n|[a-z])/m, `${wfName} must use least-privilege top-level permissions: contents: read`);
+    for (const m of content.matchAll(/^\s*-?\s*uses:\s*([^\s#]+)/gm)) {
+      const ref = m[1];
+      assert.match(ref, /@[0-9a-f]{40}$/, `${wfName} has unpinned action: ${ref}`);
+    }
+  }
+
+  // Dockerfile builder separation: lite runtime must copy built public/ from builder without node_modules
+  const dockerfile = readFileSync(path.join(ROOT, "Dockerfile"), "utf8");
+  assert.ok(dockerfile.includes("COPY --from=builder /app/public ./public"), "lite stage must copy built public/ from builder");
+  assert.ok(dockerfile.includes('SHELL ["/bin/bash", "-o", "pipefail", "-c"]'), "Dockerfile must enable pipefail before piped RUN");
+
+  const renderDf = readFileSync(path.join(ROOT, "ops/sandbox/linux/Dockerfile.render"), "utf8");
+  assert.ok(!renderDf.includes(":latest"), "Dockerfile.render must not use :latest tag");
+  assert.ok(renderDf.includes("HEALTHCHECK "), "Dockerfile.render must define HEALTHCHECK");
 });

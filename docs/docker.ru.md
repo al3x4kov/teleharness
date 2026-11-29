@@ -58,15 +58,15 @@ docker compose --profile selfhosted logs teleharness | grep "Admin token"
 
 ### Готовые образы (Docker Hub и GHCR)
 
-Каждый релиз публикует multi-arch образы (`linux/amd64`, `linux/arm64`) на официальных базовых образах Debian Bookworm slim одновременно в **[Docker Hub](https://hub.docker.com/r/al3x4kov/teleharness)** и **GitHub Container Registry (GHCR)**:
+Каждый релиз публикует multi-arch образы (`linux/amd64`, `linux/arm64`) на официальных базовых образах Debian Trixie slim одновременно в **[Docker Hub](https://hub.docker.com/r/al3x4kov/teleharness)** и **GitHub Container Registry (GHCR)**:
 
 | Образ | Таргет | Базовый образ | Теги |
 |---|---|---|---|
-| `al3x4kov/teleharness` | `lite` (по умолчанию) | `node:22-slim` | `latest`, `2.14.0`, `2.14`, `lite`, `2.14.0-lite` |
-| `al3x4kov/teleharness` | `full` | `node:22-slim` | `full`, `2.14.0-full`, `2.14-full` |
-| `al3x4kov/teleharness-opencode` | `opencode` | `node:22-slim` | `latest`, `2.14.0`, `2.14` |
-| `al3x4kov/teleharness-temporal` | `temporal-server` | `debian:bookworm-slim` | `latest`, `2.14.0`, `2.14` |
-| `al3x4kov/teleharness-temporal-worker` | `temporal-worker` | `python:3.12-slim` | `latest`, `2.14.0`, `2.14` |
+| `al3x4kov/teleharness` | `lite` (по умолчанию) | `node:22-trixie-slim` | `latest`, `2.14.0`, `2.14`, `lite`, `2.14.0-lite` |
+| `al3x4kov/teleharness` | `full` | `node:22-trixie-slim` | `full`, `2.14.0-full`, `2.14-full` |
+| `al3x4kov/teleharness-opencode` | `opencode` | `node:22-trixie-slim` | `latest`, `2.14.0`, `2.14` |
+| `al3x4kov/teleharness-temporal` | `temporal-server` | `debian:trixie-slim` | `latest`, `2.14.0`, `2.14` |
+| `al3x4kov/teleharness-temporal-worker` | `temporal-worker` | `python:3.12-slim-trixie` | `latest`, `2.14.0`, `2.14` |
 
 Чтобы тянуть весь стек Compose из GHCR вместо Docker Hub, задайте `TELEHARNESS_IMAGE_REGISTRY`:
 

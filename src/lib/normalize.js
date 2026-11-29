@@ -1217,7 +1217,7 @@ export function fileTypeLabel(name) {
   const ext = fileExt(name);
   if (kind === "text" && ext) return t("files.type.textExt", { ext });
   if (kind === "binary" && ext) return t("files.type.binaryExt", { ext: ext.toUpperCase() });
-  return KIND_LABEL[kind]?.() ?? t("files.kind.file");
+  return Object.hasOwn(KIND_LABEL, kind) ? KIND_LABEL[kind]() : t("files.kind.file");
 }
 
 // FV-03/FV-04: one honest error screen per cause. status: HTTP code, 0/null

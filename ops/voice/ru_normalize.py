@@ -12,6 +12,7 @@
 # "тест" -> soft т) - so marks are put ONLY where espeak's own stress is wrong:
 # <models>/ru-stress/ru_stress.db (build_ru_stress.py) + a few context rules.
 import os
+import json
 import re
 import sqlite3
 import unicodedata
@@ -556,7 +557,7 @@ def amount(txt, case="nom", g="m", deg=False):
 _EMOJI = re.compile("[\U0001F000-\U0001FAFF\U00002600-\U000027BF\U0001F900-\U0001F9FF\u2B00-\u2BFF\uFE0F\u200D\u20E3"
                     "\u2190-\u21FF\u2700-\u27BF\u2300-\u23FF\u25A0-\u25FF]")
 _URL = re.compile(r"(?:https?://|www\.)\S+?(?=[.,;:!?)»\"']*(?:\s|$))", re.I)
-_EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b")
+_EMAIL = re.compile(r"\b[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63})+\b")
 _HEX = re.compile(r"(?<![\w.])(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,64}(?![\w])")
 
 
@@ -1310,8 +1311,11 @@ class StressDict:
         out = {}
         for i in range(0, len(words), 400):
             chunk = words[i:i + 400]
-            q = "select k, f from w where k in (%s)" % ",".join("?" * len(chunk))
-            out.update(dict(self.db.execute(q, chunk).fetchall()))
+            rows = self.db.execute(
+                "select k, f from w where k in (select value from json_each(?))",
+                (json.dumps(chunk, ensure_ascii=False),),
+            ).fetchall()
+            out.update(dict(rows))
         return out
 
 

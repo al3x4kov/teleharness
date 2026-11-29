@@ -88,7 +88,7 @@ export function ScheduleForm({ capabilities }) {
   if (!published.length) return <>{head}<Empty icon="⏱" title={t("temporal.sch.publishFirst")} actions={<a class="t-btn t-primary" href="#/temporal/pipes">{t("temporal.view.toPipes")}</a>}><p>{t("temporal.sch.publishFirstText")}</p></Empty></>;
   const timeOk = /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
   const minuteOk = /^([0-5]?\d)$/.test(minute);
-  const cronOk = preset !== "cron" || /^\S+(\s+\S+){4}$/.test(cron.trim());
+  const cronOk = preset !== "cron" || cron.trim().split(/\s+/).filter(Boolean).length === 5;
   const zoneOk = validZone(zone);
   const v = record?.versions.find((x) => x.version === version);
   const reasons = v ? unsupportedReasons(v.definition, capabilities?.subscriptionModels, { ledger: capabilities?.ledger, ...(commands != null ? { commands } : {}) }) : [];
