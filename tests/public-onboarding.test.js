@@ -401,6 +401,8 @@ test("Security CI (SAST, OSS, Gitleaks, Dependabot), SHA-pinned workflows, and D
   assert.ok(dockerfile.includes('SHELL ["/bin/bash", "-o", "pipefail", "-c"]'), "Dockerfile must enable pipefail before piped RUN");
   assert.ok(dockerfile.includes("--allow-scripts=@anthropic-ai/claude-code"), "full stage must allow claude-code postinstall under npm>=11");
   assert.ok(dep.includes("groups:"), "dependabot.yml must group updates to avoid flooding Actions");
+  assert.ok(dep.includes('dependency-name: "node"') && dep.includes("version-update:semver-major"), "dependabot.yml must ignore major Node jumps (stay on LTS)");
+  assert.ok(dep.includes('dependency-name: "nexus-rpc"'), "dependabot.yml must ignore nexus-rpc pinned by temporalio");
 
   const renderDf = readFileSync(path.join(ROOT, "ops/sandbox/linux/Dockerfile.render"), "utf8");
   assert.ok(!renderDf.includes(":latest"), "Dockerfile.render must not use :latest tag");
