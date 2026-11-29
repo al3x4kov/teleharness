@@ -94,7 +94,7 @@
             "name": "Does the Docker setup run the full stack or only a demo?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Both. Running docker compose up launches a 10-second zero-config demo on port 4180, while docker compose --profile selfhosted up -d --build starts the full-parity stack: Teleharness with Claude Code, Codex, OpenCode 2.2.6, Temporal pipelines, PostgreSQL, offline voice, and optional Caddy HTTPS."
+              "text": "Both. Running docker run --rm -p 4180:4180 al3x4kov/teleharness (or docker compose up) launches a 10-second zero-config demo on port 4180 from pre-built multi-arch images on Docker Hub & GHCR, while docker compose --profile selfhosted up -d starts the full-parity stack: Teleharness with Claude Code, Codex, OpenCode 2.2.6, Temporal pipelines, PostgreSQL, offline voice, and optional Caddy HTTPS."
             }
           },
           {
@@ -207,13 +207,13 @@
             <span class="tag">Full parity · Docker</span>
             <h3>Self-Hosted Docker Stack</h3>
             <p>Multi-stage stack with Claude Code, Codex, OpenCode 2.2.6, Temporal + PostgreSQL, offline voice, and optional Caddy TLS.</p>
-            <pre class="code-block"><code>git clone https://github.com/al3x4kov/teleharness
-cd teleharness &amp;&amp; cp .env.example .env
-docker compose --profile selfhosted \
-  up -d --build</code></pre>
+            <pre class="code-block"><code>docker run --rm -p 4180:4180 al3x4kov/teleharness
+# or full 5-container stack (Docker Hub / GHCR):
+docker compose --profile selfhosted up -d</code></pre>
             <div class="card-foot">
+              <a href="https://hub.docker.com/r/al3x4kov/teleharness" rel="noopener">Docker Hub →</a>
               <a href="https://github.com/al3x4kov/teleharness/blob/main/docs/docker.md" rel="noopener">Docker guide →</a>
-              <button class="btn btn-ghost" type="button" data-copy="docker compose --profile selfhosted up -d --build" data-copied-label="Copied">Copy</button>
+              <button class="btn btn-ghost" type="button" data-copy="docker run --rm -p 4180:4180 al3x4kov/teleharness" data-copied-label="Copied">Copy</button>
             </div>
           </article>
 
@@ -427,7 +427,7 @@ docker compose --profile selfhosted \
 
           <article class="faq-item">
             <h3>Does Docker include everything or only a demo?</h3>
-            <p>Both. <code>docker compose up</code> runs the 10-second demo on port 4180, while <code>docker compose --profile selfhosted up -d --build</code> launches the full 5-container stack (all CLIs, OpenCode 2.2.6, Temporal + PostgreSQL, offline voice, and optional Caddy HTTPS).</p>
+            <p>Both. <code>docker run --rm -p 4180:4180 al3x4kov/teleharness</code> (or <code>docker compose up</code>) runs the 10-second demo on port 4180 from pre-built multi-arch images on Docker Hub &amp; GHCR, while <code>docker compose --profile selfhosted up -d</code> launches the full 5-container stack (all CLIs, OpenCode 2.2.6, Temporal + PostgreSQL, offline voice, and optional Caddy HTTPS).</p>
           </article>
 
           <article class="faq-item">

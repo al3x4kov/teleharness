@@ -1,6 +1,8 @@
 # Teleharness Docker Compose
 #
-# 1) Instant interactive demo (no engines or API keys needed):
+# 1) Instant interactive demo (pre-built multi-arch image, no engines or API keys needed):
+#      docker run --rm -p 4180:4180 al3x4kov/teleharness
+#      # or via Compose:
 #      docker compose up -d
 #      -> http://127.0.0.1:4180/teleharness/  (token: demo-demo-demo-demo)
 #
@@ -21,6 +23,8 @@
 # 5) Optional document preview renderer (LibreOffice + Chromium):
 #      INSTALL_RENDER=1 docker compose --profile selfhosted up -d --build
 #
+# Pre-built images: Docker Hub (al3x4kov/teleharness) & GHCR (TELEHARNESS_IMAGE_REGISTRY=ghcr.io/al3x4kov).
+# Add --build to build locally instead of pulling pre-built images.
 # Full guide: docs/docker.md (RU: docs/docker.ru.md)
 
 services:
@@ -28,6 +32,7 @@ services:
   # Instant demo sandbox (default)
   # ---------------------------------------------------------------------------
   demo:
+    image: ${TELEHARNESS_IMAGE_REGISTRY:-docker.io/al3x4kov}/teleharness:${TELEHARNESS_IMAGE_TAG:-latest}
     build:
       context: .
       target: lite
@@ -45,6 +50,7 @@ services:
   # Full self-hosted portal (Claude Code, Codex, ACP, Git/Worktrees, Voice, Temporal)
   # ---------------------------------------------------------------------------
   teleharness:
+    image: ${TELEHARNESS_IMAGE_REGISTRY:-docker.io/al3x4kov}/teleharness:${TELEHARNESS_FULL_TAG:-full}
     build:
       context: .
       target: full
@@ -119,6 +125,7 @@ services:
   # OpenCode 2.x server (bundled upstream for self-hosted Teleharness)
   # ---------------------------------------------------------------------------
   opencode:
+    image: ${TELEHARNESS_IMAGE_REGISTRY:-docker.io/al3x4kov}/teleharness-opencode:${TELEHARNESS_IMAGE_TAG:-latest}
     build:
       context: .
       target: opencode
@@ -166,6 +173,7 @@ services:
   # Temporal single-node server (SQLite persistence + built-in Web UI on :8233)
   # ---------------------------------------------------------------------------
   temporal:
+    image: ${TELEHARNESS_IMAGE_REGISTRY:-docker.io/al3x4kov}/teleharness-temporal:${TELEHARNESS_IMAGE_TAG:-latest}
     build:
       context: .
       target: temporal-server
@@ -182,6 +190,7 @@ services:
   # Temporal Python pipeline worker (shares UID 1000 & /data Unix socket)
   # ---------------------------------------------------------------------------
   temporal-worker:
+    image: ${TELEHARNESS_IMAGE_REGISTRY:-docker.io/al3x4kov}/teleharness-temporal-worker:${TELEHARNESS_IMAGE_TAG:-latest}
     build:
       context: .
       target: temporal-worker
@@ -212,6 +221,7 @@ services:
   # One-shot downloader for offline voice models (Piper TTS + GigaAM v2 STT)
   # ---------------------------------------------------------------------------
   voice-init:
+    image: ${TELEHARNESS_IMAGE_REGISTRY:-docker.io/al3x4kov}/teleharness:${TELEHARNESS_FULL_TAG:-full}
     build:
       context: .
       target: full

@@ -9,6 +9,7 @@
 **Чат** · **Доска внимания** · **Ревью диффов и Worktrees** · **Relay между CLI** · **Пайпы Temporal** · **Self-Hosted**
 
 [![npm](https://img.shields.io/npm/v/teleharness?style=flat-square&color=cb3837)](https://www.npmjs.com/package/teleharness)
+[![Docker](https://img.shields.io/badge/docker-al3x4kov%2Fteleharness-2496ed?style=flat-square&logo=docker&logoColor=white)](https://hub.docker.com/r/al3x4kov/teleharness)
 [![Релиз](https://img.shields.io/github/v/release/al3x4kov/teleharness?style=flat-square&color=6366f1)](https://github.com/al3x4kov/teleharness/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/al3x4kov/teleharness/ci.yml?branch=main&style=flat-square&label=tests)](https://github.com/al3x4kov/teleharness/actions/workflows/ci.yml)
 [![Лицензия: MIT](https://img.shields.io/badge/license-MIT-yellow?style=flat-square)](LICENSE)
@@ -47,11 +48,11 @@ npx teleharness --demo
 # → http://127.0.0.1:4180/teleharness/  (токен: demo-demo-demo-demo)
 ```
 
-**3. Docker Compose:**
+**3. Docker (готовый multi-arch образ — `amd64` / `arm64`):**
 ```bash
-git clone https://github.com/al3x4kov/teleharness.git && cd teleharness
-docker compose up
+docker run --rm -p 4180:4180 al3x4kov/teleharness
 # → http://127.0.0.1:4180/teleharness/  (токен: demo-demo-demo-demo)
+# Зеркало: ghcr.io/al3x4kov/teleharness · Полный стек: docs/docker.ru.md
 ```
 
 **4. Облачная песочница в 1 клик (бесплатный тариф, read-only демо из [`render.yaml`](render.yaml)):**

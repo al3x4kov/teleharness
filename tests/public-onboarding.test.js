@@ -286,3 +286,73 @@ test("GitHub Pages interactive browser demo (/demo/) builder, links, and packagi
     rmSync(tmpOut, { recursive: true, force: true });
   }
 });
+
+test("Docker registry publishing workflow, OCI labels, compose images, and docs stay in sync", () => {
+  const wfPath = path.join(ROOT, ".github/workflows/publish-docker.yml");
+  assert.ok(existsSync(wfPath), ".github/workflows/publish-docker.yml must exist");
+  const wf = readFileSync(wfPath, "utf8");
+  for (const needle of [
+    "release:",
+    "workflow_dispatch:",
+    "packages: write",
+    "linux/amd64,linux/arm64",
+    "ghcr.io",
+    "DOCKERHUB_TOKEN",
+    "dockerhub-description",
+    "target: lite",
+    "target: full",
+    "target: opencode",
+    "target: temporal-server",
+    "target: temporal-worker",
+    "image: teleharness",
+    "image: teleharness-opencode",
+    "image: teleharness-temporal",
+    "image: teleharness-temporal-worker",
+  ]) {
+    assert.ok(wf.includes(needle), `publish-docker.yml missing: ${needle}`);
+  }
+
+  const dockerfile = readFileSync(path.join(ROOT, "Dockerfile"), "utf8");
+  for (const label of [
+    'org.opencontainers.image.source="https://github.com/al3x4kov/teleharness"',
+    'org.opencontainers.image.licenses="MIT"',
+    "FROM node:22-slim",
+    "FROM debian:bookworm-slim",
+    "FROM python:3.12-slim",
+  ]) {
+    assert.ok(dockerfile.includes(label), `Dockerfile missing: ${label}`);
+  }
+
+  const compose = readFileSync(path.join(ROOT, "docker-compose.yml"), "utf8");
+  for (const img of [
+    "/teleharness:${TELEHARNESS_IMAGE_TAG:-latest}",
+    "/teleharness:${TELEHARNESS_FULL_TAG:-full}",
+    "/teleharness-opencode:${TELEHARNESS_IMAGE_TAG:-latest}",
+    "/teleharness-temporal:${TELEHARNESS_IMAGE_TAG:-latest}",
+    "/teleharness-temporal-worker:${TELEHARNESS_IMAGE_TAG:-latest}",
+  ]) {
+    assert.ok(compose.includes(img), `docker-compose.yml missing image: ${img}`);
+  }
+
+  for (const rel of ["README.md", "README.ru.md", "docs/docker.md", "docs/docker.ru.md", "site/index.html", "site/ru/index.html"]) {
+    const text = readFileSync(path.join(ROOT, rel), "utf8");
+    assert.ok(text.includes("https://hub.docker.com/r/al3x4kov/teleharness"), `${rel} must link to Docker Hub`);
+    assert.ok(text.includes("docker run --rm -p 4180:4180 al3x4kov/teleharness"), `${rel} must include 1-line docker run`);
+  }
+
+  for (const rel of ["docs/docker.md", "docs/docker.ru.md"]) {
+    const text = readFileSync(path.join(ROOT, rel), "utf8");
+    for (const needle of [
+      "ghcr.io/al3x4kov",
+      "TELEHARNESS_IMAGE_REGISTRY",
+      "node:22-slim",
+      "debian:bookworm-slim",
+      "python:3.12-slim",
+      "teleharness-opencode",
+      "teleharness-temporal",
+      "teleharness-temporal-worker",
+    ]) {
+      assert.ok(text.includes(needle), `${rel} missing: ${needle}`);
+    }
+  }
+});

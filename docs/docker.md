@@ -11,6 +11,16 @@ Teleharness ships with a multi-stage [Dockerfile](../Dockerfile) and [docker-com
 
 ## 1. Instant Demo
 
+Run the pre-built multi-arch image (`linux/amd64`, `linux/arm64`) in one command — no clone needed:
+
+```bash
+docker run --rm -p 4180:4180 al3x4kov/teleharness
+# Mirror on GHCR:
+# docker run --rm -p 4180:4180 ghcr.io/al3x4kov/teleharness
+```
+
+Or via Docker Compose:
+
 ```bash
 git clone --depth 1 --branch v2.14.0 https://github.com/al3x4kov/teleharness.git
 cd teleharness
@@ -23,10 +33,12 @@ Open `http://127.0.0.1:4180/teleharness/` and sign in with `demo-demo-demo-demo`
 
 ## 2. Full Self-Hosted Stack
 
+Pull pre-built multi-arch images from Docker Hub (add `--build` only if you want to build locally or enable `INSTALL_RENDER=1`):
+
 ```bash
 git clone --depth 1 --branch v2.14.0 https://github.com/al3x4kov/teleharness.git
 cd teleharness
-docker compose --profile selfhosted up -d --build
+docker compose --profile selfhosted up -d
 docker compose --profile selfhosted logs teleharness | grep "Admin token"
 ```
 
@@ -43,6 +55,24 @@ Open `http://127.0.0.1:4170/teleharness/` and sign in with the generated admin t
 | `temporal-worker` | Python 3.12 pipeline worker communicating with portal via Unix socket `/data/temporal-private/worker.sock` | internal | `teleharness-data` |
 
 Both `--profile selfhosted` and `--profile full` start the exact same 5-service stack.
+
+### Pre-built Images (Docker Hub & GHCR)
+
+Every release publishes signed multi-arch images (`linux/amd64`, `linux/arm64`) built on official Debian Bookworm slim base images to both **[Docker Hub](https://hub.docker.com/r/al3x4kov/teleharness)** and **GitHub Container Registry (GHCR)**:
+
+| Image | Target | Base image | Tags |
+|---|---|---|---|
+| `al3x4kov/teleharness` | `lite` (default) | `node:22-slim` | `latest`, `2.14.0`, `2.14`, `lite`, `2.14.0-lite` |
+| `al3x4kov/teleharness` | `full` | `node:22-slim` | `full`, `2.14.0-full`, `2.14-full` |
+| `al3x4kov/teleharness-opencode` | `opencode` | `node:22-slim` | `latest`, `2.14.0`, `2.14` |
+| `al3x4kov/teleharness-temporal` | `temporal-server` | `debian:bookworm-slim` | `latest`, `2.14.0`, `2.14` |
+| `al3x4kov/teleharness-temporal-worker` | `temporal-worker` | `python:3.12-slim` | `latest`, `2.14.0`, `2.14` |
+
+To pull the entire Compose stack from GHCR instead of Docker Hub, set `TELEHARNESS_IMAGE_REGISTRY`:
+
+```bash
+TELEHARNESS_IMAGE_REGISTRY=ghcr.io/al3x4kov docker compose --profile selfhosted up -d
+```
 
 ---
 

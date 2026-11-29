@@ -9,6 +9,7 @@
 **Chat** · **Attention Board** · **Diff Review & Worktrees** · **Cross-CLI Relay** · **Temporal Pipelines** · **Self-Hosted**
 
 [![npm](https://img.shields.io/npm/v/teleharness?style=flat-square&color=cb3837)](https://www.npmjs.com/package/teleharness)
+[![Docker](https://img.shields.io/badge/docker-al3x4kov%2Fteleharness-2496ed?style=flat-square&logo=docker&logoColor=white)](https://hub.docker.com/r/al3x4kov/teleharness)
 [![Release](https://img.shields.io/github/v/release/al3x4kov/teleharness?style=flat-square&color=6366f1)](https://github.com/al3x4kov/teleharness/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/al3x4kov/teleharness/ci.yml?branch=main&style=flat-square&label=tests)](https://github.com/al3x4kov/teleharness/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow?style=flat-square)](LICENSE)
@@ -47,11 +48,11 @@ npx teleharness --demo
 # → http://127.0.0.1:4180/teleharness/  (token: demo-demo-demo-demo)
 ```
 
-**3. Docker Compose:**
+**3. Docker (pre-built multi-arch image — `amd64` / `arm64`):**
 ```bash
-git clone https://github.com/al3x4kov/teleharness.git && cd teleharness
-docker compose up
+docker run --rm -p 4180:4180 al3x4kov/teleharness
 # → http://127.0.0.1:4180/teleharness/  (token: demo-demo-demo-demo)
+# Mirror: ghcr.io/al3x4kov/teleharness · Full self-hosted stack: docs/docker.md
 ```
 
 **4. Free-tier cloud sandbox (read-only demo via [`render.yaml`](render.yaml)):**

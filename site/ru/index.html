@@ -94,7 +94,7 @@
             "name": "В Docker работает весь стек или только демо?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "И то, и другое. По умолчанию docker compose up поднимает 10-секундное демо на порту 4180, а docker compose --profile selfhosted up -d --build запускает полноценный стек: Claude Code, Codex, opencode 2.2.6, Temporal, PostgreSQL, локальный голос и опциональный Caddy HTTPS."
+              "text": "И то, и другое. Команда docker run --rm -p 4180:4180 al3x4kov/teleharness (или docker compose up) поднимает 10-секундное демо на порту 4180 из готовых multi-arch образов Docker Hub и GHCR, а docker compose --profile selfhosted up -d запускает полноценный стек: Claude Code, Codex, opencode 2.2.6, Temporal, PostgreSQL, локальный голос и опциональный Caddy HTTPS."
             }
           },
           {
@@ -207,13 +207,13 @@
             <span class="tag">Полный паритет · Docker</span>
             <h3>Self-Hosted Docker-стек</h3>
             <p>Multi-stage стек с Claude Code, Codex, opencode 2.2.6, Temporal + PostgreSQL, локальным голосом и опциональным Caddy TLS.</p>
-            <pre class="code-block"><code>git clone https://github.com/al3x4kov/teleharness
-cd teleharness &amp;&amp; cp .env.example .env
-docker compose --profile selfhosted \
-  up -d --build</code></pre>
+            <pre class="code-block"><code>docker run --rm -p 4180:4180 al3x4kov/teleharness
+# или полный стек из 5 контейнеров (Docker Hub / GHCR):
+docker compose --profile selfhosted up -d</code></pre>
             <div class="card-foot">
+              <a href="https://hub.docker.com/r/al3x4kov/teleharness" rel="noopener">Docker Hub →</a>
               <a href="https://github.com/al3x4kov/teleharness/blob/main/docs/docker.ru.md" rel="noopener">Инструкция Docker →</a>
-              <button class="btn btn-ghost" type="button" data-copy="docker compose --profile selfhosted up -d --build" data-copied-label="Скопировано">Копировать</button>
+              <button class="btn btn-ghost" type="button" data-copy="docker run --rm -p 4180:4180 al3x4kov/teleharness" data-copied-label="Скопировано">Копировать</button>
             </div>
           </article>
 
@@ -427,7 +427,7 @@ docker compose --profile selfhosted \
 
           <article class="faq-item">
             <h3>В Docker работает весь стек или только демо?</h3>
-            <p>И то, и другое. <code>docker compose up</code> запускает демо за 10 секунд на порту 4180, а <code>docker compose --profile selfhosted up -d --build</code> поднимает полный 5-контейнерный стек (все CLI, opencode 2.2.6, Temporal + PostgreSQL, локальный голос и Caddy HTTPS).</p>
+            <p>И то, и другое. <code>docker run --rm -p 4180:4180 al3x4kov/teleharness</code> (или <code>docker compose up</code>) запускает демо за 10 секунд на порту 4180 из готовых multi-arch образов в Docker Hub и GHCR, а <code>docker compose --profile selfhosted up -d</code> поднимает полный 5-контейнерный стек (все CLI, opencode 2.2.6, Temporal + PostgreSQL, локальный голос и Caddy HTTPS).</p>
           </article>
 
           <article class="faq-item">

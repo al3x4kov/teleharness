@@ -1,0 +1,219 @@
+name: Publish Docker Images
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version tag (defaults to package.json version, e.g. 2.14.0)"
+        required: false
+        type: string
+      platforms:
+        description: "Target platforms (default: linux/amd64,linux/arm64)"
+        required: false
+        default: "linux/amd64,linux/arm64"
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: publish-docker-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build & Push (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: lite
+            image: teleharness
+            tag_mode: lite
+          - target: full
+            image: teleharness
+            tag_mode: full
+          - target: opencode
+            image: teleharness-opencode
+            tag_mode: companion
+          - target: temporal-server
+            image: teleharness-temporal
+            tag_mode: companion
+          - target: temporal-worker
+            image: teleharness-temporal-worker
+            tag_mode: companion
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve version, tags and registries
+        id: meta
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PLATFORMS: ${{ inputs.platforms }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          IMAGE_NAME: ${{ matrix.image }}
+          TAG_MODE: ${{ matrix.tag_mode }}
+        run: |
+          set -euo pipefail
+          RAW_VER="${INPUT_VERSION:-${RELEASE_TAG:-}}"
+          if [ -z "$RAW_VER" ]; then
+            RAW_VER="$(node -p "require('./package.json').version")"
+          fi
+          VERSION="${RAW_VER#v}"
+          MAJOR_MINOR="$(echo "$VERSION" | awk -F. '{print $1"."$2}')"
+          PLATFORMS="${INPUT_PLATFORMS:-linux/amd64,linux/arm64}"
+
+          GHCR_OWNER="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          DH_USER="$(echo "${DOCKERHUB_USERNAME:-$GHCR_OWNER}" | tr '[:upper:]' '[:lower:]')"
+
+          if [ -n "${DOCKERHUB_TOKEN:-}" ]; then
+            DH_ENABLED="true"
+          else
+            DH_ENABLED="false"
+          fi
+
+          case "$TAG_MODE" in
+            lite)
+              TAG_LIST="latest ${VERSION} ${MAJOR_MINOR} lite ${VERSION}-lite"
+              ;;
+            full)
+              TAG_LIST="full ${VERSION}-full ${MAJOR_MINOR}-full"
+              ;;
+            companion)
+              TAG_LIST="latest ${VERSION} ${MAJOR_MINOR}"
+              ;;
+            *)
+              echo "Unknown TAG_MODE: $TAG_MODE" >&2
+              exit 1
+              ;;
+          esac
+
+          {
+            echo "version=${VERSION}"
+            echo "platforms=${PLATFORMS}"
+            echo "ghcr_owner=${GHCR_OWNER}"
+            echo "dh_user=${DH_USER}"
+            echo "dh_enabled=${DH_ENABLED}"
+            echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "tags<<EOF"
+            for t in $TAG_LIST; do
+              echo "ghcr.io/${GHCR_OWNER}/${IMAGE_NAME}:${t}"
+              if [ "$DH_ENABLED" = "true" ]; then
+                echo "docker.io/${DH_USER}/${IMAGE_NAME}:${t}"
+              fi
+            done
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Docker Hub
+        if: steps.meta.outputs.dh_enabled == 'true'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ steps.meta.outputs.dh_user }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push multi-arch image
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: ${{ matrix.target }}
+          platforms: ${{ steps.meta.outputs.platforms }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/al3x4kov/teleharness
+            org.opencontainers.image.url=https://al3x4kov.github.io/teleharness/
+            org.opencontainers.image.licenses=MIT
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.created=${{ steps.meta.outputs.created }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha,scope=docker-${{ matrix.target }}
+          cache-to: type=gha,mode=max,scope=docker-${{ matrix.target }}
+
+      - name: Write job summary
+        run: |
+          {
+            echo "### Published \`${{ matrix.image }}\` (target \`${{ matrix.target }}\`)"
+            echo "- Platforms: \`${{ steps.meta.outputs.platforms }}\`"
+            echo "- Digest: \`${{ steps.build.outputs.digest }}\`"
+            echo "- Docker Hub push: \`${{ steps.meta.outputs.dh_enabled }}\`"
+            echo '```'
+            printf '%s\n' "${{ steps.meta.outputs.tags }}"
+            echo '```'
+            if [ "${{ steps.meta.outputs.dh_enabled }}" != "true" ]; then
+              echo "> Note: \`DOCKERHUB_TOKEN\` secret is not configured — pushed to GHCR only. Add \`DOCKERHUB_TOKEN\` (and optionally \`DOCKERHUB_USERNAME\`) in repository Actions secrets to publish to Docker Hub."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  dockerhub-description:
+    name: Sync Docker Hub README
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Docker Hub credentials
+        id: dh
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          GHCR_OWNER="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          DH_USER="$(echo "${DOCKERHUB_USERNAME:-$GHCR_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          echo "user=${DH_USER}" >> "$GITHUB_OUTPUT"
+          if [ -n "${DOCKERHUB_TOKEN:-}" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Prepare Docker Hub README with absolute links
+        if: steps.dh.outputs.enabled == 'true'
+        run: |
+          node -e '
+            const fs = require("fs");
+            const rawBase = "https://raw.githubusercontent.com/al3x4kov/teleharness/main/";
+            const blobBase = "https://github.com/al3x4kov/teleharness/blob/main/";
+            let md = fs.readFileSync("README.md", "utf8");
+            md = md.replace(/src="docs\//g, "src=\"" + rawBase + "docs/");
+            md = md.replace(/\]\((docs\/[^)]+)\)/g, "](" + blobBase + "$1)");
+            md = md.replace(/\]\((LICENSE|render\.yaml|README\.ru\.md)\)/g, "](" + blobBase + "$1)");
+            fs.writeFileSync(".dockerhub-readme.md", md, "utf8");
+          '
+
+      - name: Update Docker Hub repository description
+        if: steps.dh.outputs.enabled == 'true'
+        uses: peter-evans/dockerhub-description@v4
+        with:
+          username: ${{ steps.dh.outputs.user }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: ${{ steps.dh.outputs.user }}/teleharness
+          short-description: "Self-hosted web UI & mobile PWA for Claude Code, Codex, Gemini (ACP) & OpenCode"
+          readme-filepath: ./.dockerhub-readme.md

@@ -15,6 +15,12 @@
 # -----------------------------------------------------------------------------
 FROM node:22-slim AS lite
 
+LABEL org.opencontainers.image.source="https://github.com/al3x4kov/teleharness" \
+      org.opencontainers.image.url="https://al3x4kov.github.io/teleharness/" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.title="Teleharness (lite)" \
+      org.opencontainers.image.description="Self-hosted web UI & mobile PWA for Claude Code, Codex, Gemini (ACP), and OpenCode — lightweight demo & runtime image on node:22-slim"
+
 RUN apt-get update \
   && apt-get install -y --no-install-recommends git ca-certificates \
   && rm -rf /var/lib/apt/lists/* \
@@ -70,6 +76,9 @@ CMD []
 # 2. full — self-hosted portal with all CLI engines, tools, voice & optional render
 # -----------------------------------------------------------------------------
 FROM lite AS full
+
+LABEL org.opencontainers.image.title="Teleharness (full)" \
+      org.opencontainers.image.description="Full self-hosted Teleharness portal with Claude Code, Codex, OpenCode CLI, Temporal CLI, Git/Worktrees, and offline Voice runtime on node:22-slim"
 
 ARG TARGETARCH
 ARG OPENCODE_VERSION=2.2.6
@@ -160,6 +169,12 @@ EXPOSE 4170
 # -----------------------------------------------------------------------------
 FROM node:22-slim AS opencode
 
+LABEL org.opencontainers.image.source="https://github.com/al3x4kov/teleharness" \
+      org.opencontainers.image.url="https://al3x4kov.github.io/teleharness/" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.title="Teleharness OpenCode Server" \
+      org.opencontainers.image.description="Dedicated OpenCode 2.x server container bundled for the Teleharness self-hosted stack (node:22-slim)"
+
 ARG TARGETARCH
 ARG OPENCODE_VERSION=2.2.6
 
@@ -214,6 +229,12 @@ ENTRYPOINT ["/app/ops/docker/opencode-entrypoint.sh"]
 # -----------------------------------------------------------------------------
 FROM debian:bookworm-slim AS temporal-server
 
+LABEL org.opencontainers.image.source="https://github.com/al3x4kov/teleharness" \
+      org.opencontainers.image.url="https://al3x4kov.github.io/teleharness/" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.title="Teleharness Temporal Server" \
+      org.opencontainers.image.description="Lightweight single-node Temporal server with SQLite persistence and Web UI for Teleharness pipelines (debian:bookworm-slim)"
+
 ARG TARGETARCH
 ARG TEMPORAL_CLI_VERSION=1.10.1
 
@@ -251,6 +272,12 @@ CMD ["sh", "-c", "exec temporal server start-dev --ip 0.0.0.0 --port 7233 --ui-p
 # 5. temporal-worker — Python 3.12 pipeline worker (UID 1000 matches node)
 # -----------------------------------------------------------------------------
 FROM python:3.12-slim AS temporal-worker
+
+LABEL org.opencontainers.image.source="https://github.com/al3x4kov/teleharness" \
+      org.opencontainers.image.url="https://al3x4kov.github.io/teleharness/" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.title="Teleharness Temporal Worker" \
+      org.opencontainers.image.description="Python 3.12 Temporal pipeline worker for Teleharness durable multi-agent workflows (python:3.12-slim)"
 
 RUN useradd -u 1000 -m -s /bin/bash node \
   && mkdir -p /app /data \
