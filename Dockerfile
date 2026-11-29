@@ -13,7 +13,7 @@
 # -----------------------------------------------------------------------------
 # 0. builder — frontend bundle only (keeps esbuild/node_modules out of runtime)
 # -----------------------------------------------------------------------------
-FROM node:22-trixie-slim AS builder
+FROM node:26-trixie-slim AS builder
 
 WORKDIR /app
 
@@ -30,7 +30,7 @@ RUN npm run build
 # -----------------------------------------------------------------------------
 # 1. lite — fast demo & PaaS (Render) image (no build toolchain / esbuild in runtime)
 # -----------------------------------------------------------------------------
-FROM node:22-trixie-slim AS lite
+FROM node:26-trixie-slim AS lite
 
 LABEL org.opencontainers.image.source="https://github.com/al3x4kov/teleharness" \
       org.opencontainers.image.url="https://al3x4kov.github.io/teleharness/" \
@@ -190,7 +190,7 @@ EXPOSE 4170
 # -----------------------------------------------------------------------------
 # 3. opencode — dedicated OpenCode 2.x server container
 # -----------------------------------------------------------------------------
-FROM node:22-trixie-slim AS opencode
+FROM node:26-trixie-slim AS opencode
 
 LABEL org.opencontainers.image.source="https://github.com/al3x4kov/teleharness" \
       org.opencontainers.image.url="https://al3x4kov.github.io/teleharness/" \
