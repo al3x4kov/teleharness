@@ -24,7 +24,7 @@
 // только свои копии (чужая — 404, как несуществующая), без отправки и PR;
 // admin — все копии. Сервер без песочницы → тесты тенанта недоступны.
 import path from "node:path";
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { closeSync, existsSync, fstatSync, openSync, readSync, realpathSync, statSync } from "node:fs";
 const realOrSelf = (p) => { try { return realpathSync(p); } catch { return p; } };
 import { GitError, runGit, sanitize } from "../lib/git.js";
 import { isOpId, isWtId } from "../lib/worktrees.js";
@@ -203,12 +203,21 @@ export function worktreeRoutes(deps) {
         if (url.searchParams.get("log") === "1") {
           const f = wt.logPath(op);
           let text = "";
+          let fd;
           try {
-            if (f && existsSync(f)) {
-              const st = statSync(f);
-              text = readFileSync(f, "utf8").slice(-Math.min(st.size, 2 * 1024 * 1024));
+            if (f) {
+              fd = openSync(f, "r");
+              const st = fstatSync(fd);
+              const len = Math.min(st.size, 2 * 1024 * 1024);
+              if (len > 0) {
+                const buf = Buffer.alloc(len);
+                readSync(fd, buf, 0, len, st.size - len);
+                text = buf.toString("utf8");
+              }
             }
-          } catch {}
+          } catch {} finally {
+            if (fd !== undefined) { try { closeSync(fd); } catch {} }
+          }
           // тенанту — без серверных путей
           return sendJson(res, 200, { log: admin ? text : text.replace(/(^|[\s'"(])\/(?:[^\s'"/]+\/)+/g, "$1…/") });
         }

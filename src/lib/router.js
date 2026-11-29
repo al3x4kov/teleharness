@@ -53,13 +53,18 @@ function decode(seg) {
   }
 }
 
+const FORBIDDEN_QUERY_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
 export function parseQuery(hash = typeof location !== "undefined" ? location.hash : "") {
   const h = String(hash ?? "");
   const q = h.indexOf("?");
   if (q < 0) return {};
-  const out = {};
-  for (const [k, v] of new URLSearchParams(h.slice(q + 1))) out[k] = v;
-  return out;
+  const entries = [];
+  for (const [k, v] of new URLSearchParams(h.slice(q + 1))) {
+    if (FORBIDDEN_QUERY_KEYS.has(k)) continue;
+    entries.push([k, v]);
+  }
+  return Object.fromEntries(entries);
 }
 
 export function cleanPath(hash = location.hash) {

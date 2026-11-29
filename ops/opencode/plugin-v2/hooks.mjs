@@ -308,13 +308,13 @@ export function createMetaStore(dir) {
       const f = file(sid)
       if (!f) return false
       try {
-        mkdirSync(dir, { recursive: true })
+        mkdirSync(dir, { recursive: true, mode: 0o700 })
         const obj = {}
         for (const [k, v] of map ?? []) {
           const kv = keep(v)
           if (Object.keys(kv).length) obj[k] = kv
         }
-        writeFileSync(f, JSON.stringify(obj))
+        writeFileSync(f, JSON.stringify(obj), { mode: 0o600 })
         return true
       } catch {
         return false

@@ -85,7 +85,8 @@ const spec: Any = {
     // Копия на диске (metaStore) переживает рестарт serve; из context-хука —
     // только синхронное чтение файла, НИКАКИХ вызовов opencode (вешало ход).
     const metaCache = new Map<string, Map<string, Any>>()
-    const metaStore = hooks.createMetaStore(path.join(process.env.XDG_DATA_HOME || os.tmpdir(), "teleharness-turn-meta"))
+    const metaBase = process.env.XDG_DATA_HOME || path.join(os.homedir(), ".local", "share")
+    const metaStore = hooks.createMetaStore(path.join(metaBase, "teleharness-turn-meta"))
     const metaOf = (sid: string): Map<string, Any> => {
       let map = metaCache.get(sid)
       if (!map) metaCache.set(sid, (map = metaStore.load(sid)))

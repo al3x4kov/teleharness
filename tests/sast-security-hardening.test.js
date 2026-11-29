@@ -3,6 +3,10 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { encrypt, decrypt } from "../lib/github/secrets.js";
 import { validateDuration } from "../lib/temporal/external-workflows.js";
+import { buildUpstreamOptions } from "../lib/proxy.js";
+import { parseQuery } from "../src/lib/router.js";
+import { cleanForSpeech } from "../src/lib/voice-text.js";
+import { newId } from "../lib/review.js";
 
 test("github/secrets enforces 16-byte GCM auth tag and 12-byte IV", () => {
   const key = randomBytes(32);
@@ -30,4 +34,49 @@ test("validateDuration parses compound durations and resists ReDoS input in line
   assert.throws(() => validateDuration("1s".repeat(20), "timeout"), /Некорректная длительность/);
   const dt = performance.now() - t0;
   assert.ok(dt < 100, `validateDuration took too long (${dt.toFixed(1)}ms) — possible ReDoS`);
+});
+
+test("buildUpstreamOptions binds requests strictly to trusted upstream origin", () => {
+  const ok = buildUpstreamOptions("http://127.0.0.1:4196", "/session/abc?limit=10", "GET", {});
+  assert.equal(ok.hostname, "127.0.0.1");
+  assert.equal(ok.port, "4196");
+  assert.equal(ok.path, "/session/abc?limit=10");
+
+  for (const bad of [
+    "//evil.example/steal",
+    "http://evil.example/steal",
+    "/\\evil.example/steal",
+    "/ok\r\nX-Injected: 1",
+    "/ok\0null",
+    "relative/path",
+  ]) {
+    assert.throws(() => buildUpstreamOptions("http://127.0.0.1:4196", bad, "GET", {}), /invalid upstream path|upstream origin mismatch/);
+  }
+});
+
+test("parseQuery drops prototype-pollution keys and returns a plain object", () => {
+  const q = parseQuery("?__proto__=polluted&constructor=bad&prototype=bad&mid=msg_1");
+  assert.deepStrictEqual(q, { mid: "msg_1" });
+  assert.equal(Object.prototype.polluted, undefined);
+  assert.equal(Object.hasOwn(q, "__proto__"), false);
+  assert.equal(Object.hasOwn(q, "constructor"), false);
+  assert.equal(Object.hasOwn(q, "prototype"), false);
+});
+
+test("cleanForSpeech strips nested/split HTML tags iteratively without leftover angle brackets", () => {
+  const cleaned = cleanForSpeech("Привет <scr<script>ipt>alert(1)</scr</script>ipt> мир <b>тест</b>!");
+  assert.ok(!cleaned.includes("<"), `unexpected < in: ${cleaned}`);
+  assert.ok(!cleaned.includes(">"), `unexpected > in: ${cleaned}`);
+  assert.ok(!cleaned.includes("<script"), `unexpected <script in: ${cleaned}`);
+  assert.ok(cleaned.includes("Привет") && cleaned.includes("мир") && cleaned.includes("тест"));
+});
+
+test("review newId generates unbiased 12-char base62 identifiers", () => {
+  const seen = new Set();
+  for (let i = 0; i < 100; i++) {
+    const id = newId("rev");
+    assert.match(id, /^rev_[0-9A-Za-z]{12}$/);
+    seen.add(id);
+  }
+  assert.equal(seen.size, 100);
 });

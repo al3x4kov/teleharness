@@ -18,7 +18,7 @@
 // Скрипт ничего не знает о стенде и проде: все пути задаёт вызывающий (задача S4U,
 // tasks.md 3.6/4.1). Гарантия: сначала читаем и проверяем всё, потом пишем —
 // ошибка не оставляет частичных изменений.
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -31,15 +31,29 @@ const SLIM_PREFIX = "oh-my-opencode-slim@";
 const isOmoPlugin = (el) => typeof el === "string" && OMO_PREFIXES.some((p) => el.startsWith(p));
 const isSlimPlugin = (el) => typeof el === "string" && el.startsWith(SLIM_PREFIX);
 
-function readJsonIfExists(file) {
-  if (!existsSync(file)) return { exists: false };
-  let data;
+function readBytesIfExists(file) {
   try {
-    data = JSON.parse(readFileSync(file, "utf8"));
+    return readFileSync(file);
+  } catch (err) {
+    if (err && err.code === "ENOENT") return null;
+    throw err;
+  }
+}
+
+function readJsonIfExists(file) {
+  const raw = readBytesIfExists(file);
+  if (raw === null) return { exists: false };
+  try {
+    return { exists: true, data: JSON.parse(raw.toString("utf8")), raw };
   } catch (err) {
     return { exists: true, error: `${file}: broken JSON (${err.message})` };
   }
-  return { exists: true, data };
+}
+
+function writeAtomic(file, content) {
+  const tmp = `${file}.tmp-${process.pid}-${Date.now()}`;
+  writeFileSync(tmp, content);
+  renameSync(tmp, file);
 }
 
 export function apply(opts = {}) {
@@ -57,8 +71,8 @@ export function apply(opts = {}) {
   const manifestFile = path.join(rollbackDir, "manifest.json");
 
   // --- фаза чтения: проверить всё до первой записи ---
-  if (!existsSync(configFile)) return { ok: false, error: `no ${configFile}` };
   const cfg = readJsonIfExists(configFile);
+  if (!cfg.exists) return { ok: false, error: `no ${configFile}` };
   if (cfg.error) return { ok: false, error: cfg.error };
   if (!cfg.data || typeof cfg.data !== "object" || Array.isArray(cfg.data)) {
     return { ok: false, error: `${configFile}: not a JSON object` };
@@ -66,7 +80,7 @@ export function apply(opts = {}) {
   if (cfg.data.plugin !== undefined && !Array.isArray(cfg.data.plugin)) {
     return { ok: false, error: `${configFile}: "plugin" is not an array` };
   }
-  const cfgBytes = readFileSync(configFile);
+  const cfgBytes = cfg.raw;
 
   const opsConfigFile = path.join(opsDir, "opencode.json");
   const ops = readJsonIfExists(opsConfigFile);
@@ -79,22 +93,28 @@ export function apply(opts = {}) {
     return { ok: false, error: `${opsConfigFile}: no default_agent` };
   }
   const opsSlimJson = path.join(opsDir, "oh-my-opencode-slim.json");
-  if (!existsSync(opsSlimJson)) return { ok: false, error: `no ${opsSlimJson}` };
-  const slimJsonBytes = readFileSync(opsSlimJson);
+  const slimJsonBytes = readBytesIfExists(opsSlimJson);
+  if (slimJsonBytes === null) return { ok: false, error: `no ${opsSlimJson}` };
 
-  const hadOmo = !!(omoFile && existsSync(omoFile));
-  const omoBytes = hadOmo ? readFileSync(omoFile) : null;
-  const hadSlimJson = existsSync(configSlimJson);
+  const omoBytes = omoFile ? readBytesIfExists(omoFile) : null;
+  const hadOmo = omoBytes !== null;
+  const hadSlimJson = readBytesIfExists(configSlimJson) !== null;
 
   // --- фаза записи ---
   // Бандл отката создаётся один раз: повторный apply не должен уничтожить
-  // исходный OmO-бэкап.
-  if (!existsSync(bundleConfig)) {
-    mkdirSync(rollbackDir, { recursive: true });
-    writeFileSync(bundleConfig, cfgBytes);
+  // исходный OmO-бэкап (эксклюзивное создание через flag: "wx").
+  mkdirSync(rollbackDir, { recursive: true });
+  let createdBackup = false;
+  try {
+    writeFileSync(bundleConfig, cfgBytes, { flag: "wx" });
+    createdBackup = true;
+  } catch (err) {
+    if (!err || err.code !== "EEXIST") throw err;
+  }
+  if (createdBackup) {
     if (hadOmo) writeFileSync(bundleOmo, omoBytes);
     const manifest = { created: new Date().toISOString(), configDir, omoFile, hadOmo, hadSlimJson };
-    writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + "\n");
+    writeAtomic(manifestFile, JSON.stringify(manifest, null, 2) + "\n");
   }
 
   // Плагин: OmO-элемент заменяется на slim на своём месте, остальные
@@ -106,10 +126,10 @@ export function apply(opts = {}) {
   else if (!plugin.some(isSlimPlugin)) plugin.unshift(slimPlugin);
   cfg.data.plugin = plugin;
   cfg.data.default_agent = defaultAgent;
-  writeFileSync(configFile, JSON.stringify(cfg.data, null, 2) + "\n");
+  writeAtomic(configFile, JSON.stringify(cfg.data, null, 2) + "\n");
 
-  writeFileSync(configSlimJson, slimJsonBytes);
-  if (hadOmo) rmSync(omoFile);
+  writeAtomic(configSlimJson, slimJsonBytes);
+  if (hadOmo) rmSync(omoFile, { force: true });
 
   return { ok: true, action: "apply", plugin, default_agent: defaultAgent };
 }

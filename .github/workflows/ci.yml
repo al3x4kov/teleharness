@@ -80,7 +80,8 @@ jobs:
             http://127.0.0.1:4180/teleharness/api/auth/login | grep -q '"role":"admin"'
           grep -q "teleharness_t_demo" "$COOKIES"
           curl -fsS -b "$COOKIES" http://127.0.0.1:4180/teleharness/api/auth/me | grep -q '"role":"admin"'
-          SESS_COUNT="$(curl -fsS -b "$COOKIES" http://127.0.0.1:4180/teleharness/api/session | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8'));const arr=Array.isArray(d)?d:(d.sessions||[]);console.log(arr.length)")"
+          SESS_JSON="$(curl -fsS -b "$COOKIES" http://127.0.0.1:4180/teleharness/api/session)"
+          SESS_COUNT="$(printf '%s' "$SESS_JSON" | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8'));const arr=Array.isArray(d)?d:(d.sessions||[]);console.log(arr.length)")"
           echo "Demo sessions: $SESS_COUNT"
           [ "$SESS_COUNT" -ge 1 ]
           rm -f "$COOKIES"
@@ -188,24 +189,24 @@ jobs:
           curl -fsS -b "$COOKIES" "http://127.0.0.1:4170/teleharness/api/dircheck?directory=/workspace/repo" | grep -q '"ok":true'
 
           # 2d. Real OpenCode 2.x session round-trip through portal
-          SID="$(curl -fsS -b "$COOKIES" -X POST -H "Content-Type: application/json" \
+          SID_JSON="$(curl -fsS -b "$COOKIES" -X POST -H "Content-Type: application/json" \
             -d '{}' \
-            "http://127.0.0.1:4170/teleharness/api/session?directory=/workspace/repo" \
-            | node -e "const j=JSON.parse(require('fs').readFileSync(0,'utf8'));if(!j.id)process.exit(1);console.log(j.id)")"
+            "http://127.0.0.1:4170/teleharness/api/session?directory=/workspace/repo")"
+          SID="$(printf '%s' "$SID_JSON" | node -e "const j=JSON.parse(require('fs').readFileSync(0,'utf8'));if(!j.id)process.exit(1);console.log(j.id)")"
           echo "Created live OpenCode 2.x session: $SID"
           curl -fsS -b "$COOKIES" -X DELETE "http://127.0.0.1:4170/teleharness/api/session/$SID" >/dev/null
 
           # 2e. Real Git status through portal on mounted host repo
-          curl -fsS -b "$COOKIES" "http://127.0.0.1:4170/teleharness/api/git/status?directory=/workspace/repo" \
-            | node -e "const j=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log('git status:',JSON.stringify({branch:j.branch,root:j.root}));process.exit(j.branch==='main'?0:1)"
+          GIT_JSON="$(curl -fsS -b "$COOKIES" "http://127.0.0.1:4170/teleharness/api/git/status?directory=/workspace/repo")"
+          printf '%s' "$GIT_JSON" | node -e "const j=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log('git status:',JSON.stringify({branch:j.branch,root:j.root}));process.exit(j.branch==='main'?0:1)"
 
           # 2f. Real Voice worker through portal HTTP API (enabled + Russian text normalization)
-          curl -fsS -b "$COOKIES" "http://127.0.0.1:4170/teleharness/api/voice" \
-            | node -e "const j=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log('voice:',JSON.stringify(j));process.exit(j.enabled===true?0:1)"
-          curl -fsS -b "$COOKIES" -X POST -H "Content-Type: application/json" \
+          VOICE_JSON="$(curl -fsS -b "$COOKIES" "http://127.0.0.1:4170/teleharness/api/voice")"
+          printf '%s' "$VOICE_JSON" | node -e "const j=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log('voice:',JSON.stringify(j));process.exit(j.enabled===true?0:1)"
+          NORM_JSON="$(curl -fsS -b "$COOKIES" -X POST -H "Content-Type: application/json" \
             -d '{"text":"API v2.14 работает 100%"}' \
-            "http://127.0.0.1:4170/teleharness/api/voice/norm" \
-            | node -e "const j=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log('voice norm:',JSON.stringify(j));process.exit(typeof j.text==='string'&&j.text.length>5?0:1)"
+            "http://127.0.0.1:4170/teleharness/api/voice/norm")"
+          printf '%s' "$NORM_JSON" | node -e "const j=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log('voice norm:',JSON.stringify(j));process.exit(typeof j.text==='string'&&j.text.length>5?0:1)"
 
           # 2g. Real Temporal durable pipeline + Postgres ledger + Temporal Web UI (:8233)
           docker exec "$CID_PG" psql -U teleharness -d teleharness -tAc "SELECT count(*) FROM temporal_limits;" | grep -qx "5"
@@ -227,16 +228,16 @@ jobs:
             -d "{\"revision\":$DEF_REV}" \
             "http://127.0.0.1:4170/teleharness/api/temporal/definitions/$DEF_ID/publish" >/dev/null
           REQ_ID="$(node -e "console.log(require('crypto').randomUUID())")"
-          WF_ID="$(curl -fsS -b "$COOKIES" -X POST -H "Content-Type: application/json" \
+          WF_JSON="$(curl -fsS -b "$COOKIES" -X POST -H "Content-Type: application/json" \
             -d "{\"definitionId\":\"$DEF_ID\",\"version\":1,\"requestId\":\"$REQ_ID\",\"inputs\":{}}" \
-            "http://127.0.0.1:4170/teleharness/api/temporal/runs" \
-            | node -e "const j=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log(j.workflowId||'')")"
+            "http://127.0.0.1:4170/teleharness/api/temporal/runs")"
+          WF_ID="$(printf '%s' "$WF_JSON" | node -e "const j=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log(j.workflowId||'')")"
           echo "Launched live Temporal pipeline workflow: $WF_ID"
           [ -n "$WF_ID" ]
           WF_STATUS=""
           for i in $(seq 1 30); do
-            WF_STATUS="$(curl -fsS -b "$COOKIES" "http://127.0.0.1:4170/teleharness/api/temporal/runs/$WF_ID" \
-              | node -e "const j=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log(j.status||'')")"
+            WF_STAT_JSON="$(curl -fsS -b "$COOKIES" "http://127.0.0.1:4170/teleharness/api/temporal/runs/$WF_ID")"
+            WF_STATUS="$(printf '%s' "$WF_STAT_JSON" | node -e "const j=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log(j.status||'')")"
             if [ "$WF_STATUS" = "COMPLETED" ]; then break; fi
             sleep 1
           done

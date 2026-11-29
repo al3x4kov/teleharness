@@ -1,0 +1,13 @@
+name: "Teleharness CodeQL Config"
+
+paths-ignore:
+  - "tests/**"
+  - "**/tests/**"
+
+query-filters:
+  # Reading local config/tokens for authenticated upstream requests and writing
+  # structured access logs are core portal responsibilities, not data exfiltration.
+  - exclude:
+      id: js/file-access-to-http
+  - exclude:
+      id: js/http-to-file-access

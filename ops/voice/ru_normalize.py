@@ -554,8 +554,8 @@ def amount(txt, case="nom", g="m", deg=False):
 
 
 # ------------------------------------------------------------------ cleanup / symbols
-_EMOJI = re.compile("[\U0001F000-\U0001FAFF\U00002600-\U000027BF\U0001F900-\U0001F9FF\u2B00-\u2BFF\uFE0F\u200D\u20E3"
-                    "\u2190-\u21FF\u2700-\u27BF\u2300-\u23FF\u25A0-\u25FF]")
+_EMOJI = re.compile("[\U0001F000-\U0001FAFF\U00002600-\U000027BF\u2B00-\u2BFF\uFE0F\u200D\u20E3"
+                    "\u2190-\u21FF\u2300-\u23FF\u25A0-\u25FF]")
 _URL = re.compile(r"(?:https?://|www\.)\S+?(?=[.,;:!?)»\"']*(?:\s|$))", re.I)
 _EMAIL = re.compile(r"\b[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63})+\b")
 _HEX = re.compile(r"(?<![\w.])(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,64}(?![\w])")

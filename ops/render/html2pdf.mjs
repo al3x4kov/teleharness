@@ -4,7 +4,7 @@
 // everything else — internet, loopback (opencode :4096), LAN, other schemes —
 // is aborted. file:// cannot be loaded from an http page by the browser itself.
 // argv: <site dir> <page file name> <out pdf>
-import { readFileSync, realpathSync, statSync } from "node:fs";
+import { closeSync, fstatSync, openSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 
@@ -36,8 +36,15 @@ try {
     try {
       const p = realpathSync(path.resolve(root, decodeURIComponent(u.pathname).replace(/^\/+/, "")));
       if (p !== root && !p.startsWith(root + path.sep)) return route.abort("blockedbyclient");
-      if (!statSync(p).isFile()) return route.abort("blockedbyclient");
-      return route.fulfill({ status: 200, headers: { "content-type": TYPES[path.extname(p).toLowerCase()] ?? "application/octet-stream" }, body: readFileSync(p) });
+      const fd = openSync(p, "r");
+      let body;
+      try {
+        if (!fstatSync(fd).isFile()) return route.abort("blockedbyclient");
+        body = readFileSync(fd);
+      } finally {
+        closeSync(fd);
+      }
+      return route.fulfill({ status: 200, headers: { "content-type": TYPES[path.extname(p).toLowerCase()] ?? "application/octet-stream" }, body });
     } catch {
       return route.abort("blockedbyclient");
     }

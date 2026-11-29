@@ -30,12 +30,12 @@ test("repo root has no zero-byte stub html files", () => {
 
 test("multi-stage Dockerfile, ops/docker/*, .dockerignore, docker-compose.yml and render.yaml match full parity contracts", () => {
   const dockerfile = readFileSync(path.join(ROOT, "Dockerfile"), "utf8");
-  assert.match(dockerfile, /^FROM node:22-trixie-slim AS builder/m);
-  assert.match(dockerfile, /^FROM node:22-trixie-slim AS lite/m);
+  assert.match(dockerfile, /^FROM node:22-trixie-slim@sha256:[0-9a-f]{64} AS builder/m);
+  assert.match(dockerfile, /^FROM node:22-trixie-slim@sha256:[0-9a-f]{64} AS lite/m);
   assert.match(dockerfile, /^FROM lite AS full/m);
-  assert.match(dockerfile, /^FROM node:22-trixie-slim AS opencode/m);
-  assert.match(dockerfile, /^FROM debian:trixie-slim AS temporal-server/m);
-  assert.match(dockerfile, /^FROM python:3\.12-slim-trixie AS temporal-worker/m);
+  assert.match(dockerfile, /^FROM node:22-trixie-slim@sha256:[0-9a-f]{64} AS opencode/m);
+  assert.match(dockerfile, /^FROM debian:trixie-slim@sha256:[0-9a-f]{64} AS temporal-server/m);
+  assert.match(dockerfile, /^FROM python:3\.12-slim-trixie@sha256:[0-9a-f]{64} AS temporal-worker/m);
   assert.match(dockerfile, /^FROM lite AS runtime/m, "default final stage must stay lite for fast demo/Render builds");
   assert.match(dockerfile, /TELEHARNESS_DEMO=1/);
   assert.match(dockerfile, /TELEHARNESS_DATA_DIR=\/data/);
@@ -362,6 +362,7 @@ test("Security CI (SAST, OSS, Gitleaks, Dependabot), SHA-pinned workflows, and D
   const secWf = readFileSync(path.join(ROOT, ".github/workflows/security.yml"), "utf8");
   for (const needle of [
     "github/codeql-action/init@",
+    "config-file: ./.github/codeql/codeql-config.yml",
     "javascript-typescript",
     "python",
     "actions",
@@ -381,6 +382,9 @@ test("Security CI (SAST, OSS, Gitleaks, Dependabot), SHA-pinned workflows, and D
   }
 
   assert.ok(existsSync(path.join(ROOT, ".gitleaks.toml")), ".gitleaks.toml must exist");
+  assert.ok(existsSync(path.join(ROOT, ".github/codeql/codeql-config.yml")), ".github/codeql/codeql-config.yml must exist");
+  const cqlCfg = readFileSync(path.join(ROOT, ".github/codeql/codeql-config.yml"), "utf8");
+  assert.ok(cqlCfg.includes("tests/**"), "codeql-config.yml must exclude tests/**");
 
   // Every GitHub Action in .github/workflows/*.yml must be pinned to a 40-hex commit SHA
   for (const wfName of ["ci.yml", "pages.yml", "publish-npm.yml", "publish-docker.yml", "security.yml"]) {

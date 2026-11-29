@@ -31,6 +31,8 @@ import {
   closeSync,
   copyFileSync,
   existsSync,
+  fstatSync,
+  ftruncateSync,
   lstatSync,
   mkdirSync,
   openSync,
@@ -663,19 +665,26 @@ function undoBackup(dir, abs) {
   }
   try {
     writeSync(fd, JSON.stringify({ path: abs, complete: false }))
+    let st = null
+    let srcData = null
+    let sfd
+    try {
+      sfd = openSync(abs, "r")
+      st = fstatSync(sfd)
+      if (st.isFile() && st.size <= UNDO_MAX_COPY) srcData = readFileSync(sfd)
+    } catch {} finally {
+      if (sfd !== undefined) { try { closeSync(sfd) } catch {} }
+    }
+    const out = { path: abs, existed: Boolean(st), complete: true, at: Date.now() }
+    if (st && !st.isFile()) out.skipped = "not-a-file"
+    else if (st && st.size > UNDO_MAX_COPY) out.skipped = "too-big"
+    else if (srcData !== null) writeFileSync(path.join(dir, `${key}.bak`), srcData)
+    ftruncateSync(fd, 0)
+    writeSync(fd, JSON.stringify(out), 0, "utf8")
+    return true
   } finally {
     closeSync(fd)
   }
-  let st = null
-  try {
-    st = statSync(abs)
-  } catch {}
-  const out = { path: abs, existed: Boolean(st), complete: true, at: Date.now() }
-  if (st && !st.isFile()) out.skipped = "not-a-file"
-  else if (st && st.size > UNDO_MAX_COPY) out.skipped = "too-big"
-  else if (st) copyFileSync(abs, path.join(dir, `${key}.bak`))
-  writeFileSync(rec, JSON.stringify(out))
-  return true
 }
 
 /** A new question: only the current turn of the session keeps its backups. */
@@ -928,13 +937,17 @@ export function createSandbox({ getSession, getMessages, platform: host = proces
       if (!text) return null
       let before = ""
       for (const f of writeTargets(tool, args, cwd)) {
+        let fd
         try {
-          if (statSync(f).size <= CJK_READ_MAX) before += readFileSync(f, "utf8") + "\n"
-        } catch {}
+          fd = openSync(f, "r")
+          if (fstatSync(fd).size <= CJK_READ_MAX) before += readFileSync(fd, "utf8") + "\n"
+        } catch {} finally {
+          if (fd !== undefined) { try { closeSync(fd) } catch {} }
+        }
       }
       const fragment = cjkLeak(text, before)
       if (!fragment) return null
-      const key = createHash("sha1").update(tool + "\0" + JSON.stringify(args)).digest("hex")
+      const key = createHash("sha256").update(tool + "\0" + JSON.stringify(args)).digest("hex")
       const seen = cjkOverrides.get(sessionID) ?? new Set()
       if (seen.has(key)) {
         seen.delete(key)

@@ -138,13 +138,19 @@ function isFileRefText(text, files) {
 // <a>/<html>/<body>/<!--StartFragment-->) and the image URL in text/plain.
 function isSingleImageHtml(html) {
   if (typeof html !== "string" || !html.trim()) return false;
-  const cleaned = html
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<!doctype[^>]*>/gi, "")
-    .replace(/<head\b[\s\S]*?<\/head>/gi, "")
-    .replace(/<\/?(?:html|body|meta|style|title|a|span|div|p|figure)\b[^>]*>/gi, "")
-    .trim();
-  return /^<img\b[^>]*\/?>$/i.test(cleaned);
+  let cleaned = html;
+  for (let i = 0; i < 16; i++) {
+    const next = cleaned
+      .replace(/<!--[\s\S]*?-->/g, "")
+      .replace(/<!doctype[^>]*>/gi, "")
+      .replace(/<head\b[\s\S]*?<\/head>/gi, "")
+      .replace(/<\/?(?:html|body|meta|style|title|a|span|div|p|figure)\b[^>]*>/gi, "");
+    if (next === cleaned) break;
+    cleaned = next;
+  }
+  cleaned = cleaned.trim();
+  if (/<!--|<\/?(?:script|style)\b/i.test(cleaned)) return false;
+  return /^<img\b[^<>]*\/?>$/i.test(cleaned);
 }
 
 // Decide paste behavior:

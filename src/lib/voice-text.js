@@ -79,8 +79,13 @@ export function cleanForSpeech(src, { final = false } = {}) {
     .replace(/^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*$/gm, "")
     .replace(/^[ \t]*(?:[-*+•]|\d{1,3}[.)])[ \t]+/gm, "")
     .replace(/!\[[^\]\n]*\]\([^)\n]*\)/g, "")
-    .replace(/\[([^\]\n]+)\]\([^)\n]*\)/g, "$1")
-    .replace(/<\/?[a-z][^>\n]*>/gi, "")
+    .replace(/\[([^\]\n]+)\]\([^)\n]*\)/g, "$1");
+  for (let prev = ""; prev !== s; ) {
+    prev = s;
+    s = s.replace(/<\/?[a-z][^>\n]*>/gi, "");
+  }
+  s = s
+    .replace(/[<>]/g, "")
     // BUG-167: «ссылка https://…», «по ссылке: https://…» — the word is already
     // there, only «в чате» replaces the address (no «ссылка ссылка»).
     .replace(/(ссылк[а-яё]*)\s*[:—–-]?\s*https?:\/\/\S+/giu, "$1 в чате")

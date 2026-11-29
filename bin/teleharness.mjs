@@ -438,8 +438,8 @@ export async function main(argv = process.argv.slice(2)) {
   // profile: install it, restart, done.
   const usePrebuilt = !args.rebuild && hasPrebuiltPublic(PKG_ROOT);
   const publicDir = usePrebuilt ? path.join(PKG_ROOT, "public") : path.join(thHome, "public");
+  const dataDir = path.resolve(process.env.TELEHARNESS_DATA_DIR || path.join(thHome, "data"));
   const env = serverEnv({ thHome, port, host, claudeBin: engines.claude.bin ?? nativeClaudePath(), publicDir });
-  const dataDir = env.TELEHARNESS_DATA_DIR;
   mkdirSync(dataDir, { recursive: true });
   const firstRun = !existsSync(path.join(dataDir, "users.json"));
 
