@@ -134,7 +134,7 @@ test("EN and RU desktop demo GIFs exist, are non-empty and under 3 MB, and READM
     ["README.ru.md", "docs/screenshots/ru/desktop-demo.gif", "docs/tour.ru.md", "Сравнение с альтернативами"],
   ]) {
     const md = readFileSync(path.join(ROOT, rel), "utf8");
-    assert.ok(md.slice(0, 2500).includes(gif), `${rel} must showcase ${gif} near the top`);
+    assert.ok(md.slice(0, 3200).includes(gif), `${rel} must showcase ${gif} near the top`);
     assert.ok(md.includes(tour), `${rel} must link to ${tour}`);
     assert.ok(md.includes(comp), `${rel} must include comparison table`);
     assert.ok(md.includes("npx teleharness --demo"), `${rel} must mention npx teleharness --demo`);
@@ -407,6 +407,12 @@ test("Security CI (SAST, OSS, Gitleaks, Dependabot), SHA-pinned workflows, and D
   assert.ok(dep.includes("groups:"), "dependabot.yml must group updates to avoid flooding Actions");
   assert.ok(dep.includes('dependency-name: "node"') && dep.includes("version-update:semver-major"), "dependabot.yml must ignore major Node jumps (stay on LTS)");
   assert.ok(dep.includes('dependency-name: "nexus-rpc"'), "dependabot.yml must ignore nexus-rpc pinned by temporalio");
+
+  for (const rel of ["README.md", "README.ru.md"]) {
+    const md = readFileSync(path.join(ROOT, rel), "utf8");
+    assert.ok(md.includes("actions/workflow/status/al3x4kov/teleharness/security.yml"), `${rel} must include live SAST & OSS workflow badge`);
+    assert.ok(md.includes("ossf-scorecard/github.com/al3x4kov/teleharness"), `${rel} must include live OpenSSF Scorecard badge`);
+  }
 
   const renderDf = readFileSync(path.join(ROOT, "ops/sandbox/linux/Dockerfile.render"), "utf8");
   assert.ok(!renderDf.includes(":latest"), "Dockerfile.render must not use :latest tag");

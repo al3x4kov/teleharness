@@ -12,6 +12,8 @@
 [![Docker](https://img.shields.io/badge/docker-al3x4kov%2Fteleharness-2496ed?style=flat-square&logo=docker&logoColor=white)](https://hub.docker.com/r/al3x4kov/teleharness)
 [![Релиз](https://img.shields.io/github/v/release/al3x4kov/teleharness?style=flat-square&color=6366f1)](https://github.com/al3x4kov/teleharness/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/al3x4kov/teleharness/ci.yml?branch=main&style=flat-square&label=tests)](https://github.com/al3x4kov/teleharness/actions/workflows/ci.yml?query=branch%3Amain)
+[![SAST & OSS](https://img.shields.io/github/actions/workflow/status/al3x4kov/teleharness/security.yml?branch=main&style=flat-square&label=SAST%20%26%20OSS)](https://github.com/al3x4kov/teleharness/actions/workflows/security.yml?query=branch%3Amain)
+[![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/al3x4kov/teleharness?style=flat-square&label=OpenSSF%20Scorecard)](https://scorecard.dev/viewer/?uri=github.com/al3x4kov/teleharness)
 [![Лицензия: MIT](https://img.shields.io/badge/license-MIT-yellow?style=flat-square)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org)
 [![Платформы](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-0ea5e9?style=flat-square)](#поддержка-платформ)
@@ -188,6 +190,7 @@ docker compose --profile selfhosted logs teleharness | grep -i "admin token"
 
 - **Один пользователь на `localhost` / Tailscale:** Teleharness работает под вашим пользователем ОС поверх локальных CLI. Песочница тенантов не нужна, все движки работают одинаково на macOS, Linux и Windows.
 - **Несколько пользователей / общий сервер:** не-админы получают изолированные папки, квоты и наборы MCP; выполнение shell закрыто по умолчанию (fail-closed), пока не настроен Linux-раннер (`ops/sandbox/linux`) или Windows AppContainer. Подробнее: [SECURITY.md](SECURITY.md).
+- **Постоянный контур SAST и OSS:** каждый пуш и PR проверяются [CodeQL (JS/TS, Python, Actions), Trivy, OSV-Scanner, `npm audit`, Gitleaks и OpenSSF Scorecard](https://github.com/al3x4kov/teleharness/actions/workflows/security.yml?query=branch%3Amain) ([отчёт Scorecard](https://scorecard.dev/viewer/?uri=github.com/al3x4kov/teleharness)), с еженедельным Dependabot и SHA-пинингом workflows и базовых Docker-образов.
 
 ---
 
