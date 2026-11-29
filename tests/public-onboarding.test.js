@@ -392,9 +392,12 @@ test("Security CI (SAST, OSS, Gitleaks, Dependabot), SHA-pinned workflows, and D
     }
   }
 
-  // Dockerfile builder separation: lite runtime must copy built public/ from builder without node_modules
+  // Dockerfile builder separation: lite runtime copies built public/ and pure-JS @preact only (no esbuild binary)
   const dockerfile = readFileSync(path.join(ROOT, "Dockerfile"), "utf8");
   assert.ok(dockerfile.includes("COPY --from=builder /app/public ./public"), "lite stage must copy built public/ from builder");
+  assert.ok(dockerfile.includes("COPY src ./src"), "lite stage must include src/ for lib/review.js -> src/lib/diff.js");
+  assert.ok(dockerfile.includes("COPY --from=builder /app/node_modules/@preact ./node_modules/@preact"), "lite stage must copy pure-JS @preact for i18n.js");
+  assert.ok(!dockerfile.includes("COPY --from=builder /app/node_modules ./node_modules"), "lite stage must not copy full node_modules (esbuild)");
   assert.ok(dockerfile.includes('SHELL ["/bin/bash", "-o", "pipefail", "-c"]'), "Dockerfile must enable pipefail before piped RUN");
 
   const renderDf = readFileSync(path.join(ROOT, "ops/sandbox/linux/Dockerfile.render"), "utf8");

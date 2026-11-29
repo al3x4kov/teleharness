@@ -2,7 +2,7 @@
 # Teleharness — multi-stage Docker image (linux/amd64 & linux/arm64).
 #
 # Targets:
-#   lite (default)    Fast demo / Render Blueprint image (Node 22 Trixie + git + pre-built UI, zero runtime node_modules)
+#   lite (default)    Fast demo / Render Blueprint image (Node 22 Trixie + git + pre-built UI, no esbuild binary in runtime)
 #   full              Full self-hosted portal: Claude Code, Codex, OpenCode 2.x CLI, Temporal CLI,
 #                     Git/Worktrees, GitHub CLI (gh), ripgrep, jq, local Voice runtime (Piper + GigaAM),
 #                     persistent HOME=/data/home, and optional LibreOffice+Chromium document renderer.
@@ -28,7 +28,7 @@ COPY src ./src
 RUN npm run build
 
 # -----------------------------------------------------------------------------
-# 1. lite — fast demo & PaaS (Render) image (zero backend runtime dependencies)
+# 1. lite — fast demo & PaaS (Render) image (no build toolchain / esbuild in runtime)
 # -----------------------------------------------------------------------------
 FROM node:22-trixie-slim AS lite
 
@@ -57,6 +57,11 @@ COPY --from=builder /app/public ./public
 COPY routes ./routes
 COPY scripts/demo.mjs ./scripts/demo.mjs
 COPY shared ./shared
+COPY src ./src
+# Pure-JS @preact/signals used by src/lib/i18n.js (imported via lib/review.js -> src/lib/diff.js);
+# keeps esbuild Go binary and other build-only packages out of runtime images.
+COPY --from=builder /app/node_modules/@preact ./node_modules/@preact
+COPY --from=builder /app/node_modules/preact ./node_modules/preact
 COPY package.json server.js .env.example LICENSE README.md SECURITY.md ./
 
 RUN chmod +x /app/bin/teleharness.mjs /app/ops/docker/*.sh \
