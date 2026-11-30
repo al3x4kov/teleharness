@@ -757,7 +757,36 @@ th.col-th {
     justify-content: space-between;
     width: 100%;
   }
+  .topbar-inner {
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    padding: 8px 0;
+  }
+  .topbar-actions {
+    flex-wrap: wrap;
+    gap: 6px;
+    max-width: 100%;
+  }
+  .topbar-actions .btn {
+    padding: 0 10px;
+    font-size: 13px;
+  }
   .topbar-actions .btn-hide-sm {
     display: none;
+  }
+  p code,
+  li code,
+  td code {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  pre {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .card,
+  .stack-card,
+  .faq-item {
+    min-width: 0;
   }
 }

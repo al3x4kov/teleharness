@@ -337,7 +337,7 @@ docker compose --profile selfhosted up -d</code></pre>
         <div class="section-head">
           <p class="section-kicker">Comparison</p>
           <h2>How Teleharness compares</h2>
-          <p class="section-lead">Teleharness orchestrates the local CLIs already installed on your host instead of wrapping a single metered API.</p>
+          <p class="section-lead">Teleharness orchestrates the local CLIs already installed on your host — combining durable Temporal workflows, Cross-CLI Auto-Relay, and multi-tenant OS sandboxing with zero telemetry.</p>
         </div>
 
         <div class="table-wrap">
@@ -346,64 +346,79 @@ docker compose --profile selfhosted up -d</code></pre>
               <tr>
                 <th>Capability</th>
                 <th class="col-th">Teleharness</th>
-                <th>Claude Code Web</th>
-                <th>OpenCode Web</th>
-                <th>Cursor</th>
-                <th>Vibe Kanban</th>
+                <th>T3 Code</th>
+                <th>Paseo</th>
+                <th>Happy</th>
+                <th>CloudCLI</th>
+                <th>AionUi</th>
+                <th>OpenChamber</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>Uses existing CLI subscriptions (no extra API billing)</td>
-                <td class="col-th">Yes</td>
-                <td>Claude only</td>
-                <td>BYO API / OAuth</td>
-                <td>Own plan</td>
-                <td>Yes</td>
-              </tr>
-              <tr>
-                <td>Claude Code + Codex + Gemini/ACP + OpenCode in one UI</td>
+                <td>Uses existing CLI subscriptions</td>
                 <td class="col-th">Yes (4 families)</td>
-                <td>No</td>
-                <td>OpenCode only</td>
-                <td>IDE models</td>
-                <td>Partial</td>
+                <td>Yes</td>
+                <td>Yes (+40 ACP)</td>
+                <td>Yes (+ACP)</td>
+                <td>Yes</td>
+                <td>Yes (20+ CLIs)</td>
+                <td>OpenCode + Claude</td>
               </tr>
               <tr>
-                <td>Hand off chat to another CLI on quota limit (Relay)</td>
-                <td class="col-th">Yes (manual &amp; auto)</td>
+                <td>Cross-CLI handoff on quota limit</td>
+                <td class="col-th">Manual &amp; Auto-Relay</td>
+                <td>Switch in thread</td>
+                <td>No</td>
+                <td>No</td>
+                <td>No</td>
+                <td>No</td>
+                <td>Multi-run compare</td>
+              </tr>
+              <tr>
+                <td>Durable pipelines, schedules &amp; GitHub triggers</td>
+                <td class="col-th">Yes (Temporal)</td>
+                <td>No</td>
+                <td>No</td>
                 <td>No</td>
                 <td>No</td>
                 <td>No</td>
                 <td>No</td>
               </tr>
               <tr>
-                <td>Attention Board + Diff Review + Git Worktrees</td>
-                <td class="col-th">Yes</td>
-                <td>Partial</td>
-                <td>Partial</td>
-                <td>IDE only</td>
-                <td>Board + Worktrees</td>
+                <td>Attention Board, Diff Review &amp; Git Worktrees</td>
+                <td class="col-th">Yes (dry-run checks)</td>
+                <td>Threads + Worktrees</td>
+                <td>Split diff + Worktrees</td>
+                <td>Session list</td>
+                <td>Git + file editor</td>
+                <td>Chat + channels</td>
+                <td>Guided diff</td>
               </tr>
               <tr>
-                <td>Durable Temporal pipelines, schedules &amp; GitHub triggers</td>
-                <td class="col-th">Yes</td>
-                <td>No</td>
-                <td>No</td>
-                <td>Background agents</td>
-                <td>No</td>
+                <td>Multi-tenant OS sandbox &amp; privacy</td>
+                <td class="col-th">MIT, 0 telemetry, OS sandbox, SAST</td>
+                <td>MIT, telemetry on</td>
+                <td>Custom, 0 telemetry</td>
+                <td>MIT, E2E relay</td>
+                <td>AGPL-3.0</td>
+                <td>Apache-2.0</td>
+                <td>MIT</td>
               </tr>
               <tr>
-                <td>Self-hosted + optional Mobile PWA &amp; Web Push</td>
-                <td class="col-th">Yes (MIT)</td>
-                <td>Cloud</td>
-                <td>Self-hosted</td>
-                <td>Desktop + Web</td>
-                <td>Self-hosted</td>
+                <td>Clients &amp; instant tryout</td>
+                <td class="col-th">Web/PWA, 0-click Demo, Docker Hub/GHCR</td>
+                <td>Web, Desktop, iOS/Android</td>
+                <td>Web, Desktop, iOS/Android</td>
+                <td>Web, Desktop, iOS/Android</td>
+                <td>Web + PTY terminal</td>
+                <td>Desktop, Web, Telegram/Lark</td>
+                <td>Web/PWA, Desktop, VS Code</td>
               </tr>
             </tbody>
           </table>
         </div>
+        <p class="section-lead" style="margin-top:16px;font-size:14px;"><strong>Honest trade-offs:</strong> T3 Code, Paseo, and Happy ship native iOS/Android apps; CloudCLI includes a built-in PTY terminal; AionUi offers Telegram/Lark bots. <strong>Roadmap (next OSS release):</strong> OpenSpec Workbench + Beads, Cross-CLI MCP Control Plane, Telegram approval bridge, mobile Web Terminal (PTY), Systemd Lite UI, and Shared Portal Security (egress proxy, memory guard &amp; audit journal).</p>
       </div>
     </section>
 

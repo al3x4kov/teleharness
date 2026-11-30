@@ -337,7 +337,7 @@ docker compose --profile selfhosted up -d</code></pre>
         <div class="section-head">
           <p class="section-kicker">Сравнение</p>
           <h2>Сравнение с альтернативами</h2>
-          <p class="section-lead">Teleharness запускает настоящие локальные CLI со всеми их скиллами, MCP-серверами и хуками вместо проксирования через платный API.</p>
+          <p class="section-lead">Teleharness запускает настоящие локальные CLI со всеми их скиллами, MCP-серверами и хуками — добавляя устойчивые пайпы Temporal, Авто-Relay между подписками и multi-tenant OS-песочницу без телеметрии.</p>
         </div>
 
         <div class="table-wrap">
@@ -346,64 +346,79 @@ docker compose --profile selfhosted up -d</code></pre>
               <tr>
                 <th>Возможность</th>
                 <th class="col-th">Teleharness</th>
-                <th>Claude Code Web</th>
-                <th>OpenCode Web</th>
-                <th>Cursor</th>
-                <th>Vibe Kanban</th>
+                <th>T3 Code</th>
+                <th>Paseo</th>
+                <th>Happy</th>
+                <th>CloudCLI</th>
+                <th>AionUi</th>
+                <th>OpenChamber</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>Работает на оплаченных CLI-подписках (без доплаты за API)</td>
-                <td class="col-th">Да</td>
-                <td>Только Claude</td>
-                <td>Свой API / OAuth</td>
-                <td>Свой тариф</td>
-                <td>Да</td>
-              </tr>
-              <tr>
-                <td>Claude Code + Codex + Gemini/ACP + opencode в одном UI</td>
+                <td>Работа на оплаченных CLI-подписках</td>
                 <td class="col-th">Да (4 семейства)</td>
-                <td>Нет</td>
-                <td>Только opencode</td>
-                <td>Модели IDE</td>
-                <td>Частично</td>
+                <td>Да</td>
+                <td>Да (+40 ACP)</td>
+                <td>Да (+ACP)</td>
+                <td>Да</td>
+                <td>Да (20+ CLI)</td>
+                <td>OpenCode + Claude</td>
               </tr>
               <tr>
-                <td>Передача чата другому CLI при лимите (Relay)</td>
-                <td class="col-th">Да (ручной и авто)</td>
+                <td>Передача другому CLI при лимите</td>
+                <td class="col-th">Ручной и Авто-Relay</td>
+                <td>Смена в треде</td>
+                <td>Нет</td>
+                <td>Нет</td>
+                <td>Нет</td>
+                <td>Нет</td>
+                <td>Сравнение прогонов</td>
+              </tr>
+              <tr>
+                <td>Устойчивые пайпы, расписания и триггеры GitHub</td>
+                <td class="col-th">Да (Temporal)</td>
+                <td>Нет</td>
+                <td>Нет</td>
                 <td>Нет</td>
                 <td>Нет</td>
                 <td>Нет</td>
                 <td>Нет</td>
               </tr>
               <tr>
-                <td>Доска внимания + ревью диффов + Git Worktrees</td>
-                <td class="col-th">Да</td>
-                <td>Частично</td>
-                <td>Частично</td>
-                <td>Только IDE</td>
-                <td>Доска + Worktrees</td>
+                <td>Доска внимания, ревью диффов и Git Worktrees</td>
+                <td class="col-th">Да (dry-run конфликтов)</td>
+                <td>Треды + Worktrees</td>
+                <td>Split diff + Worktrees</td>
+                <td>Список сессий</td>
+                <td>Git + редактор</td>
+                <td>Чаты + каналы</td>
+                <td>Guided diff</td>
               </tr>
               <tr>
-                <td>Устойчивые пайпы Temporal, расписания и триггеры GitHub</td>
-                <td class="col-th">Да</td>
-                <td>Нет</td>
-                <td>Нет</td>
-                <td>Фоновые агенты</td>
-                <td>Нет</td>
+                <td>Multi-tenant OS-песочница и приватность</td>
+                <td class="col-th">MIT, 0 телеметрии, OS-sandbox, SAST</td>
+                <td>MIT, телеметрия вкл.</td>
+                <td>Custom, 0 телеметрии</td>
+                <td>MIT, E2E-relay</td>
+                <td>AGPL-3.0</td>
+                <td>Apache-2.0</td>
+                <td>MIT</td>
               </tr>
               <tr>
-                <td>Self-hosted + опциональная мобильная PWA и Web Push</td>
-                <td class="col-th">Да (MIT)</td>
-                <td>Облако</td>
-                <td>Self-hosted</td>
-                <td>Десктоп + Веб</td>
-                <td>Self-hosted</td>
+                <td>Клиенты и быстрый запуск</td>
+                <td class="col-th">Web/PWA, 0-click Демо, Docker Hub/GHCR</td>
+                <td>Web, Desktop, iOS/Android</td>
+                <td>Web, Desktop, iOS/Android</td>
+                <td>Web, Desktop, iOS/Android</td>
+                <td>Web + PTY-терминал</td>
+                <td>Desktop, Web, Telegram/Lark</td>
+                <td>Web/PWA, Desktop, VS Code</td>
               </tr>
             </tbody>
           </table>
         </div>
+        <p class="section-lead" style="margin-top:16px;font-size:14px;"><strong>Честные компромиссы:</strong> у T3 Code, Paseo и Happy есть нативные iOS/Android-приложения; у CloudCLI — встроенный PTY-терминал; у AionUi — Telegram/Lark-боты. <strong>Roadmap (следующий OSS-релиз):</strong> OpenSpec Workbench + Beads, Cross-CLI MCP Control Plane, Telegram-мост, мобильный Web-терминал (PTY), Systemd Lite UI и Shared Portal Security (egress-прокси, защита памяти и аудит-журнал).</p>
       </div>
     </section>
 

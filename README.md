@@ -67,15 +67,17 @@ docker run --rm -p 4180:4180 al3x4kov/teleharness
 
 Teleharness launches the **real local CLIs** installed on your machine (keeping their skills, MCP servers, hooks, and project files) instead of proxying requests through a metered API.
 
-| Capability | Teleharness | Claude Code Web | OpenCode Web | Cursor | Vibe Kanban |
-|---|:---:|:---:|:---:|:---:|:---:|
-| Uses existing CLI subscriptions (no extra API billing) | **Yes** | Claude only | BYO API / OAuth | Own plan | Yes |
-| Claude Code + Codex + Gemini/ACP + opencode in one UI | **Yes (4 families)** | No | opencode only | IDE models | Partial |
-| Hand off chat to another CLI on quota limit (manual & Auto-Relay) | **Yes** | No | No | No | No |
-| Attention Board + inline Diff Review + Plan-First | **Yes** | Partial | Partial | IDE | Partial |
-| Isolated Git Worktrees with overlap & dry-run conflict checks | **Yes** | No | No | Background | Yes |
-| Multi-agent pipelines that survive restarts (Temporal) | **Yes** | No | No | No | No |
-| Self-hosted, zero backend deps, optional mobile PWA | **Yes** | Cloud | Local | Desktop | Local |
+| Capability | Teleharness | T3 Code | Paseo | Happy | CloudCLI | AionUi | OpenChamber |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| Uses existing CLI subscriptions | **Yes** (4 families) | Yes | Yes (+40 ACP) | Yes (+ACP) | Yes | Yes (20+ CLI) | OpenCode + Claude |
+| Cross-CLI handoff on quota limit | **Manual & Auto-Relay** | Switch in thread | No | No | No | No | Multi-run compare |
+| Durable pipelines & schedules | **Yes (Temporal + GitHub)** | No | No | No | No | No | No |
+| Attention Board, Diff Review & Worktrees | **Yes** (dry-run conflict check) | Threads + Worktrees | Split diff + Worktrees | Session list | Git + editor | Chat + channels | Guided diff |
+| Multi-tenant OS sandbox & privacy | **MIT, 0 telemetry, OS sandbox, SAST** | MIT, telemetry on | Custom, 0 telemetry | MIT, E2E relay | AGPL-3.0 | Apache-2.0 | MIT |
+| Clients & instant tryout | **Self-hosted Web/PWA, 0-click Demo, Docker Hub/GHCR** | Web, Desktop, iOS/Android | Web, Desktop, iOS/Android | Web, Desktop, iOS/Android | Web + PTY terminal | Desktop, Web, Telegram/Lark | Web/PWA, Desktop, VS Code |
+
+**Honest trade-offs:** `T3 Code`, `Paseo`, and `Happy` ship native iOS/Android apps (and `Happy` adds an E2E cloud relay); `CloudCLI` includes a built-in PTY terminal and file editor; `AionUi` already supports Telegram/Lark bots. Teleharness focuses on **durable Temporal workflows & schedules**, **Cross-CLI Auto-Relay**, **multi-tenant Linux/Windows OS sandboxing with zero telemetry & SAST/Scorecard CI**, and **zero-install Browser Live Demo / multi-arch Docker**.  
+**Roadmap (next bilingual OSS release):** OpenSpec Workbench + Beads, Cross-CLI MCP Control Plane, Telegram approval bridge, mobile Web Terminal (PTY), Systemd services/logs UI, and Shared Portal Security (egress proxy, memory guard, audit journal).
 
 ---
 

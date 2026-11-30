@@ -67,15 +67,17 @@ docker run --rm -p 4180:4180 al3x4kov/teleharness
 
 Teleharness запускает **настоящие локальные CLI** (со всеми их скиллами, MCP-серверами, хуками и файлами проекта), а не ходит в платный API за токены.
 
-| Возможность | Teleharness | Claude Code Web | OpenCode Web | Cursor | Vibe Kanban |
-|---|:---:|:---:|:---:|:---:|:---:|
-| Работает на оплаченных CLI-подписках (без доплаты за API) | **Да** | Только Claude | Свой API / OAuth | Свой тариф | Да |
-| Claude Code + Codex + Gemini/ACP + opencode в одном UI | **Да (4 семейства)** | Нет | Только opencode | Модели IDE | Частично |
-| Передача чата другому CLI при лимите (ручной и Авто-Relay) | **Да** | Нет | Нет | Нет | Нет |
-| Доска внимания + инлайн-ревью диффов + Plan-First | **Да** | Частично | Частично | IDE | Частично |
-| Изолированные Git Worktrees с проверкой пересечений | **Да** | Нет | Нет | Фон | Да |
-| Многошаговые пайпы, переживающие рестарт (Temporal) | **Да** | Нет | Нет | Нет | Нет |
-| Self-hosted, 0 зависимостей бэкенда, опциональная PWA | **Да** | Облако | Локально | Десктоп | Локально |
+| Возможность | Teleharness | T3 Code | Paseo | Happy | CloudCLI | AionUi | OpenChamber |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| Работа на оплаченных CLI-подписках | **Да** (4 семейства) | Да | Да (+40 ACP) | Да (+ACP) | Да | Да (20+ CLI) | OpenCode + Claude |
+| Передача другому CLI при лимите | **Ручной и Авто-Relay** | Смена в треде | Нет | Нет | Нет | Нет | Сравнение прогонов |
+| Устойчивые пайпы и расписания | **Да (Temporal + GitHub)** | Нет | Нет | Нет | Нет | Нет | Нет |
+| Доска внимания, ревью диффов, Worktrees | **Да** (dry-run конфликтов) | Треды + Worktrees | Split diff + Worktrees | Список сессий | Git + редактор | Чаты + каналы | Guided diff |
+| Multi-tenant OS-песочница и приватность | **MIT, 0 телеметрии, OS-sandbox, SAST** | MIT, телеметрия вкл. | Custom, 0 телеметрии | MIT, E2E-relay | AGPL-3.0 | Apache-2.0 | MIT |
+| Клиенты и быстрый запуск | **Self-hosted Web/PWA, 0-click Демо, Docker Hub/GHCR** | Web, Desktop, iOS/Android | Web, Desktop, iOS/Android | Web, Desktop, iOS/Android | Web + PTY-терминал | Desktop, Web, Telegram/Lark | Web/PWA, Desktop, VS Code |
+
+**Честные компромиссы:** у `T3 Code`, `Paseo` и `Happy` есть нативные iOS/Android-приложения (а у `Happy` — E2E облачный relay); у `CloudCLI` — встроенный PTY-терминал и редактор файлов; у `AionUi` — Telegram/Lark-боты. Сильные стороны Teleharness — **устойчивые пайпы и расписания на Temporal**, **Авто-Relay между подписками**, **multi-tenant OS-песочница без телеметрии с SAST/Scorecard CI** и **живое демо в браузере в 0 кликов + multi-arch Docker**.  
+**Roadmap (следующий двуязычный OSS-релиз):** OpenSpec Workbench + Beads, Cross-CLI MCP Control Plane, Telegram-мост, мобильный Web-терминал (PTY), Systemd Lite UI и Shared Portal Security (egress-прокси, защита памяти и аудит-журнал).
 
 ---
 
