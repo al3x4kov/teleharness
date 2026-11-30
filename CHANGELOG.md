@@ -6,6 +6,24 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.14.1] — 2026-11-30
+
+Security hardening, dependency updates, live GitHub Pages demo, and multi-arch Docker publishing.
+
+### Security
+- **CodeQL & SAST remediation.** Fixed SSRF, prototype pollution, TOCTOU, temp-file, paste-drop scanner, and proxy error log format alerts (`lib/proxy.js`, `src/lib/paste-drop.js`, `src/lib/router.js`, `src/lib/voice-text.js`, `lib/github/secrets.js`, `lib/temporal/external-workflows.js`, `lib/review.js`) with regression tests in `tests/sast-security-hardening.test.js`.
+- **Security (SAST & OSS) CI workflow.** Added CodeQL (JS/Python/Actions), Trivy, OSV-Scanner, Gitleaks, OpenSSF Scorecard, and PR Dependency Review with live badges in `README.md` / `README.ru.md`.
+
+### Changed
+- **Dependencies updated.** Bumped `preact` to `11.2.0`, `marked` to `18.3.0`, `dompurify` to `3.5.0`, `esbuild` to `0.28.2`, `temporalio` to `1.37.0`, `types-protobuf` to `7.35.1.20261122`, and pinned GitHub Actions to Node 24 runtime SHAs; configured Dependabot to stay on Node 22 LTS and respect `temporalio`'s `nexus-rpc` pin.
+
+### Added
+- **Multi-arch Docker Hub & GHCR publishing.** Added `publish-docker.yml` building `linux/amd64` and `linux/arm64` images with SBOM/provenance attestations.
+- **Interactive GitHub Pages live demo.** Added in-browser `/demo/` and bilingual landing page with SEO metadata.
+
+### Fixed
+- **Docker build hardening.** Included pure-JS `@preact` runtime dependencies in `lite` stage and enabled `--allow-scripts=@anthropic-ai/claude-code` under `npm>=11` in `full` stage.
+
 ## [2.14.0] — 2026-11-28
 
 Full-parity Docker self-hosted stack with real end-to-end verification in CI.
