@@ -630,9 +630,9 @@ test("Linux: workdir вне папки, симлинк наружу, пуста�
 
 test("Linux: renderCommand идёт через песочницу (teleharness-render внутри контейнера)", { skip: process.platform === "win32" && "Linux/macOS-only feature (POSIX paths, Unix socket, uid)" }, async () => {
   const z = await core.zoneOf(ALICE)
-  const r = await core.renderCommand('"Новый дизайн.pptx" --pages 1-3', z, path.join(ALICE, "proj"), { platform: "linux" })
+  const r = await core.renderCommand('"Новый дизайн.pptx" --pages 1-3', z, path.join(ALICE, "proj"), { platform: "linux", exists: () => true })
   assert.deepEqual(linuxPayload(r.command), { name: "teleharness-t-alice", home: ALICE, cwd: path.join(ALICE, "proj"), command: 'teleharness-render "Новый дизайн.pptx" --pages 1-3' })
-  assert.match((await core.renderCommand("a.pptx", z, BOB, { platform: "linux" })).error, /вне вашей папки/)
+  assert.match((await core.renderCommand("a.pptx", z, BOB, { platform: "linux", exists: () => true })).error, /вне вашей папки/)
   const viaHook = linuxPayload((await linuxBash("ses_alice", "teleharness-render deck.pptx", { workdir: "proj" })).command)
   assert.equal(viaHook.command, "teleharness-render deck.pptx")
   assert.equal(viaHook.cwd, path.join(ALICE, "proj"))

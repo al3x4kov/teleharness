@@ -5,7 +5,7 @@
 Every screenshot below is captured directly from the live demo (`npx teleharness --demo` / `npm run demo`) — what you see is what you get.
 
 <p align="center">
-  <img src="screenshots/desktop-demo.gif" alt="Teleharness desktop walkthrough: Multi-CLI Chat, Attention Board, Diff Review, Git Worktrees, Cross-CLI Relay, Temporal Pipelines" width="880">
+  <img src="screenshots/desktop-demo.gif" alt="Teleharness desktop walkthrough: Multi-CLI Chat, Attention Board, OpenSpec Workbench, MCP Control Plane, Web Terminal PTY, Telegram Bridge, Systemd & Shared Portal Security" width="880">
 </p>
 
 ## Board, diff review, worktrees and costs
@@ -58,6 +58,54 @@ Run several coding agents at once without juggling ten terminal tabs:
 </p>
 
 </details>
+
+## OpenSpec, MCP Control Plane, Web Terminal, Telegram, Systemd & Security
+
+Everything needed to run spec-driven workflows, manage tools, operate a self-hosted box and harden multi-user portals from one UI:
+
+- **OpenSpec Workbench + Beads (`#/board/specs`)** — inspect active and archived changes, toggle `tasks.md` checkboxes,
+  read proposal/design/spec deltas, validate specs, spot git drift and view Beads tasks inline.
+- **Cross-CLI MCP Control Plane (`#/settings/mcp`)** — see every MCP server across Claude, Codex, OpenCode and ACP in one
+  matrix with live schema-token budgets (`~10.8k / 15k` warning), one-click enable/disable, and cross-CLI sync with backups.
+- **Mobile Web Terminal PTY (`#/terminal`)** — real interactive shell over WebSocket/SSE with multi-tabs, quick commands
+  (`git status`, CLI auth logins) and a touch sticky-modifier bar (`Esc`, `Tab`, `Ctrl`, `Ctrl+C`, arrows, `|`, `/`, `~`).
+- **Telegram Attention Bridge (`#/settings/telegram`)** — receive agent approvals, waiting plans and pipeline alerts in
+  Telegram and tap Approve/Deny right from the bot with per-chat pairing and emergency revoke.
+- **Systemd Lite UI (`#/settings/computer`)** — inspect host services, timers, next run times and live `journald` logs
+  with secret redaction right inside Settings (Linux).
+- **Shared Portal Security (`#/settings/security`)** — OS command sandbox (`linux-docker` / `AppContainer`), outbound
+  network egress proxy with domain allowlists, protected file edits (`CLAUDE.md` / `AGENTS.md` apply/reject), 11/11 live
+  selftest and redacted audit journal.
+
+<p align="center">
+  <img src="screenshots/desktop-light-specs.png" alt="OpenSpec Workbench showing active changes, task progress bars, validation and drift badges" width="820">
+</p>
+<p align="center"><sub>OpenSpec Workbench: track active changes, toggle tasks.md checkboxes, review spec deltas and detect git drift.</sub></p>
+
+<p align="center">
+  <img src="screenshots/desktop-light-mcp.png" alt="Cross-CLI MCP Control Plane showing schema token budget and per-CLI server matrix" width="820">
+</p>
+<p align="center"><sub>Cross-CLI MCP Control Plane: monitor total schema-token overhead and toggle or sync MCP servers across all connected CLIs.</sub></p>
+
+<p align="center">
+  <img src="screenshots/desktop-light-terminal.png" alt="Interactive Web Terminal PTY running git status and openspec list with sticky modifier bar" width="820">
+</p>
+<p align="center"><sub>Web Terminal (PTY): interactive shell right in the browser with quick commands and touch-friendly Esc/Tab/Ctrl modifier keys.</sub></p>
+
+<p align="center">
+  <img src="screenshots/desktop-light-telegram.png" alt="Telegram Attention Bridge settings with connected bot, linked chats and test message" width="820">
+</p>
+<p align="center"><sub>Telegram Attention Bridge: pair chats via one-time code to receive notifications and approve/deny agent actions on the go.</sub></p>
+
+<p align="center">
+  <img src="screenshots/desktop-light-systemd.png" alt="Systemd Lite UI in Settings → Computer showing host services, timers and live journald logs" width="820">
+</p>
+<p align="center"><sub>Systemd Lite UI (Settings → Computer): inspect services, timers and redacted journald logs without opening SSH.</sub></p>
+
+<p align="center">
+  <img src="screenshots/desktop-light-security.png" alt="Shared Portal Security overview with command sandbox, egress proxy and protected file edit approval" width="820">
+</p>
+<p align="center"><sub>Shared Portal Security: OS command sandbox, egress network allowlist, protected instruction edits and 11/11 security selftest.</sub></p>
 
 ## Switch CLI mid-conversation
 

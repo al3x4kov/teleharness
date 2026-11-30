@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="google-site-verification" content="l3WPHfrvuyT_YZiqairKB2M7sJEGxPHQZstT0MyvoI8">
   <title>Teleharness — self-hosted веб-интерфейс для Claude Code, Codex, Gemini и opencode</title>
-  <meta name="description" content="Teleharness (al3x4kov/teleharness) — открытый self-hosted веб-интерфейс и мобильная PWA для Claude Code, Codex, Gemini (ACP) и opencode. Ревью диффов, git worktrees, Relay по лимиту, Docker, Temporal.">
-  <meta name="keywords" content="teleharness, claude code веб интерфейс, codex web ui, opencode web ui, self-hosted агент, git worktrees, ревью диффов, temporal пайпы, мобильная pwa">
+  <meta name="description" content="Teleharness (al3x4kov/teleharness) — открытый self-hosted веб-интерфейс и мобильная PWA для Claude Code, Codex, Gemini (ACP) и opencode: OpenSpec, панель MCP, веб-терминал PTY, Telegram-мост, OS-песочница и пайпы Temporal.">
+  <meta name="keywords" content="teleharness, claude code веб интерфейс, codex web ui, opencode web ui, self-hosted агент, model context protocol, панель mcp, openspec, веб терминал pty, telegram бот, git worktrees, ревью диффов, temporal пайпы, os песочница, мобильная pwa">
   <meta name="theme-color" content="#f8f8f6" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#262624" media="(prefers-color-scheme: dark)">
 
@@ -21,7 +21,7 @@
   <meta property="og:locale" content="ru_RU">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:title" content="Teleharness — self-hosted веб-интерфейс для Claude Code, Codex, Gemini и opencode">
-  <meta property="og:description" content="Запускайте локальные CLI-агенты в одной вкладке браузера на уже оплаченных подписках. Доска внимания, ревью диффов и worktrees, Relay по лимиту, пайпы Temporal и полноценный Docker-стек.">
+  <meta property="og:description" content="Запускайте локальные CLI-агенты в одной вкладке браузера на уже оплаченных подписках. OpenSpec, кросс-CLI панель MCP, веб-терминал PTY, Telegram-мост, OS-песочница, ревью диффов и пайпы Temporal.">
   <meta property="og:url" content="https://al3x4kov.github.io/teleharness/ru/">
   <meta property="og:image" content="https://al3x4kov.github.io/teleharness/assets/ru/social-preview.png">
   <meta property="og:image:width" content="1280">
@@ -30,7 +30,7 @@
 
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Teleharness — self-hosted веб-интерфейс для Claude Code, Codex, Gemini и opencode">
-  <meta name="twitter:description" content="Self-hosted веб-интерфейс и мобильная PWA для Claude Code, Codex, Gemini (ACP) и opencode. Диффы, worktrees, Relay по лимиту, Docker, Temporal.">
+  <meta name="twitter:description" content="Self-hosted веб-интерфейс и PWA для Claude Code, Codex, Gemini (ACP) и opencode: панель MCP, OpenSpec, веб-терминал PTY, Telegram-мост, OS-песочница и Temporal.">
   <meta name="twitter:image" content="https://al3x4kov.github.io/teleharness/assets/ru/social-preview.png">
 
   <link rel="stylesheet" href="../site.css">
@@ -45,13 +45,13 @@
         "applicationCategory": "DeveloperApplication",
         "applicationSubCategory": "Self-Hosted AI Coding Agent Web UI",
         "operatingSystem": "Linux, macOS, Windows, Docker",
-        "softwareVersion": "2.19.0",
-        "description": "Открытый self-hosted веб-интерфейс и опциональная мобильная PWA для локальных CLI-агентов (Claude Code, OpenAI Codex, Gemini/ACP и opencode) с Доской внимания, ревью диффов, Git Worktrees, Relay между CLI и пайпами Temporal.",
+        "softwareVersion": "2.19.1",
+        "description": "Открытый self-hosted веб-интерфейс и опциональная мобильная PWA для локальных CLI-агентов (Claude Code, OpenAI Codex, Gemini/ACP и opencode) с OpenSpec Workbench, кросс-CLI панелью MCP, веб-терминалом PTY, Telegram-мостом, OS-песочницей, Доской внимания, ревью диффов, Git Worktrees, Relay между CLI и пайпами Temporal.",
         "url": "https://al3x4kov.github.io/teleharness/ru/",
         "codeRepository": "https://github.com/al3x4kov/teleharness",
         "downloadUrl": "https://www.npmjs.com/package/teleharness",
         "installUrl": "https://github.com/al3x4kov/teleharness/blob/main/README.ru.md",
-        "releaseNotes": "https://github.com/al3x4kov/teleharness/releases/tag/v2.19.0",
+        "releaseNotes": "https://github.com/al3x4kov/teleharness/releases/tag/v2.19.1",
         "license": "https://github.com/al3x4kov/teleharness/blob/main/LICENSE",
         "screenshot": "https://al3x4kov.github.io/teleharness/assets/ru/social-preview.png",
         "inLanguage": ["ru", "en"],
@@ -94,7 +94,7 @@
             "name": "В Docker работает весь стек или только демо?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "И то, и другое. Команда docker run --rm -p 4180:4180 al3x4kov/teleharness (или docker compose up) поднимает 10-секундное демо на порту 4180 из готовых multi-arch образов Docker Hub и GHCR, а docker compose --profile selfhosted up -d запускает полноценный стек: Claude Code, Codex, opencode 2.2.6, Temporal, PostgreSQL, локальный голос и опциональный Caddy HTTPS."
+              "text": "И то, и другое. Команда docker run --rm -p 4180:4180 al3x4kov/teleharness (или docker compose up) поднимает 10-секундное демо на порту 4180 из готовых multi-arch образов Docker Hub и GHCR, а docker compose --profile selfhosted up -d запускает полноценный стек: Claude Code, Codex, opencode 2.2.6+, Temporal, PostgreSQL, локальный голос и опциональный Caddy HTTPS."
             }
           },
           {
@@ -143,12 +143,12 @@
         <div class="hero-head">
           <div class="eyebrow">
             <span class="eyebrow-dot" aria-hidden="true"></span>
-            <span>MIT Open Source · v2.19.0 · Node ≥ 22 и Docker</span>
+            <span>MIT Open Source · v2.19.1 · Node ≥ 22 и Docker</span>
           </div>
           <h1>Teleharness — self-hosted веб-интерфейс для Claude Code, Codex, Gemini и opencode</h1>
           <p class="hero-lead">
             Запускайте локальные CLI-агенты в одной вкладке браузера на уже оплаченных подписках.
-            Ревью диффов в изолированных git worktrees, передача чата другому CLI при лимите квоты и многошаговые пайпы на Temporal — на десктопе и как опциональная мобильная PWA.
+            Управляйте OpenSpec и MCP-серверами между CLI, смотрите диффы в изолированных git worktrees, открывайте веб-терминал (PTY), подтверждайте действия в Telegram и собирайте пайпы на Temporal.
           </p>
 
           <div class="hero-cta">
@@ -176,7 +176,7 @@
             <span class="media-url">127.0.0.1:4170/teleharness/</span>
             <span>Обзор на десктопе</span>
           </div>
-          <img src="../assets/ru/desktop-demo.gif" alt="Демо Teleharness на десктопе: чат с 4 CLI, Доска внимания, ревью диффов, Git Worktrees, Relay по лимиту и пайпы Temporal" width="960" height="640">
+          <img src="../assets/ru/desktop-demo.gif" alt="Демо Teleharness на десктопе: чат с 4 CLI, Доска внимания, OpenSpec, панель MCP, веб-терминал PTY, Telegram-мост, Systemd и безопасность" width="960" height="640">
         </figure>
       </div>
     </section>
@@ -299,6 +299,65 @@ docker compose --profile selfhosted up -d</code></pre>
               <p>Подключите телефон по QR-коду через Tailscale или HTTPS. Проверяйте Доску внимания, подтверждайте права, смотрите диффы и надиктовывайте задачи голосом.</p>
             </div>
           </article>
+          <article class="card feature-card">
+            <div class="feature-media">
+              <img src="../assets/ru/desktop-light-specs.png" alt="OpenSpec Workbench: активные изменения, прогресс задач и git-дрейф" width="1440" height="900" decoding="async">
+            </div>
+            <div class="feature-body">
+              <h3>OpenSpec Workbench и Beads</h3>
+              <p>Ведите активные и архивные изменения OpenSpec, переключайте чекбоксы <code>tasks.md</code>, читайте proposal/design/дельты, валидируйте спеки и ловите git-дрейф.</p>
+            </div>
+          </article>
+
+          <article class="card feature-card">
+            <div class="feature-media">
+              <img src="../assets/ru/desktop-light-mcp.png" alt="Кросс-CLI панель MCP: бюджет токенов схем и матрица серверов по CLI" width="1440" height="900" decoding="async">
+            </div>
+            <div class="feature-body">
+              <h3>Кросс-CLI панель MCP</h3>
+              <p>Управляйте всеми MCP-серверами в Claude, Codex, opencode и ACP из одной матрицы — с бюджетом токенов схем, переключением в один клик и безопасной синхронизацией.</p>
+            </div>
+          </article>
+
+          <article class="card feature-card">
+            <div class="feature-media">
+              <img src="../assets/ru/desktop-light-terminal.png" alt="Веб-терминал PTY с выводом git status и openspec list и панелью модификаторов" width="1440" height="900" decoding="async">
+            </div>
+            <div class="feature-body">
+              <h3>Мобильный веб-терминал (PTY)</h3>
+              <p>Интерактивный shell поверх WebSocket/SSE с вкладками, быстрыми командами авторизации/git и сенсорной панелью клавиш (<code>Esc</code>, <code>Tab</code>, <code>Ctrl</code>, <code>Ctrl+C</code>, стрелки).</p>
+            </div>
+          </article>
+
+          <article class="card feature-card">
+            <div class="feature-media">
+              <img src="../assets/ru/desktop-light-telegram.png" alt="Telegram-мост в Настройках: подключённый бот и привязанные чаты" width="1440" height="900" decoding="async">
+            </div>
+            <div class="feature-body">
+              <h3>Telegram-мост уведомлений</h3>
+              <p>Получайте запросы разрешений, планы и алерты пайпов в Telegram и нажимайте Одобрить/Отклонить на ходу — с одноразовой привязкой чата и экстренным отзывом.</p>
+            </div>
+          </article>
+
+          <article class="card feature-card">
+            <div class="feature-media">
+              <img src="../assets/ru/desktop-light-systemd.png" alt="Systemd Lite UI: сервисы, таймеры и логи journald в Настройках" width="1440" height="900" decoding="async">
+            </div>
+            <div class="feature-body">
+              <h3>Systemd Lite UI</h3>
+              <p>Смотрите службы Linux-хоста, таймеры systemd и живые логи <code>journald</code> с редакцией секретов прямо в <em>Настройки → Компьютер</em> без SSH.</p>
+            </div>
+          </article>
+
+          <article class="card feature-card">
+            <div class="feature-media">
+              <img src="../assets/ru/desktop-light-security.png" alt="Безопасность общего портала: OS-песочница, egress-прокси и защита файлов инструкций" width="1440" height="900" decoding="async">
+            </div>
+            <div class="feature-body">
+              <h3>Безопасность портала (Selftest 11/11)</h3>
+              <p>OS-песочница команд (<code>linux-docker</code> / <code>AppContainer</code>), исходящий egress-прокси с allowlist доменов, защита <code>CLAUDE.md</code>/<code>AGENTS.md</code>, selftest 11/11 и журнал аудита.</p>
+            </div>
+          </article>
         </div>
       </div>
     </section>
@@ -313,8 +372,8 @@ docker compose --profile selfhosted up -d</code></pre>
 
         <div class="stack-grid">
           <ul class="check-list">
-            <li><strong>Портал (<code>full</code>):</strong> <span>Node 22 + <code>claude</code>, <code>codex</code>, <code>opencode</code> 2.2.6, <code>temporal</code> CLI, <code>git</code>, <code>gh</code>, <code>rg</code>, <code>jq</code>, персистентный <code>HOME=/data/home</code> и опциональный рендер документов (LibreOffice/Chromium).</span></li>
-            <li><strong>Отдельный контейнер opencode 2.2.6:</strong> <span><code>opencode serve</code> на <code>:4196</code> с Basic-auth, чистым Linux-конфигом, скиллами и общим <code>/workspace</code>.</span></li>
+            <li><strong>Портал (<code>full</code>):</strong> <span>Node 22 + <code>claude</code>, <code>codex</code>, <code>opencode</code> 2.2.6+, <code>temporal</code> CLI, <code>git</code>, <code>gh</code>, <code>rg</code>, <code>jq</code>, персистентный <code>HOME=/data/home</code> и опциональный рендер документов (LibreOffice/Chromium).</span></li>
+            <li><strong>Отдельный контейнер opencode 2.2.6+:</strong> <span><code>opencode serve</code> на <code>:4196</code> с Basic-auth, чистым Linux-конфигом, скиллами и общим <code>/workspace</code>.</span></li>
             <li><strong>Temporal + PostgreSQL:</strong> <span>Лёгкий <code>temporal server start-dev</code> с SQLite и Web UI на <code>:8233</code>, Python 3.12 воркер через приватный Unix-сокет <code>0700</code> и леджер/лимиты в PostgreSQL.</span></li>
             <li><strong>Локальный голос и Caddy TLS:</strong> <span>Профиль <code>--profile voice-init</code> загружает оффлайн-модели Piper TTS и GigaAM STT, а <code>--profile tls</code> поднимает HTTPS с поддержкой SSE.</span></li>
           </ul>
@@ -325,7 +384,7 @@ docker compose --profile selfhosted up -d</code></pre>
             <p>Смонтируйте свои проекты в <code>/workspace</code>, пробросьте существующие креды <code>~/.claude</code> / <code>~/.codex</code> или войдите один раз в <code>/data/home</code> — авторизация переживает пересборку контейнера.</p>
             <div class="card-foot">
               <a href="https://github.com/al3x4kov/teleharness/blob/main/docs/docker.ru.md" rel="noopener">Полный гайд по Docker →</a>
-              <a href="https://github.com/al3x4kov/teleharness/releases/tag/v2.19.0" rel="noopener">Релиз v2.19.0 →</a>
+              <a href="https://github.com/al3x4kov/teleharness/releases/tag/v2.19.1" rel="noopener">Релиз v2.19.1 →</a>
             </div>
           </div>
         </div>
@@ -418,7 +477,7 @@ docker compose --profile selfhosted up -d</code></pre>
             </tbody>
           </table>
         </div>
-        <p class="section-lead" style="margin-top:16px;font-size:14px;"><strong>Честные компромиссы:</strong> у T3 Code, Paseo и Happy есть нативные iOS/Android-приложения (у Happy — E2E облачный relay); у AionUi есть каналы Lark/Feishu. <strong>Новое в v2.19.0:</strong> OpenSpec Workbench + Beads, Cross-CLI MCP Control Plane, Telegram-мост, мобильный Web-терминал (PTY), Systemd Lite UI и Shared Portal Security (egress-прокси, защита памяти, selftest 11/11 и аудит-журнал) — всё доступно прямо в браузерном Демо.</p>
+        <p class="section-lead" style="margin-top:16px;font-size:14px;"><strong>Честные компромиссы:</strong> у T3 Code, Paseo и Happy есть нативные iOS/Android-приложения (у Happy — E2E облачный relay); у AionUi есть каналы Lark/Feishu. <strong>Новое в v2.19.1:</strong> OpenSpec Workbench + Beads, Cross-CLI MCP Control Plane, Telegram-мост, мобильный Web-терминал (PTY), Systemd Lite UI и Shared Portal Security (egress-прокси, защита памяти, selftest 11/11 и аудит-журнал) — всё доступно прямо в браузерном Демо.</p>
       </div>
     </section>
 
@@ -442,7 +501,7 @@ docker compose --profile selfhosted up -d</code></pre>
 
           <article class="faq-item">
             <h3>В Docker работает весь стек или только демо?</h3>
-            <p>И то, и другое. <code>docker run --rm -p 4180:4180 al3x4kov/teleharness</code> (или <code>docker compose up</code>) запускает демо за 10 секунд на порту 4180 из готовых multi-arch образов в Docker Hub и GHCR, а <code>docker compose --profile selfhosted up -d</code> поднимает полный 5-контейнерный стек (все CLI, opencode 2.2.6, Temporal + PostgreSQL, локальный голос и Caddy HTTPS).</p>
+            <p>И то, и другое. <code>docker run --rm -p 4180:4180 al3x4kov/teleharness</code> (или <code>docker compose up</code>) запускает демо за 10 секунд на порту 4180 из готовых multi-arch образов в Docker Hub и GHCR, а <code>docker compose --profile selfhosted up -d</code> поднимает полный 5-контейнерный стек (все CLI, opencode 2.2.6+, Temporal + PostgreSQL, локальный голос и Caddy HTTPS).</p>
           </article>
 
           <article class="faq-item">
@@ -461,7 +520,7 @@ docker compose --profile selfhosted up -d</code></pre>
       </div>
       <div class="footer-links">
         <a href="../demo/?lang=ru">Живое демо</a>
-        <a href="https://github.com/al3x4kov/teleharness/releases/latest" rel="noopener">Релизы (v2.19.0)</a>
+        <a href="https://github.com/al3x4kov/teleharness/releases/latest" rel="noopener">Релизы (v2.19.1)</a>
         <a href="https://www.npmjs.com/package/teleharness" rel="noopener">npm</a>
         <a href="https://github.com/al3x4kov/teleharness/blob/main/docs/installation.ru.md" rel="noopener">Установка</a>
         <a href="https://github.com/al3x4kov/teleharness/blob/main/docs/docker.ru.md" rel="noopener">Docker</a>

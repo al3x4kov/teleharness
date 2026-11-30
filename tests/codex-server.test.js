@@ -124,6 +124,12 @@ test("FEAT-18.7: тенанту Codex не включается — нет в к
   assert.equal(denied.status, 403);
   const id = t.user?.id ?? t.id;
   const p = await api(`/teleharness/api/admin/users/${id}`, { method: "PATCH", body: { engines: ["opencode", "codex"] } });
+  if (process.platform === "win32") {
+    assert.equal(p.status, 409, "FEAT-20.5: на Windows Codex для тенанта заблокирован воротами");
+    const gateErr = await p.json();
+    assert.equal(gateErr.code, "codex_windows_unsupported");
+    return;
+  }
   assert.equal(p.status, 200, "admin включает codex тенанту");
   const prov2 = await (await api("/teleharness/api/provider", { token: t.token })).json();
   assert.equal(prov2.connected.includes("openai-codex"), true);

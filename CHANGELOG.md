@@ -6,6 +6,17 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.19.1] — 2026-12-01
+
+Cross-OS CI stabilization (Linux, macOS, Windows), refreshed bilingual showcase media with the Teleharness brand mark, and updated SEO metadata.
+
+### Fixed
+- **Cross-OS CI test portability (Linux / macOS / Windows).** Fixed `hasSystemdDir` DI option naming in `tests/systemd.test.js` and `tests/systemd-routes.test.js`, propagated `linuxRunner` / `exists` overrides in `ops/opencode/sandbox-core/index.mjs` and `lib/claude-jail-hook.mjs` so clean CI runners without a host `teleharness-tenant-run` binary run deterministically while keeping runtime fail-closed guarantees, and aligned `tests/codex-server.test.js` with the FEAT-20.5 Windows Codex gate (`409 codex_windows_unsupported`).
+- **Social preview branding.** Regenerated `docs/screenshots/social-preview.png` and `docs/screenshots/ru/social-preview.png` with the official Teleharness icon (`public/icons/icon.svg`) and `v2.19.1` feature screenshots and badges.
+
+### Changed
+- **Refreshed bilingual showcase & Visual Tour.** Re-recorded `desktop-demo.gif` (EN/RU) to showcase OpenSpec Workbench, Cross-CLI MCP Control Plane, Web Terminal PTY, Telegram Bridge, Systemd Lite UI, and Shared Portal Security alongside Multi-CLI Chat, Attention Board, Diff Review, Worktrees, and Temporal Pipelines; added dedicated EN/RU desktop screenshots in `docs/tour.md`, `docs/tour.ru.md`, `site/index.html`, and `site/ru/index.html`; expanded `package.json` keywords and SEO metadata.
+
 ## [2.19.0] — 2026-11-30
 
 Major feature release bringing bilingual (EN/RU) OpenSpec Workbench, Cross-CLI MCP Control Plane, Telegram Attention Bridge, Mobile Web Terminal PTY, Systemd Lite UI, Shared Portal Security, and an upgraded interactive browser Demo.

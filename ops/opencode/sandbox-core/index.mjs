@@ -535,8 +535,8 @@ export function splitCd(command, cwd) {
 // FEAT-04.12: «teleharness-render <file> [--pages …]» as a WHOLE command runs the host
 // renderer (LibreOffice/Edge/pdfium do not run in the container).
 const RENDER_CMD = /^\s*teleharness-render(?:\s+([^&|<>^\r\n]*))?\s*$/i
-export async function renderCommand(args, z, workdir, { platform = process.platform } = {}) {
-  if (platform === "linux") return jailCommand(`teleharness-render ${args}`, z, workdir, { platform })
+export async function renderCommand(args, z, workdir, { platform = process.platform, exists = existsSync } = {}) {
+  if (platform === "linux") return jailCommand(`teleharness-render ${args}`, z, workdir, { platform, exists })
   if (platform === "none") return { error: NO_SANDBOX }
   if (!z.tenant || !z.home) return { error: "у сессии нет папки пользователя" }
   const script = fwd(env.TELEHARNESS_RENDER_SCRIPT || "D:/Apps/teleharness/ops/render/teleharness_render.py")
@@ -762,6 +762,7 @@ const INTERNAL_AGENTS = new Set(["title", "summary", "compaction"])
 // `linuxRunner` (default: is teleharness-tenant-run installed) gates the Linux one.
 export function createSandbox({ getSession, getMessages, platform: host = process.platform, linuxRunner = existsSync(LINUX_TENANT_RUNNER) } = {}) {
   const platform = host === "linux" && !linuxRunner ? "none" : host
+  const linuxExists = linuxRunner ? () => true : existsSync
   const zones = new Map() // sessionID → { dir, zone, parentID }
   const turns = new Map() // root sessionID → messageID of its current question
   const cjkOverrides = new Map() // sessionID → hashes of refused calls
@@ -911,7 +912,7 @@ export function createSandbox({ getSession, getMessages, platform: host = proces
       try {
         const sc = splitCd(args?.command, wd)
         const rm = RENDER_CMD.exec(String(sc.command ?? ""))
-        jailed = rm ? await renderCommand(rm[1] ?? "", v.zone, sc.cwd, { platform }) : await jailCommand(sc.command, v.zone, sc.cwd, { platform })
+        jailed = rm ? await renderCommand(rm[1] ?? "", v.zone, sc.cwd, { platform, exists: linuxExists }) : await jailCommand(sc.command, v.zone, sc.cwd, { platform, exists: linuxExists })
       } catch (e) {
         jailed = { error: `не удалось подготовить песочницу (${String(e)})` }
       }

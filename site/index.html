@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="google-site-verification" content="l3WPHfrvuyT_YZiqairKB2M7sJEGxPHQZstT0MyvoI8">
   <title>Teleharness — Self-Hosted Web UI for Claude Code, Codex, Gemini &amp; OpenCode</title>
-  <meta name="description" content="Teleharness (al3x4kov/teleharness) is an open-source self-hosted web UI and mobile PWA for Claude Code, Codex, Gemini (ACP), and OpenCode. Diff review, git worktrees, quota relay, Docker, Temporal.">
-  <meta name="keywords" content="teleharness, claude code web ui, openai codex web ui, opencode web ui, gemini cli web ui, self-hosted coding agent, git worktrees, diff review, temporal pipelines, mobile pwa">
+  <meta name="description" content="Teleharness (al3x4kov/teleharness) is an open-source self-hosted web UI and mobile PWA for Claude Code, Codex, Gemini (ACP), and OpenCode — with OpenSpec, MCP Control Plane, Web Terminal (PTY), Telegram approvals, OS sandbox &amp; Temporal pipelines.">
+  <meta name="keywords" content="teleharness, claude code web ui, openai codex web ui, opencode web ui, gemini cli web ui, self-hosted coding agent, model context protocol, mcp control plane, openspec, spec-driven development, web terminal pty, telegram bot approvals, git worktrees, diff review, temporal pipelines, os sandbox, mobile pwa">
   <meta name="theme-color" content="#f8f8f6" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#262624" media="(prefers-color-scheme: dark)">
 
@@ -21,7 +21,7 @@
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="ru_RU">
   <meta property="og:title" content="Teleharness — Self-Hosted Web UI for Claude Code, Codex, Gemini &amp; OpenCode">
-  <meta property="og:description" content="Run local AI coding CLIs from one browser tab on existing subscriptions. Attention Board, Diff Review &amp; Git Worktrees, Cross-CLI Relay, Temporal Pipelines, full-parity Docker stack.">
+  <meta property="og:description" content="Run local AI coding CLIs from one browser tab on existing subscriptions. OpenSpec Workbench, Cross-CLI MCP Control Plane, Web Terminal (PTY), Telegram Bridge, OS Sandbox, Diff Review &amp; Temporal Pipelines.">
   <meta property="og:url" content="https://al3x4kov.github.io/teleharness/">
   <meta property="og:image" content="https://al3x4kov.github.io/teleharness/assets/social-preview.png">
   <meta property="og:image:width" content="1280">
@@ -30,7 +30,7 @@
 
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Teleharness — Self-Hosted Web UI for Claude Code, Codex, Gemini &amp; OpenCode">
-  <meta name="twitter:description" content="Self-hosted web UI &amp; mobile PWA for Claude Code, Codex, Gemini (ACP), and OpenCode. Diff review, git worktrees, quota relay, Docker, Temporal.">
+  <meta name="twitter:description" content="Self-hosted web UI &amp; PWA for Claude Code, Codex, Gemini (ACP), and OpenCode — MCP Control Plane, OpenSpec, Web Terminal (PTY), Telegram approvals, OS sandbox &amp; Temporal.">
   <meta name="twitter:image" content="https://al3x4kov.github.io/teleharness/assets/social-preview.png">
 
   <link rel="stylesheet" href="site.css">
@@ -45,13 +45,13 @@
         "applicationCategory": "DeveloperApplication",
         "applicationSubCategory": "AI Coding Agent Web UI",
         "operatingSystem": "Linux, macOS, Windows, Docker",
-        "softwareVersion": "2.19.0",
-        "description": "Open-source self-hosted web UI and optional mobile PWA for running local AI coding CLIs — Claude Code, OpenAI Codex, Gemini/ACP, and OpenCode — with Attention Board, Diff Review, Git Worktrees, Cross-CLI Quota Relay, and Temporal Pipelines.",
+        "softwareVersion": "2.19.1",
+        "description": "Open-source self-hosted web UI and optional mobile PWA for running local AI coding CLIs — Claude Code, OpenAI Codex, Gemini/ACP, and OpenCode — with OpenSpec Workbench, Cross-CLI MCP Control Plane, Web Terminal (PTY), Telegram approvals, OS Sandbox, Attention Board, Diff Review, Git Worktrees, Cross-CLI Quota Relay, and Temporal Pipelines.",
         "url": "https://al3x4kov.github.io/teleharness/",
         "codeRepository": "https://github.com/al3x4kov/teleharness",
         "downloadUrl": "https://www.npmjs.com/package/teleharness",
         "installUrl": "https://github.com/al3x4kov/teleharness#try-it-in-10-seconds",
-        "releaseNotes": "https://github.com/al3x4kov/teleharness/releases/tag/v2.19.0",
+        "releaseNotes": "https://github.com/al3x4kov/teleharness/releases/tag/v2.19.1",
         "license": "https://github.com/al3x4kov/teleharness/blob/main/LICENSE",
         "screenshot": "https://al3x4kov.github.io/teleharness/assets/social-preview.png",
         "inLanguage": ["en", "ru"],
@@ -94,7 +94,7 @@
             "name": "Does the Docker setup run the full stack or only a demo?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Both. Running docker run --rm -p 4180:4180 al3x4kov/teleharness (or docker compose up) launches a 10-second zero-config demo on port 4180 from pre-built multi-arch images on Docker Hub & GHCR, while docker compose --profile selfhosted up -d starts the full-parity stack: Teleharness with Claude Code, Codex, OpenCode 2.2.6, Temporal pipelines, PostgreSQL, offline voice, and optional Caddy HTTPS."
+              "text": "Both. Running docker run --rm -p 4180:4180 al3x4kov/teleharness (or docker compose up) launches a 10-second zero-config demo on port 4180 from pre-built multi-arch images on Docker Hub & GHCR, while docker compose --profile selfhosted up -d starts the full-parity stack: Teleharness with Claude Code, Codex, OpenCode 2.2.6+, Temporal pipelines, PostgreSQL, offline voice, and optional Caddy HTTPS."
             }
           },
           {
@@ -143,12 +143,12 @@
         <div class="hero-head">
           <div class="eyebrow">
             <span class="eyebrow-dot" aria-hidden="true"></span>
-            <span>MIT Open Source · v2.19.0 · Node ≥ 22 &amp; Docker</span>
+            <span>MIT Open Source · v2.19.1 · Node ≥ 22 &amp; Docker</span>
           </div>
           <h1>Teleharness — Self-Hosted Web UI for Claude Code, Codex, Gemini &amp; OpenCode</h1>
           <p class="hero-lead">
             Run your local AI coding CLIs from one browser tab using the subscriptions you already pay for.
-            Review diffs in isolated git worktrees, hand off a chat when a quota hits, or chain agents into Temporal pipelines — on desktop and as an optional mobile PWA.
+            Manage OpenSpec &amp; Cross-CLI MCP servers, inspect diffs in isolated git worktrees, open a Web Terminal (PTY), approve actions from Telegram, or chain agents into Temporal pipelines.
           </p>
 
           <div class="hero-cta">
@@ -176,7 +176,7 @@
             <span class="media-url">127.0.0.1:4170/teleharness/</span>
             <span>Desktop walkthrough</span>
           </div>
-          <img src="assets/desktop-demo.gif" alt="Teleharness desktop walkthrough showing Multi-CLI Chat, Attention Board, Diff Review, Git Worktrees, Cross-CLI Relay, and Temporal Pipelines" width="960" height="640">
+          <img src="assets/desktop-demo.gif" alt="Teleharness desktop walkthrough showing Multi-CLI Chat, Attention Board, OpenSpec Workbench, MCP Control Plane, Web Terminal PTY, Telegram Bridge, Systemd &amp; Shared Portal Security" width="960" height="640">
         </figure>
       </div>
     </section>
@@ -299,6 +299,65 @@ docker compose --profile selfhosted up -d</code></pre>
               <p>Pair your phone by QR code over Tailscale or HTTPS. Check Attention Board, review diffs, approve permissions, or dictate prompts with offline voice from anywhere.</p>
             </div>
           </article>
+          <article class="card feature-card">
+            <div class="feature-media">
+              <img src="assets/desktop-light-specs.png" alt="OpenSpec Workbench showing active changes, task progress and git drift" width="1440" height="900" decoding="async">
+            </div>
+            <div class="feature-body">
+              <h3>OpenSpec Workbench &amp; Beads</h3>
+              <p>Track active and archived OpenSpec changes, toggle <code>tasks.md</code> checkboxes, review proposal/design/spec deltas, validate specs and spot git drift inline.</p>
+            </div>
+          </article>
+
+          <article class="card feature-card">
+            <div class="feature-media">
+              <img src="assets/desktop-light-mcp.png" alt="Cross-CLI MCP Control Plane showing schema token budget and per-CLI server toggles" width="1440" height="900" decoding="async">
+            </div>
+            <div class="feature-body">
+              <h3>Cross-CLI MCP Control Plane</h3>
+              <p>Manage every MCP server across Claude, Codex, OpenCode and ACP in one matrix — with live schema-token overhead warnings, one-click toggles and backup-safe sync.</p>
+            </div>
+          </article>
+
+          <article class="card feature-card">
+            <div class="feature-media">
+              <img src="assets/desktop-light-terminal.png" alt="Web Terminal PTY running git status and openspec list with touch modifier bar" width="1440" height="900" decoding="async">
+            </div>
+            <div class="feature-body">
+              <h3>Mobile Web Terminal (PTY)</h3>
+              <p>Interactive shell over WebSocket/SSE with multi-tabs, quick CLI auth/git commands and a touch-friendly modifier bar (<code>Esc</code>, <code>Tab</code>, <code>Ctrl</code>, <code>Ctrl+C</code>, arrows).</p>
+            </div>
+          </article>
+
+          <article class="card feature-card">
+            <div class="feature-media">
+              <img src="assets/desktop-light-telegram.png" alt="Telegram Attention Bridge settings with connected bot and paired chats" width="1440" height="900" decoding="async">
+            </div>
+            <div class="feature-body">
+              <h3>Telegram Attention Bridge</h3>
+              <p>Receive agent permission prompts, plans and pipeline alerts in Telegram and tap Approve/Deny on the go — with one-time code pairing and emergency revoke.</p>
+            </div>
+          </article>
+
+          <article class="card feature-card">
+            <div class="feature-media">
+              <img src="assets/desktop-light-systemd.png" alt="Systemd Lite UI showing host services, timers and redacted journald logs" width="1440" height="900" decoding="async">
+            </div>
+            <div class="feature-body">
+              <h3>Systemd Lite UI</h3>
+              <p>Inspect Linux host services, systemd timers and live redacted <code>journald</code> logs right from <em>Settings → Computer</em> without opening SSH.</p>
+            </div>
+          </article>
+
+          <article class="card feature-card">
+            <div class="feature-media">
+              <img src="assets/desktop-light-security.png" alt="Shared Portal Security with OS sandbox, egress proxy and protected file edits" width="1440" height="900" decoding="async">
+            </div>
+            <div class="feature-body">
+              <h3>Shared Portal Security (11/11 Selftest)</h3>
+              <p>OS command sandbox (<code>linux-docker</code> / <code>AppContainer</code>), outbound egress domain allowlist, protected <code>CLAUDE.md</code>/<code>AGENTS.md</code> approvals, live 11/11 selftest and redacted audit journal.</p>
+            </div>
+          </article>
         </div>
       </div>
     </section>
@@ -313,8 +372,8 @@ docker compose --profile selfhosted up -d</code></pre>
 
         <div class="stack-grid">
           <ul class="check-list">
-            <li><strong>Portal container (<code>full</code>):</strong> <span>Node 22 + <code>claude</code>, <code>codex</code>, <code>opencode</code> 2.2.6, <code>temporal</code> CLI, <code>git</code>, <code>gh</code>, <code>rg</code>, <code>jq</code>, persistent <code>HOME=/data/home</code>, and optional LibreOffice/Chromium document preview.</span></li>
-            <li><strong>OpenCode 2.2.6 sidecar:</strong> <span>Dedicated <code>opencode serve</code> container on <code>:4196</code> with Basic auth, clean Linux config, bundled skills, and shared <code>/workspace</code>.</span></li>
+            <li><strong>Portal container (<code>full</code>):</strong> <span>Node 22 + <code>claude</code>, <code>codex</code>, <code>opencode</code> 2.2.6+, <code>temporal</code> CLI, <code>git</code>, <code>gh</code>, <code>rg</code>, <code>jq</code>, persistent <code>HOME=/data/home</code>, and optional LibreOffice/Chromium document preview.</span></li>
+            <li><strong>OpenCode 2.2.6+ sidecar:</strong> <span>Dedicated <code>opencode serve</code> container on <code>:4196</code> with Basic auth, clean Linux config, bundled skills, and shared <code>/workspace</code>.</span></li>
             <li><strong>Temporal + PostgreSQL:</strong> <span>SQLite-backed <code>temporal server start-dev</code> with Web UI on <code>:8233</code>, Python 3.12 worker over a private <code>0700</code> Unix socket, and PostgreSQL ledger/permits/limits.</span></li>
             <li><strong>Offline Voice &amp; Caddy TLS profiles:</strong> <span>Add <code>--profile voice-init</code> for local Piper TTS + GigaAM STT models and <code>--profile tls</code> for automatic HTTPS with SSE streaming.</span></li>
           </ul>
@@ -325,7 +384,7 @@ docker compose --profile selfhosted up -d</code></pre>
             <p>Mount your local projects into <code>/workspace</code>, reuse existing <code>~/.claude</code> / <code>~/.codex</code> logins or sign in interactively inside <code>/data/home</code> — credentials survive container rebuilds.</p>
             <div class="card-foot">
               <a href="https://github.com/al3x4kov/teleharness/blob/main/docs/docker.md" rel="noopener">Read full Docker guide →</a>
-              <a href="https://github.com/al3x4kov/teleharness/releases/tag/v2.19.0" rel="noopener">v2.19.0 release notes →</a>
+              <a href="https://github.com/al3x4kov/teleharness/releases/tag/v2.19.1" rel="noopener">v2.19.1 release notes →</a>
             </div>
           </div>
         </div>
@@ -418,7 +477,7 @@ docker compose --profile selfhosted up -d</code></pre>
             </tbody>
           </table>
         </div>
-        <p class="section-lead" style="margin-top:16px;font-size:14px;"><strong>Honest trade-offs:</strong> T3 Code, Paseo, and Happy ship native iOS/Android apps (and Happy offers an E2E cloud relay); AionUi adds Lark/Feishu channels. <strong>New in v2.19.0:</strong> OpenSpec Workbench + Beads, Cross-CLI MCP Control Plane, Telegram approval bridge, mobile Web Terminal (PTY), Systemd Lite UI, and Shared Portal Security (egress proxy, memory guard, 11/11 selftest &amp; audit journal) — all tryable live in the browser Demo.</p>
+        <p class="section-lead" style="margin-top:16px;font-size:14px;"><strong>Honest trade-offs:</strong> T3 Code, Paseo, and Happy ship native iOS/Android apps (and Happy offers an E2E cloud relay); AionUi adds Lark/Feishu channels. <strong>New in v2.19.1:</strong> OpenSpec Workbench + Beads, Cross-CLI MCP Control Plane, Telegram approval bridge, mobile Web Terminal (PTY), Systemd Lite UI, and Shared Portal Security (egress proxy, memory guard, 11/11 selftest &amp; audit journal) — all tryable live in the browser Demo.</p>
       </div>
     </section>
 
@@ -442,7 +501,7 @@ docker compose --profile selfhosted up -d</code></pre>
 
           <article class="faq-item">
             <h3>Does Docker include everything or only a demo?</h3>
-            <p>Both. <code>docker run --rm -p 4180:4180 al3x4kov/teleharness</code> (or <code>docker compose up</code>) runs the 10-second demo on port 4180 from pre-built multi-arch images on Docker Hub &amp; GHCR, while <code>docker compose --profile selfhosted up -d</code> launches the full 5-container stack (all CLIs, OpenCode 2.2.6, Temporal + PostgreSQL, offline voice, and optional Caddy HTTPS).</p>
+            <p>Both. <code>docker run --rm -p 4180:4180 al3x4kov/teleharness</code> (or <code>docker compose up</code>) runs the 10-second demo on port 4180 from pre-built multi-arch images on Docker Hub &amp; GHCR, while <code>docker compose --profile selfhosted up -d</code> launches the full 5-container stack (all CLIs, OpenCode 2.2.6+, Temporal + PostgreSQL, offline voice, and optional Caddy HTTPS).</p>
           </article>
 
           <article class="faq-item">
@@ -461,7 +520,7 @@ docker compose --profile selfhosted up -d</code></pre>
       </div>
       <div class="footer-links">
         <a href="demo/?lang=en">Live Demo</a>
-        <a href="https://github.com/al3x4kov/teleharness/releases/latest" rel="noopener">Releases (v2.19.0)</a>
+        <a href="https://github.com/al3x4kov/teleharness/releases/latest" rel="noopener">Releases (v2.19.1)</a>
         <a href="https://www.npmjs.com/package/teleharness" rel="noopener">npm</a>
         <a href="https://github.com/al3x4kov/teleharness/blob/main/docs/installation.md" rel="noopener">Install</a>
         <a href="https://github.com/al3x4kov/teleharness/blob/main/docs/docker.md" rel="noopener">Docker</a>

@@ -5,7 +5,7 @@
 Все скриншоты ниже сняты с живого демо (`npx teleharness --demo` / `npm run demo`) — что на картинке, то и в браузере.
 
 <p align="center">
-  <img src="screenshots/ru/desktop-demo.gif" alt="Демо Teleharness на десктопе: чат с 4 CLI, Доска внимания, ревью диффов, Git Worktrees, Relay по лимиту и пайпы Temporal" width="880">
+  <img src="screenshots/ru/desktop-demo.gif" alt="Демо Teleharness на десктопе: чат с 4 CLI, Доска внимания, OpenSpec, панель MCP, веб-терминал PTY, Telegram-мост, Systemd и безопасность" width="880">
 </p>
 
 ## Доска, ревью диффов, worktrees и расходы
@@ -59,6 +59,54 @@
 </p>
 
 </details>
+
+## OpenSpec, панель MCP, веб-терминал, Telegram, Systemd и безопасность
+
+Всё необходимое для spec-driven разработки, управления инструментами, администрирования сервера и защиты портала — в одном интерфейсе:
+
+- **OpenSpec Workbench + Beads (`#/board/specs`)** — активные и архивные изменения, переключение чекбоксов `tasks.md`,
+  просмотр `proposal.md` / `design.md` / дельт спеки, валидация, проверка git-дрейфа и задачи Beads.
+- **Кросс-CLI панель MCP (`#/settings/mcp`)** — единая матрица MCP-серверов по Claude, Codex, opencode и ACP с живым
+  бюджетом токенов схем (`~10.8k / 15k`), включением/выключением в один клик и синхронизацией конфигов с бэкапами.
+- **Мобильный веб-терминал PTY (`#/terminal`)** — настоящий интерактивный shell поверх WebSocket/SSE с вкладками,
+  быстрыми командами (`git status`, авторизация CLI) и панелью клавиш-модификаторов (`Esc`, `Tab`, `Ctrl`, `Ctrl+C`, стрелки, `|`, `/`, `~`).
+- **Telegram-мост уведомлений (`#/settings/telegram`)** — получайте запросы разрешений, планы и алерты пайпов прямо в
+  Telegram с кнопками Одобрить/Отклонить, привязкой чата одноразовым кодом и экстренным отзывом.
+- **Systemd Lite UI (`#/settings/computer`)** — просмотр сервисов, таймеров, расписаний и живых логов `journald` с
+  редакцией секретов прямо в Настройках (Linux).
+- **Безопасность общего портала (`#/settings/security`)** — OS-песочница команд (`linux-docker` / `AppContainer`),
+  исходящий egress-прокси с allowlist доменов, защита файлов инструкций (`CLAUDE.md` / `AGENTS.md`), selftest 11/11 и
+  журнал аудита с редакцией секретов.
+
+<p align="center">
+  <img src="screenshots/ru/desktop-light-specs.png" alt="OpenSpec Workbench: активные изменения, прогресс задач, валидация и бейджи дрейфа" width="820">
+</p>
+<p align="center"><sub>OpenSpec Workbench: активные изменения, переключение чекбоксов tasks.md, дельты спецификаций и обнаружение git-дрейфа.</sub></p>
+
+<p align="center">
+  <img src="screenshots/ru/desktop-light-mcp.png" alt="Кросс-CLI панель MCP с бюджетом токенов схем и матрицей серверов по CLI" width="820">
+</p>
+<p align="center"><sub>Кросс-CLI панель MCP: контроль расхода токенов на схемы и синхронизация MCP-серверов между всеми подключёнными CLI.</sub></p>
+
+<p align="center">
+  <img src="screenshots/ru/desktop-light-terminal.png" alt="Интерактивный веб-терминал PTY с выводом git status и openspec list и панелью модификаторов" width="820">
+</p>
+<p align="center"><sub>Веб-терминал (PTY): интерактивный shell в браузере с быстрыми командами и сенсорной панелью Esc/Tab/Ctrl.</sub></p>
+
+<p align="center">
+  <img src="screenshots/ru/desktop-light-telegram.png" alt="Настройки Telegram-моста: подключённый бот, привязанные чаты и тестовое сообщение" width="820">
+</p>
+<p align="center"><sub>Telegram-мост: привязка чатов одноразовым кодом, уведомления и подтверждение действий агента на ходу.</sub></p>
+
+<p align="center">
+  <img src="screenshots/ru/desktop-light-systemd.png" alt="Systemd Lite UI в Настройки → Компьютер: сервисы, таймеры и живые логи journald" width="820">
+</p>
+<p align="center"><sub>Systemd Lite UI (Настройки → Компьютер): сервисы, таймеры и логи journald с редакцией секретов без SSH.</sub></p>
+
+<p align="center">
+  <img src="screenshots/ru/desktop-light-security.png" alt="Безопасность общего портала: песочница команд, egress-прокси и подтверждение правки защищённых файлов" width="820">
+</p>
+<p align="center"><sub>Безопасность общего портала: OS-песочница команд, egress-прокси с allowlist доменов, защита файлов инструкций и selftest 11/11.</sub></p>
 
 ## Переключение CLI посреди разговора
 

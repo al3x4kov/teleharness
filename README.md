@@ -4,9 +4,9 @@
 
 # Teleharness — Self-Hosted Web UI for Claude Code, Codex, Gemini (ACP), and opencode
 
-**Run your local coding CLIs from one browser tab using the subscriptions you already pay for. Review diffs in isolated git worktrees, hand off a chat to another CLI when a usage limit hits, or chain agents into Temporal pipelines. Works on desktop and as an optional mobile PWA.**
+**Run your local coding CLIs from one browser tab using the subscriptions you already pay for. Manage MCP servers, OpenSpec tasks, diff review in isolated git worktrees, Web Terminal (PTY), Telegram approvals, OS sandboxing, Cross-CLI quota relay, and Temporal pipelines.**
 
-**Chat** · **Attention Board** · **Diff Review & Worktrees** · **Cross-CLI Relay** · **Temporal Pipelines** · **Self-Hosted**
+**Multi-CLI Chat** · **OpenSpec & MCP Control Plane** · **Attention Board & Worktrees** · **Web Terminal & Telegram** · **OS Sandbox** · **Temporal Pipelines**
 
 [![npm](https://img.shields.io/npm/v/teleharness?style=flat-square&color=cb3837)](https://www.npmjs.com/package/teleharness)
 [![Docker](https://img.shields.io/badge/docker-al3x4kov%2Fteleharness-2496ed?style=flat-square&logo=docker&logoColor=white)](https://hub.docker.com/r/al3x4kov/teleharness)
@@ -30,7 +30,7 @@
 [Configuration](#configuration) •
 [Русский](README.ru.md)
 
-<img src="docs/screenshots/desktop-demo.gif" alt="Teleharness desktop walkthrough: Multi-CLI Chat, Attention Board, Diff Review, Git Worktrees, Cross-CLI Relay, Temporal Pipelines" width="880">
+<img src="docs/screenshots/desktop-demo.gif" alt="Teleharness desktop walkthrough: Multi-CLI Chat, Attention Board, OpenSpec Workbench, Cross-CLI MCP Control Plane, Web Terminal PTY, Telegram Bridge, Systemd UI, Shared Portal Security, and Temporal Pipelines" width="880">
 
 </div>
 
@@ -42,7 +42,7 @@ Runs on synthetic demo chats in a temporary directory. No agent CLIs, no API key
 
 **1. Instant browser demo (0 seconds, no install):**
 
-👉 **[Open Teleharness Live Demo](https://al3x4kov.github.io/teleharness/demo/?lang=en)** — interactive SPA sandbox right in your browser (chats, Attention Board, diff review, worktrees, costs, Temporal pipelines).
+👉 **[Open Teleharness Live Demo](https://al3x4kov.github.io/teleharness/demo/?lang=en)** — interactive SPA sandbox right in your browser (chats, Attention Board, OpenSpec Workbench, MCP Control Plane, Telegram Bridge, Web Terminal PTY, Systemd UI, Security Sandbox 11/11, diff review, worktrees, costs, Temporal pipelines).
 
 **2. Node.js ≥ 22:**
 ```bash
@@ -106,7 +106,7 @@ Full screen-by-screen walkthrough and feature table: **[Visual Tour (`docs/tour.
 |---|---|---|
 | [Node.js](https://nodejs.org) | ≥ 22.5 (22 LTS / 24 LTS) | portal server & built-in SQLite FTS5 search/costs/board |
 | [Git](https://git-scm.com) | ≥ 2.20 | Git screen, diff review, isolated Worktrees |
-| [opencode](https://opencode.ai) | 2.x (tested with 2.2.6) | opencode engine |
+| [opencode](https://opencode.ai) | 2.x (tested with 2.2.6+ / 2.3.0) | opencode engine |
 | [Claude Code](https://docs.anthropic.com/en/docs/claude-code) | 2.x | Claude engine |
 | [Codex CLI](https://github.com/openai/codex) | 0.169+ | optional, Codex engine |
 | ACP CLI (`gemini` / `copilot` / custom) | latest | optional, configured in Settings → ACP Agents |
@@ -128,7 +128,7 @@ Checks Node, stores state in `~/.teleharness`, serves the prebuilt UI bundle (or
 <summary><b>macOS / Linux</b></summary>
 
 ```bash
-git clone --branch v2.19.0 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.19.1 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci && npm run build
 
@@ -146,7 +146,7 @@ claude setup-token                 # put token into .env as CLAUDE_CODE_OAUTH_TO
 <summary><b>Windows (PowerShell)</b></summary>
 
 ```powershell
-git clone --branch v2.19.0 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.19.1 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci; npm run build
 

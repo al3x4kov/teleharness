@@ -191,7 +191,7 @@ test("TASK-17.18: jailLine на linux — отдельная Linux-ветка: f
   try {
     mkdirSync(path.join(T, "alice", "sub"), { recursive: true });
     mkdirSync(path.join(T, "bob"), { recursive: true });
-    const lo = { name: "teleharness-t-alice", home: path.join(T, "alice"), platform: "linux" };
+    const lo = { name: "teleharness-t-alice", home: path.join(T, "alice"), platform: "linux", linuxRunner: true };
     assert.equal(jailLine("a\0b", lo).error, "пустая или недопустимая команда");
     assert.ok(jailLine("echo", { ...lo, cwd: path.join(T, "bob") }).error, "чужая папка");
     assert.ok(jailLine("echo", { ...lo, cwd: path.join(T, "alice", "..", "bob") }).error, "traversal");

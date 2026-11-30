@@ -100,7 +100,7 @@ test("runUnitAction: self_protected срабатывает ДО allowlist, read-
   // Даже если админ ошибочно внёс teleharness-web.service и sshd.service в allowlist — всегда 403 self_protected!
   const mgr = createSystemdManager({
     platform: "linux",
-    existsSync: () => true,
+    hasSystemdDir: () => true,
     env: { TELEHARNESS_SYSTEMD_MANAGE_ALLOWLIST: "teleharness-web.service,teleharness-edge.service,sshd.service,systemd-journald.service,teleharness-opencode.service" },
     execFile,
   });
@@ -128,7 +128,7 @@ test("runUnitAction: self_protected срабатывает ДО allowlist, read-
   assert.deepEqual(calls[0], ["systemctl", ["restart", "teleharness-opencode.service"]]);
 
   // Дефолтный read-only режим (пустой allowlist) запрещает любые действия с 403 not_allowed
-  const roMgr = createSystemdManager({ platform: "linux", existsSync: () => true, env: {}, execFile });
+  const roMgr = createSystemdManager({ platform: "linux", hasSystemdDir: () => true, env: {}, execFile });
   assert.equal(roMgr.getStatus().readOnly, true);
   const roRes = await roMgr.runUnitAction("teleharness-opencode.service", "restart");
   assert.equal(roRes.ok, false);
@@ -153,7 +153,7 @@ test("runUnitAction при ошибке возвращает 500 action_failed �
   };
   const mgr = createSystemdManager({
     platform: "linux",
-    existsSync: () => true,
+    hasSystemdDir: () => true,
     env: { TELEHARNESS_SYSTEMD_MANAGE_ALLOWLIST: "teleharness-opencode.service" },
     execFile,
   });
@@ -179,7 +179,7 @@ test("readJournal редактирует секреты и распознаёт 
     ].join("\n"),
     stderr: "",
   });
-  const mgrOk = createSystemdManager({ platform: "linux", existsSync: () => true, execFile: execFileOk });
+  const mgrOk = createSystemdManager({ platform: "linux", hasSystemdDir: () => true, execFile: execFileOk });
   const j = await mgrOk.readJournal({ unit: "teleharness-web.service", since: "1h", priority: "all" });
   assert.equal(j.ok, true);
   assert.equal(j.journalAccess, "ok");
@@ -196,7 +196,7 @@ test("readJournal редактирует секреты и распознаёт 
   assert.equal(isJournalPermissionDenied("No journal files were opened due to insufficient permissions."), true);
   const mgrDenied = createSystemdManager({
     platform: "linux",
-    existsSync: () => true,
+    hasSystemdDir: () => true,
     serviceUser: "teleharness",
     execFile: async () => ({
       ok: false,
@@ -216,7 +216,7 @@ test("streamJournal: батчинг, редакция, лимит 2 потоко
   const children = [];
   const mgr = createSystemdManager({
     platform: "linux",
-    existsSync: () => true,
+    hasSystemdDir: () => true,
     batchMs: 30,
     maxLinesPerBatch: 2,
     maxStreams: 2,
@@ -323,7 +323,7 @@ test("listUnits и listTimers корректно парсят JSON-вывод sy
 
   const mgr = createSystemdManager({
     platform: "linux",
-    existsSync: () => true,
+    hasSystemdDir: () => true,
     env: { TELEHARNESS_SYSTEMD_MANAGE_ALLOWLIST: "teleharness-web.service,teleharness-opencode.service" },
     execFile,
     now: () => nowMs,

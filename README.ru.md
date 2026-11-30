@@ -4,9 +4,9 @@
 
 # Teleharness — self-hosted веб-интерфейс для Claude Code, Codex, Gemini (ACP) и opencode
 
-**Запускайте локальные CLI-агенты в одной вкладке браузера на уже оплаченных подписках. Ревью диффов в изолированных git worktrees, передача чата другому CLI при лимите квоты и многошаговые пайпы на Temporal. Работает на десктопе и как опциональная мобильная PWA.**
+**Запускайте локальные CLI-агенты в одной вкладке браузера на уже оплаченных подписках. Управляйте MCP-серверами, задачами OpenSpec, ревью диффов в изолированных git worktrees, Web-терминалом (PTY), одобрениями в Telegram, OS-песочницей, Relay между CLI и пайпами Temporal.**
 
-**Чат** · **Доска внимания** · **Ревью диффов и Worktrees** · **Relay между CLI** · **Пайпы Temporal** · **Self-Hosted**
+**Чат с 4 CLI** · **OpenSpec и MCP Control Plane** · **Доска внимания и Worktrees** · **Web-терминал и Telegram** · **OS-песочница** · **Пайпы Temporal**
 
 [![npm](https://img.shields.io/npm/v/teleharness?style=flat-square&color=cb3837)](https://www.npmjs.com/package/teleharness)
 [![Docker](https://img.shields.io/badge/docker-al3x4kov%2Fteleharness-2496ed?style=flat-square&logo=docker&logoColor=white)](https://hub.docker.com/r/al3x4kov/teleharness)
@@ -30,7 +30,7 @@
 [Конфигурация](#конфигурация) •
 [English](README.md)
 
-<img src="docs/screenshots/ru/desktop-demo.gif" alt="Демо Teleharness на десктопе: чат с 4 CLI, Доска внимания, ревью диффов, Git Worktrees, Relay по лимиту и пайпы Temporal" width="880">
+<img src="docs/screenshots/ru/desktop-demo.gif" alt="Демо Teleharness на десктопе: чат с 4 CLI, Доска внимания, OpenSpec Workbench, Cross-CLI MCP Control Plane, Web-терминал PTY, Telegram-мост, Systemd UI, Shared Portal Security и пайпы Temporal" width="880">
 
 </div>
 
@@ -42,7 +42,7 @@
 
 **1. Живое демо прямо в браузере (0 секунд, без установки):**
 
-👉 **[Открыть живое демо Teleharness](https://al3x4kov.github.io/teleharness/demo/?lang=ru)** — интерактивная песочница настоящего интерфейса v2.19.0 (чаты, Доска внимания, OpenSpec Workbench, MCP Control Plane, Telegram-мост, виртуальный Web-терминал PTY, Systemd UI, Security Sandbox, ревью диффов, Worktrees, расходы, пайпы Temporal).
+👉 **[Открыть живое демо Teleharness](https://al3x4kov.github.io/teleharness/demo/?lang=ru)** — интерактивная песочница настоящего интерфейса v2.19.1 (чаты, Доска внимания, OpenSpec Workbench, MCP Control Plane, Telegram-мост, виртуальный Web-терминал PTY, Systemd UI, Security Sandbox 11/11, ревью диффов, Worktrees, расходы, пайпы Temporal).
 
 **2. Node.js ≥ 22:**
 ```bash
@@ -106,7 +106,7 @@ Teleharness запускает **настоящие локальные CLI** (с
 |---|---|---|
 | [Node.js](https://nodejs.org) | ≥ 22.5 (22 LTS / 24 LTS) | сервер портала и встроенный SQLite FTS5 |
 | [Git](https://git-scm.com) | ≥ 2.20 | экран Git, ревью диффов, Worktrees |
-| [opencode](https://opencode.ai) | 2.x (проверено на 2.2.6) | движок opencode |
+| [opencode](https://opencode.ai) | 2.x (проверено на 2.2.6+ / 2.3.0) | движок opencode |
 | [Claude Code](https://docs.anthropic.com/en/docs/claude-code) | 2.x | движок Claude |
 | [Codex CLI](https://github.com/openai/codex) | 0.169+ | опционально, движок Codex |
 | ACP CLI (`gemini` / `copilot` / свой) | актуальная | опционально, настраивается в Настройки → ACP-агенты |
@@ -128,7 +128,7 @@ npx teleharness                                # → http://127.0.0.1:4180/teleh
 <summary><b>macOS / Linux</b></summary>
 
 ```bash
-git clone --branch v2.19.0 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.19.1 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci && npm run build
 
@@ -146,7 +146,7 @@ claude setup-token                 # прописать токен в .env ка�
 <summary><b>Windows (PowerShell)</b></summary>
 
 ```powershell
-git clone --branch v2.19.0 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.19.1 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci; npm run build
 

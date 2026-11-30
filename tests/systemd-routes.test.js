@@ -39,7 +39,7 @@ test("FEAT-21.5 routes/systemd.js: тенант получает 403 на все
 
   const manager = createSystemdManager({
     platform: "linux",
-    existsSync: () => true,
+    hasSystemdDir: () => true,
     env: {},
     execFile,
   });
