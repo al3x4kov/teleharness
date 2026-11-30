@@ -421,14 +421,23 @@ test("v2 mcpStatus: массив v2 → карта 1.x {name:{status}}, адре
   } finally { await up.close(); }
 });
 
-test("v2 listAgents: GET /api/agent → unwrap {location,data} → массив с mode/hidden/permissions (№21)", async () => {
+test("v2 listAgents: GET /api/agent → unwrap {location,data} → нормализация id→name, label (№21, BUG-338)", async () => {
   const agent = { id: "build", name: "Build", mode: "primary", hidden: false, permissions: [{ action: "*", resource: "*", effect: "allow" }] };
-  const up = await startFakeOpencodeV2({ password: PWD, agents: [agent] });
+  const sameId = { id: "plan", name: "plan", mode: "primary", hidden: false };
+  const legacyNoId = { name: "legacy-agent", mode: "primary", hidden: false };
+  const up = await startFakeOpencodeV2({ password: PWD, agents: [agent, sameId, legacyNoId], sessions: [v2Session()] });
   try {
     const c = createOcClient({ api: "v2", base: up.url, password: PWD });
     const list = await c.listAgents();
     assert.equal(up.requests[0].path, "/api/agent");
-    assert.deepEqual(list, [agent]);
+    assert.deepEqual(list, [
+      { ...agent, name: "build", label: "Build" },
+      sameId,
+      legacyNoId,
+    ]);
+    assert.equal(Object.hasOwn(list[1], "label"), false, "id === name не добавляет лишний label");
+    assert.equal(await c.setSessionAgent("ses_1", { agent: list[0].name }), true);
+    assert.deepEqual(at(up, "POST", "/api/session/ses_1/agent")?.body, { agent: "build" }, "POST /api/session/:id/agent получает id, а не display label");
   } finally { await up.close(); }
 });
 

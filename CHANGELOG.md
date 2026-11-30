@@ -6,6 +6,22 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.19.0] — 2026-11-30
+
+Major feature release bringing bilingual (EN/RU) OpenSpec Workbench, Cross-CLI MCP Control Plane, Telegram Attention Bridge, Mobile Web Terminal PTY, Systemd Lite UI, Shared Portal Security, and an upgraded interactive browser Demo.
+
+### Added
+- **OpenSpec Workbench + Beads connector.** Inspect active OpenSpec changes, canonical specs, archives, drift status, toggle `tasks.md` checkboxes with SHA-256 optimistic locking, archive ready changes, and view Beads queues right from Board → Specs and Project → Specs.
+- **Cross-CLI MCP Control Plane.** Unified matrix across Claude Code, Codex, OpenCode, and ACP with drift detection, dry-run sync plan, live token budget meter (including compact Right Panel badge), health probes, profiles, write-only secret masking, and snapshot backups/restore.
+- **Telegram Attention Bridge.** Admin-only Telegram bot notifications for permission prompts, agent questions, Temporal gates, errors, and turn summaries with one-tap callbacks, dangerous command guard, secret redaction, quiet hours, pairing codes, and emergency revoke.
+- **Mobile Web Terminal (PTY).** Admin-only interactive shell in the browser with dual WebSocket + automatic SSE/POST fallback, ANSI color renderer, sticky mobile modifier bar (Ctrl/Esc/Tab/arrows), multi-tab sessions, and zero disk I/O logging.
+- **Systemd + Timers + Journald Lite UI.** Inspect Linux stack units, timers, and redacted journald logs in Settings → Computer with protected-unit shields and optional allowlisted restarts.
+- **Shared Portal Security.** Tenant command sandboxing (Linux Docker jail + macOS Seatbelt, fail-closed), host egress proxy with domain request/approval workflow, protected-file Memory Guard (`.teleharness-pending/`), 11-probe sandbox selftest, Codex sandbox gate, and redacted security audit journal.
+- **Upgraded Interactive Demo (`/demo/` & `--demo`).** Shared isomorphic mock layer (`lib/mock-v219.js`) supporting all 6 new screens interactively — including live OpenSpec checkbox toggles, MCP budget switches, safe browser-only virtual terminal shell, Systemd views, and clickable 11/11 Security selftest.
+
+### Fixed
+- **OpenCode v2.3.0 agent identifier mismatch (`Agent not found: "Build"`).** Normalized `GET /api/agent` records in the v2 adapter (`lib/oc-client.js`) so `name` carries the machine `id` (`"build"`) while preserving the display title in `label` (`"Build"`), updated `publicAgent` (`lib/policy.js`), made `SERVICE_AGENTS` filtering case-insensitive (`src/lib/normalize.js`), and updated `AgentPicker` (`src/components/Pickers.jsx`) to render `label ?? name` while submitting the machine id.
+
 ## [2.14.1] — 2026-11-30
 
 Security hardening, dependency updates, live GitHub Pages demo, and multi-arch Docker publishing.

@@ -232,7 +232,7 @@ test("кр. 21, N-31: источник ревью выключен — вкла�
 test("кр. 21: при источнике ревью — вкладки «Всё / Ждёт ревью N»", async () => {
   const { root } = await mountBoard(FULL, { reviews: [], sources: { opencode: "ok", reviews: "ok" }, counts: { ...counts(FULL), review: 2 } });
   const tabs = $$(root, ".bd-tabs a").map((a) => a.textContent.replace(/\s+/g, " ").trim());
-  assert.deepEqual(tabs, ["Всё", "Ждёт ревью 2"]);
+  assert.deepEqual(tabs, ["Всё", "Ждёт ревью 2", "Спеки"]);
   assert.equal($(root, ".bd-tabs a").getAttribute("aria-current"), "page");
 });
 

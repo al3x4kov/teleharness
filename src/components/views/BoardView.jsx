@@ -20,6 +20,7 @@ import { t } from "../../lib/i18n.js";
 import { MenuButton, PinIcon } from "../Menu.jsx";
 import { useModalFocus } from "../Pickers.jsx";
 import ReviewQueue from "./ReviewQueue.jsx";
+import SpecsView from "./SpecsView.jsx";
 import { STATUS as REVIEW_STATUS, commentsWord, filesWord, shortModel, turnsWord } from "../../lib/review-client.js";
 
 const MAIN = ["needs", "working", "done", "failed"];
@@ -489,7 +490,8 @@ export default function BoardView({ section = null }) {
     }
   }
 
-  const tabs = b?.reviews != null; // FEAT-20.1: вкладка «Ждёт ревью» — только при источнике ревью
+  const hasReviews = b?.reviews != null;
+  const tabs = hasReviews || section === "specs"; // FEAT-20.1: вкладка «Ждёт ревью» — только при источнике ревью
   // BUG-275: вкладки — своей строкой ПОД шапкой: внутри .page-header последний ребёнок
   // попадал в колонку кнопки (48 px, claude-look.css) и вкладки вставали столбиком
   const head = (
@@ -500,12 +502,23 @@ export default function BoardView({ section = null }) {
       </header>
       {tabs && (
         <nav class="bd-tabs" aria-label={t("board.title")}>
-          <a href="#/board" aria-current={section !== "review" ? "page" : undefined}>{t("board.tabs.all")}</a>
-          <a href="#/board/review" aria-current={section === "review" ? "page" : undefined}>{t("board.tabs.review")} <span class="bd-num">{b.counts.review}</span></a>
+          <a href="#/board" aria-current={section !== "review" && section !== "specs" ? "page" : undefined}>{t("board.tabs.all")}</a>
+          {hasReviews && (
+            <a href="#/board/review" aria-current={section === "review" ? "page" : undefined}>{t("board.tabs.review")} <span class="bd-num">{b.counts.review}</span></a>
+          )}
+          <a href="#/board/specs" aria-current={section === "specs" ? "page" : undefined}>{t("board.tabs.specs")}</a>
         </nav>
       )}
     </>
   );
+
+  if (section === "specs") {
+    return (
+      <div class="page board-view">{head}
+        <SpecsView embedded />
+      </div>
+    );
+  }
 
   if (item && b && !b.items.some((x) => x.key === item)) {
     return (

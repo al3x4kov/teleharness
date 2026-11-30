@@ -27,10 +27,12 @@ import ReviewView from "./views/ReviewView.jsx"; // FEAT-20.1
 import WorktreesView from "./views/WorktreesView.jsx"; // FEAT-20.7
 import { startBoard, stopBoard, syncTitleBadge } from "../lib/attention.js";
 import Drawer from "./Drawer.jsx";
+import SpecsView from "./views/SpecsView.jsx"; // FEAT-21.1
+import TerminalView from "./views/TerminalView.jsx"; // FEAT-21.4
 import RightPanel from "./chat/RightPanel.jsx";
 import { t } from "../lib/i18n.js";
 
-const VIEWS = { worktrees: WorktreesView, reviewItem: ReviewView, board: BoardView, home: HomeView, projects: ProjectsView, project: ProjectView, settings: SettingsView, chat: ChatView, git: GitView, temporal: TemporalView };
+const VIEWS = { terminal: TerminalView, specs: SpecsView, worktrees: WorktreesView, reviewItem: ReviewView, board: BoardView, home: HomeView, projects: ProjectsView, project: ProjectView, settings: SettingsView, chat: ChatView, git: GitView, temporal: TemporalView };
 const RIGHT_PANEL_MQ = "(min-width: 1024px)";
 
 // BUG-307: правая панель видна только на ПК (>= 1024 px); на телефоне компонент
@@ -272,6 +274,12 @@ export default function AppShell() {
 
   // Login gate: the cookie check runs first; the splash avoids a flash of
   // the whole portal for anonymous devices (SSE would also 401-loop).
+  useEffect(() => {
+    if (view === "terminal" && me.value && me.value.role !== "admin") {
+      navigate("/", { replace: true });
+    }
+  }, [view, me.value]);
+
   const user = me.value;
   // FEAT-18.2: the sign-in link from the QR comes before the login gate —
   // an anonymous phone is exactly who opens it (PairView waits for boot).
@@ -284,6 +292,7 @@ export default function AppShell() {
     );
   }
   if (user === false) return <LoginView />;
+  if (view === "terminal" && user.role !== "admin") return null;
   if (view === "access") return null; // one frame until the redirect lands
 
   const View = VIEWS[view] ?? HomeView;

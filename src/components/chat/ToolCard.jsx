@@ -9,7 +9,7 @@
 // ×N (collapsed identical calls) is an amber loop signal, not an error (R-16).
 // Subagent runs (tool:"task"/"subagent") delegate to AgentRuns — the wiring
 // that resolves the run against the store's chatRuns (FEAT-01.77).
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import {
   fmtClock,
   fmtElapsed,
@@ -18,7 +18,9 @@ import {
   splitEnvPrefix,
   toolStepDesc,
 } from "../../lib/normalize.js";
-import { dialogs, me } from "../../lib/store.js";
+import { dialogs, me, send } from "../../lib/store.js";
+import { createDomainRequest, parseSecurityToolOutput } from "../../lib/security-client.js";
+import { L } from "../../lib/i18n.js";
 import AgentRuns from "./AgentRuns.jsx";
 import { t } from "../../lib/i18n.js";
 
@@ -101,6 +103,37 @@ export default function ToolCard({ part, repeat = 1, summary = null }) {
   // «14:32 · 4,2с» — когда началось и сколько длилось.
   const clock = fmtClock(st.time?.start);
   const exit = st.metadata?.exit;
+  const secInfo = parseSecurityToolOutput(output || (st.error ? String(st.error) : ""));
+  const [reqOpen, setReqOpen] = useState(false);
+  const [reqReason, setReqReason] = useState("");
+  const [reqState, setReqState] = useState(null);
+  const [toldAgent, setToldAgent] = useState(false);
+  const submitDomainReq = async (e) => {
+    e.preventDefault();
+    if (!secInfo?.host || reqState === "sending") return;
+    setReqState("sending");
+    try {
+      await createDomainRequest({
+        domain: secInfo.host,
+        reason: reqReason.trim(),
+        chatId: part.sessionID ?? globalThis.__teleharnessActiveId ?? null,
+      });
+      setReqState("sent");
+      setReqOpen(false);
+    } catch (err) {
+      setReqState(err?.status === 429 ? L("Request limit reached (10).", "Достигнут лимит запросов (10).") : (err?.body?.error || L("Failed to submit request.", "Не удалось отправить запрос.")));
+    }
+  };
+  const tellAgent = async () => {
+    const sid = part.sessionID ?? globalThis.__teleharnessActiveId ?? null;
+    if (!sid || !secInfo?.host) return;
+    setToldAgent(true);
+    try {
+      await send({ sessionId: sid, text: L(`Access to domain ${secInfo.host} is blocked by portal network policy. Try to complete the task without reaching this domain.`, `Доступ к домену ${secInfo.host} заблокирован политикой сети портала. Попробуй выполнить задачу без обращения к этому домену.`) });
+    } catch {
+      setToldAgent(false);
+    }
+  };
 
   useEffect(() => {
     if (status === "running" && outRef.current) outRef.current.scrollTop = outRef.current.scrollHeight;
@@ -142,6 +175,52 @@ export default function ToolCard({ part, repeat = 1, summary = null }) {
           )}
         </div>
       </details>
+      {secInfo && (
+        <div class={"tool-sec-card" + (secInfo.kind === "sandbox_failed" || secInfo.kind === "codex_builtin_shell" ? " is-bad" : "")} role="status">
+          <div class="tool-sec-title">{secInfo.title}</div>
+          <div class="tool-sec-detail">{secInfo.detail}</div>
+          {secInfo.kind === "egress_blocked" && secInfo.requestable && (
+            <>
+              {reqState === "sent" ? (
+                <div class="tool-sec-detail">{L("Request for ", "Запрос на ")}<b>{secInfo.host}</b>{L(" sent to administrator.", " отправлен администратору.")}</div>
+              ) : !reqOpen ? (
+                <div class="tool-sec-actions">
+                  <button class="access-btn is-primary" type="button" onClick={() => { setReqOpen(true); setReqState(null); }}>
+                    {L("Request access", "Запросить доступ")}
+                  </button>
+                  <button class="access-btn" type="button" disabled={toldAgent} onClick={tellAgent}>
+                    {toldAgent ? L("Sent to agent", "Отправлено агенту") : L("Tell agent", "Сообщить агенту")}
+                  </button>
+                </div>
+              ) : (
+                <form class="tool-sec-form" onSubmit={submitDomainReq}>
+                  <input
+                    class="sec-input"
+                    type="text"
+                    maxLength={300}
+                    placeholder={L("Why access to this domain is needed (optional)", "Зачем нужен доступ к этому домену (необязательно)")}
+                    aria-label={L("Access request reason", "Причина запроса доступа")}
+                    value={reqReason}
+                    onInput={(e) => setReqReason(e.currentTarget.value)}
+                  />
+                  {reqState && reqState !== "sending" && <div class="sec-field-err" role="alert">{reqState}</div>}
+                  <div class="tool-sec-actions">
+                    <button class="access-btn is-primary" type="submit" disabled={reqState === "sending"}>
+                      {reqState === "sending" ? L("Sending…", "Отправляем…") : L("Submit request", "Отправить запрос")}
+                    </button>
+                    <button class="access-btn" type="button" onClick={() => setReqOpen(false)}>{L("Cancel", "Отмена")}</button>
+                  </div>
+                </form>
+              )}
+            </>
+          )}
+          {secInfo.kind === "memory_pending" && (
+            <div class="tool-sec-actions">
+              <a class="access-btn" href="#/settings/security">{L("Open in Security", "Открыть в Безопасности")}</a>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

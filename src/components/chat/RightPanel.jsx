@@ -20,6 +20,10 @@ import {
   retryPanelSkills,
   stopPanelEnvironment,
 } from "../../lib/store.js";
+import { api } from "../../lib/api.js";
+import { navigate } from "../../lib/router.js";
+import { L } from "../../lib/i18n.js";
+import { fmtTokens } from "../settings/McpControlPlane.jsx";
 import SkillModal from "./SkillModal.jsx";
 import "../right-panel.css";
 
@@ -154,9 +158,23 @@ export default function RightPanel({ id }) {
   const [skillsOpen, setSkillsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selectedSkill, setSelectedSkill] = useState(null);
+  const [mcpBudget, setMcpBudget] = useState(null);
 
   const dir = panelDirOf(id);
   const isAdmin = me.value?.role === "admin";
+  useEffect(() => {
+    if (!isAdmin || typeof api?.getMcpControlState !== "function") {
+      setMcpBudget(null);
+      return;
+    }
+    let cancelled = false;
+    api.getMcpControlState()
+      .then((d) => {
+        if (!cancelled && d?.tokenBudget) setMcpBudget(d.tokenBudget);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [isAdmin, id]);
   const msgCount = active.value?.id === id && Array.isArray(active.value.messages) ? active.value.messages.length : 0;
 
   useEffect(() => {
@@ -215,6 +233,21 @@ export default function RightPanel({ id }) {
           title={t("rightPanel.mcpTitle")}
           count={filtering && mcpTotal > 0 ? `${filteredMcp.length}/${mcpTotal}` : null}
         >
+          {isAdmin && mcpBudget && mcpBudget.totalTokens > 0 && (
+            <button
+              type="button"
+              class={"rp-mcp-budget" + (mcpBudget.level === "danger" ? " is-danger" : mcpBudget.level === "warn" ? " is-warn" : "")}
+              title={L("Open Cross-CLI MCP Control Plane", "Открыть Cross-CLI MCP Control Plane")}
+              data-testid="rp-mcp-budget"
+              onClick={() => navigate("/settings/mcp")}
+            >
+              <span>
+                {mcpBudget.level === "danger" ? "✕ " : mcpBudget.level === "warn" ? "⚠ " : ""}
+                {L("MCP Budget", "Бюджет MCP")}
+              </span>
+              <span class="rp-mcp-budget-val">{fmtTokens(mcpBudget.totalTokens)}</span>
+            </button>
+          )}
           <McpBody
             list={filteredMcp}
             total={mcpTotal}

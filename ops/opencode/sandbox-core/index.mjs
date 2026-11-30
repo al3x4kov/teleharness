@@ -49,7 +49,8 @@ import { lookup } from "node:dns/promises"
 import { isIP } from "node:net"
 import os from "node:os"
 import path from "node:path"
-import { linuxJailLine } from "./linux-jail.mjs"
+import { linuxJailLine, DEFAULT_LINUX_RUNNER } from "./linux-jail.mjs"
+const USER_FAIL_CLOSED_TEXT = "Песочница не запустилась — команда не выполнена. Администратор уведомлён."
 
 const env = process.env
 export const VAULT = fwd(env.VAULT_CACHE_ROOT || "D:/Vault/agents")
@@ -489,9 +490,22 @@ export const NO_SANDBOX = "командная строка недоступна:
 
 /** The jailed replacement of a tenant bash command, or `{ error }` when it must not run. */
 // `platform` (default: the host) picks the launcher: linux → teleharness-tenant-run, "none" → refused, else teleharness-jail.
-export async function jailCommand(command, z, workdir, { platform = process.platform } = {}) {
-  if (platform === "linux") return linuxJailLine(command, { name: z.tenant ? jailName(z.tenant) : null, home: z.home, cwd: workdir || z.home })
-  if (platform === "none") return { error: NO_SANDBOX }
+export async function jailCommand(command, z, workdir, { platform = process.platform, runner = process.env.TELEHARNESS_TENANT_RUNNER || DEFAULT_LINUX_RUNNER, network = "none", egressToken = null, timeout = null, roPaths = null, exists = existsSync } = {}) {
+  if (platform === "linux") {
+    if (runner && !exists(runner)) return { error: USER_FAIL_CLOSED_TEXT, code: "runner_missing" }
+    return linuxJailLine(command, { name: z.tenant ? jailName(z.tenant) : null, home: z.home, cwd: workdir || z.home, network, egressToken, timeout, roPaths, runner })
+  }
+  if (platform === "darwin") {
+    try {
+      const { createSandboxEngine } = await import("../../../lib/security/sandbox.js")
+      const eng = createSandboxEngine({ platform: "darwin", exists })
+      return eng.buildCommand(command, { name: z.tenant ? jailName(z.tenant) : null, home: z.home, cwd: workdir || z.home, network, egressToken, timeout, roPaths })
+    } catch {
+      return { error: "Песочница команд не настроена на этом сервере — выполнение команд отключено", code: "no_engine" }
+    }
+  }
+  if (platform === "none") return { error: NO_SANDBOX, code: "no_engine" }
+  if (platform !== "win32") return { error: NO_SANDBOX, code: "no_engine" }
   if (typeof command !== "string" || !command.trim()) return { error: "пустая команда" }
   if (command.includes("\0")) return { error: "недопустимый символ в команде" }
   if (!z.tenant || !z.home) return { error: "у сессии нет папки пользователя" }

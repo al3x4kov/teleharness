@@ -17,7 +17,7 @@ import { isUnderAny } from "../lib/paths.js";
 // The Windows path policy, checked on every OS (POSIX: tests/paths.test.js).
 const isAbsoluteDir = (d) => paths.isAbsoluteDir(d, "win32");
 const dirProblem = (d, o = {}) => paths.dirProblem(d, { platform: "win32", portalRoot: "D:\\Apps", ...o });
-import { agentCan, agentHasShell, agentIsSandboxed, defaultTenantAgent, providerForUser, publicAgent, redactMessages, tenantAgents } from "../lib/policy.js";
+import { agentAllowedForTenant, agentCan, agentHasShell, agentIsSandboxed, defaultTenantAgent, providerForUser, publicAgent, redactMessages, tenantAgents } from "../lib/policy.js";
 import { realInside, serveWorkspaceFile } from "../lib/file.js";
 import { planGc } from "../lib/gc.js";
 import { isolatedServerEnv, makeTmpRoot } from "./helpers/env.mjs";
@@ -211,6 +211,25 @@ test("policy: shell detection on the live agent catalog fixture", () => {
   const pub = publicAgent(prometheus);
   assert.equal(pub.prompt, undefined);
   assert.equal(pub.permission, undefined);
+  // BUG-338: нормализованный v2.3.0 агент (id→name, label=display name)
+  const v23Sandbox = {
+    id: "sandbox",
+    name: "sandbox",
+    label: "Sandbox",
+    mode: "primary",
+    hidden: false,
+    permissions: [
+      { action: "*", resource: "*", effect: "deny" },
+      { action: "read", resource: "*", effect: "allow" },
+    ],
+  };
+  assert.equal(agentAllowedForTenant("sandbox", [v23Sandbox]), true);
+  assert.equal(agentAllowedForTenant("Sandbox", [v23Sandbox]), false);
+  assert.equal(defaultTenantAgent([v23Sandbox], "sandbox"), "sandbox");
+  const pubV23 = publicAgent(v23Sandbox);
+  assert.equal(pubV23.name, "sandbox");
+  assert.equal(pubV23.label, "Sandbox");
+  assert.equal(pubV23.permissions, undefined);
 });
 
 test("policy: provider filtering and message redaction", () => {

@@ -53,6 +53,10 @@ export function adminRoutes(deps) {
         if (req.method === "POST") {
           const body = await deps.readJsonBody(req, deps.bodyLimit);
           if (body === null) return sendJson(res, 400, { error: "bad json body" });
+          if (Array.isArray(body.engines) && body.engines.includes("codex") && deps.codexGateCheck) {
+            const gate = deps.codexGateCheck();
+            if (!gate.allowed) return sendJson(res, 409, { error: gate.reason, code: gate.code });
+          }
           try {
             return sendJson(res, 201, deps.createUser(body));
           } catch (err) {
@@ -97,6 +101,10 @@ export function adminRoutes(deps) {
         if (req.method === "PATCH") {
           const body = await deps.readJsonBody(req, deps.bodyLimit);
           if (body === null) return sendJson(res, 400, { error: "bad json body" });
+          if (Array.isArray(body.engines) && body.engines.includes("codex") && deps.codexGateCheck) {
+            const gate = deps.codexGateCheck();
+            if (!gate.allowed) return sendJson(res, 409, { error: gate.reason, code: gate.code });
+          }
           try {
             const out = deps.updateUser(uid, body);
             // Disabled or re-scoped: live streams must not outlive the change.

@@ -1,8 +1,16 @@
 #!/usr/bin/python3 -I
-"""Root-owned narrow sudo entrypoint. No caller environment or Docker options trusted."""
-import ctypes
-import tempfile
+"""Privileged Docker launcher for Teleharness tenant commands (FEAT-20.5).
+
+Invoked only via sudoers NOPASSWD by the unprivileged portal service user.
+Validates the trusted root-only config (/etc/teleharness/tenant-runner.json),
+pins the tenant home directory inode with O_NOFOLLOW to prevent TOCTOU symlink
+swaps, optionally pins read-only protected files (max 200) inside the tenant
+home, attaches either --network=none or the internal egress network
+(teleharness-sbx) with --dns=127.0.0.1 and per-command HTTP(S)_PROXY token,
+and emits canonical failure lines: `teleharness-sandbox: <code>`.
+"""
 import base64
+import ctypes
 import json
 import os
 import re
@@ -10,92 +18,260 @@ import signal
 import stat
 import subprocess
 import sys
-import uuid
+import tempfile
 import time
+import uuid
 
-CONFIG = '/etc/teleharness/tenant-runner.json'
-DOCKER = '/usr/bin/docker'
-ENV = {'PATH': '/usr/bin:/bin', 'HOME': '/root', 'DOCKER_HOST': 'unix:///var/run/docker.sock'}
+CONFIG = "/etc/teleharness/tenant-runner.json"
+DOCKER = "/usr/bin/docker"
+ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin"}
+MAX_TIMEOUT = 900
+DEFAULT_TIMEOUT = 180
+MAX_RO_MOUNTS = 200
+MAX_CMD_BYTES = 65536
+TENANT_NAME_RE = re.compile(r"^(?:teleharness|zai)-t-[A-Za-z0-9_-]{1,40}$")
+IMAGE_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_./:@-]{1,240}$")
+NET_NAME_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.-]{1,63}$")
+PROXY_URL_RE = re.compile(r"^http://[0-9]{1,3}(?:\.[0-9]{1,3}){3}:[0-9]{2,5}$")
+TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{16,128}$")
+MS_BIND = 4096
+MS_RDONLY = 1
+MS_REMOUNT = 32
+MNT_DETACH = 2
+
+
+class SandboxError(Exception):
+    def __init__(self, code, detail=""):
+        super().__init__(detail or code)
+        self.code = code
+        self.detail = detail
+
+
+def fail(code, exit_code=126):
+    # Never print command text, tokens, or tracebacks (may contain secrets).
+    print(f"teleharness-sandbox: {code}", file=sys.stderr, flush=True)
+    return exit_code
+
 
 def trusted_config():
-    # Every config ancestor must be root-owned and not writable by another user.
-    cur = CONFIG
-    while cur != '/':
-        st = os.lstat(cur)
-        if stat.S_ISLNK(st.st_mode) or st.st_uid != 0 or st.st_mode & 0o022:
-            raise ValueError('unsafe runner configuration permissions')
-        cur = os.path.dirname(cur)
-    with open(CONFIG, encoding='utf-8') as f:
-        cfg = json.load(f)
-    if not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_./:@-]{1,240}', cfg['image']):
-        raise ValueError('invalid runner image')
-    for key in ['uid', 'gid']:
-        if type(cfg[key]) is not int or cfg[key] < 1:
-            raise ValueError('runner must use an unprivileged uid/gid')
-    root = cfg['tenant_root']
-    if not os.path.isabs(root) or os.path.realpath(root) != root or ',' in root:
-        raise ValueError('invalid tenant root')
+    try:
+        st = os.lstat(CONFIG)
+    except OSError:
+        raise SandboxError("config_missing")
+    if not stat.S_ISREG(st.st_mode) or st.st_uid != 0 or (st.st_mode & 0o022):
+        raise SandboxError("config_untrusted")
+    try:
+        with open(CONFIG, encoding="utf-8") as f:
+            cfg = json.load(f)
+    except Exception:
+        raise SandboxError("config_invalid")
+    if not isinstance(cfg, dict):
+        raise SandboxError("config_invalid")
+    if not isinstance(cfg.get("image"), str) or not IMAGE_RE.fullmatch(cfg["image"]):
+        raise SandboxError("image_invalid")
+    for key in ("uid", "gid"):
+        if type(cfg.get(key)) is not int or cfg[key] < 1:
+            raise SandboxError("config_invalid")
+    root = cfg.get("tenant_root")
+    if not isinstance(root, str) or not os.path.isabs(root) or os.path.realpath(root) != root or "," in root:
+        raise SandboxError("config_invalid")
+    egress_net = cfg.get("egress_network", "teleharness-sbx")
+    if not isinstance(egress_net, str) or not NET_NAME_RE.fullmatch(egress_net):
+        raise SandboxError("config_invalid")
+    egress_proxy = cfg.get("egress_proxy", "")
+    if egress_proxy:
+        if not isinstance(egress_proxy, str) or not PROXY_URL_RE.fullmatch(egress_proxy):
+            raise SandboxError("config_invalid")
+    cfg["egress_network"] = egress_net
+    cfg["egress_proxy"] = egress_proxy
     return cfg
 
-def prepare(payload, cfg):
-    if set(payload) != {'name', 'home', 'cwd', 'command'} or not all(isinstance(x, str) for x in payload.values()):
-        raise ValueError('invalid request fields')
-    name, home, cwd, command = (payload[k] for k in ['name', 'home', 'cwd', 'command'])
-    root = cfg['tenant_root']
-    if not re.fullmatch(r'teleharness-t-[A-Za-z0-9_-]{1,40}', name):
-        raise ValueError('invalid tenant name')
-    if os.path.dirname(home) != root or os.path.normpath(home) != home or ',' in home:
-        raise ValueError('tenant home is not a direct child of tenant root')
-    if not command.strip() or '\0' in command or len(command.encode()) > 65536:
-        raise ValueError('invalid command')
-    if os.path.normpath(cwd) != cwd or not (cwd == home or cwd.startswith(home + '/')):
-        raise ValueError('cwd outside tenant home')
-    # Pin the directory inode. Docker mounts /proc/<pid>/fd/N, so an attacker
-    # cannot swap the validated path for a symlink between check and mount.
-    fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+
+def open_nofollow_rel(homefd, rel_path):
+    """Walk a relative path under homefd with O_NOFOLLOW at every component.
+    Returns an open fd for a regular file, or None if missing/not-a-file.
+    Raises SandboxError('ro_mount_denied') on traversal or symlink escape.
+    """
+    if not isinstance(rel_path, str) or not rel_path or "\0" in rel_path or "," in rel_path:
+        raise SandboxError("ro_mount_denied")
+    if os.path.isabs(rel_path):
+        raise SandboxError("ro_mount_denied")
+    parts = [p for p in rel_path.replace("\\", "/").split("/") if p]
+    if not parts or any(p in (".", "..") for p in parts):
+        raise SandboxError("ro_mount_denied")
+    curfd = os.dup(homefd)
     try:
-        homefd = os.open(os.path.basename(home), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+        for i, part in enumerate(parts):
+            is_last = i == len(parts) - 1
+            flags = os.O_RDONLY | os.O_NOFOLLOW
+            if not is_last:
+                flags |= os.O_DIRECTORY
+            try:
+                nxt = os.open(part, flags, dir_fd=curfd)
+            except FileNotFoundError:
+                return None
+            except OSError:
+                raise SandboxError("ro_mount_denied")
+            os.close(curfd)
+            curfd = nxt
+        st = os.fstat(curfd)
+        if not stat.S_ISREG(st.st_mode):
+            os.close(curfd)
+            return None
+        fd = curfd
+        curfd = -1
+        return fd
     finally:
-        os.close(fd)
+        if curfd >= 0:
+            os.close(curfd)
+
+
+def prepare(payload, cfg):
+    if not isinstance(payload, dict):
+        raise SandboxError("invalid_request")
+    allowed_keys = {"name", "home", "cwd", "command", "network", "egress_token", "timeout", "ro_paths"}
+    required_keys = {"name", "home", "cwd", "command"}
+    if not required_keys.issubset(payload.keys()) or not set(payload.keys()).issubset(allowed_keys):
+        raise SandboxError("invalid_request")
+    for k in required_keys:
+        if not isinstance(payload[k], str):
+            raise SandboxError("invalid_request")
+
+    name = payload["name"]
+    home = payload["home"]
+    cwd = payload["cwd"]
+    command = payload["command"]
+    network = payload.get("network", "none")
+    egress_token = payload.get("egress_token", "")
+    timeout = payload.get("timeout", DEFAULT_TIMEOUT)
+    ro_paths = payload.get("ro_paths", [])
+
+    if network not in ("none", "proxy"):
+        raise SandboxError("invalid_request")
+    if type(timeout) is not int or timeout < 1 or timeout > MAX_TIMEOUT:
+        raise SandboxError("invalid_request")
+    if not isinstance(ro_paths, list):
+        raise SandboxError("invalid_request")
+    if len(ro_paths) > MAX_RO_MOUNTS:
+        raise SandboxError("ro_mount_limit")
+    if network == "proxy":
+        if not cfg["egress_proxy"]:
+            raise SandboxError("egress_not_configured")
+        if not isinstance(egress_token, str) or not TOKEN_RE.fullmatch(egress_token):
+            raise SandboxError("invalid_request")
+
+    root = cfg["tenant_root"]
+    if not TENANT_NAME_RE.fullmatch(name):
+        raise SandboxError("invalid_request")
+    if os.path.dirname(home) != root or os.path.normpath(home) != home or "," in home:
+        raise SandboxError("path_denied")
+    if not command.strip() or "\0" in command or len(command.encode("utf-8")) > MAX_CMD_BYTES:
+        raise SandboxError("invalid_command")
+    if os.path.normpath(cwd) != cwd or not (cwd == home or cwd.startswith(home + "/")):
+        raise SandboxError("path_denied")
+
+    # Pin tenant home directory inode with O_NOFOLLOW.
     try:
-        # Require ownership by the service, refuse root/system data even inside root.
-        if os.fstat(homefd).st_uid != cfg['uid']:
-            raise ValueError('tenant home owner mismatch')
+        rootfd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except OSError:
+        raise SandboxError("path_denied")
+    try:
+        homefd = os.open(os.path.basename(home), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=rootfd)
+    except OSError:
+        raise SandboxError("path_denied")
+    finally:
+        os.close(rootfd)
+
+    ro_fds = []
+    try:
+        if os.fstat(homefd).st_uid != cfg["uid"]:
+            raise SandboxError("owner_mismatch")
         curfd = os.dup(homefd)
         try:
-            for part in cwd[len(home):].split('/'):
-                if not part: continue
+            for part in cwd[len(home):].split("/"):
+                if not part:
+                    continue
                 newfd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=curfd)
                 os.close(curfd)
                 curfd = newfd
+        except OSError:
+            raise SandboxError("path_denied")
         finally:
             os.close(curfd)
-        cname = 'teleharness-shell-' + uuid.uuid4().hex
-        argv = [DOCKER, 'run', '--rm', '--pull=never', '--name', cname,
-                '--network=none', '--ipc=private', '--cap-drop=ALL',
-                '--security-opt=no-new-privileges:true', '--read-only',
-                '--user', f"{cfg['uid']}:{cfg['gid']}", '--pids-limit=128',
-                '--memory=512m', '--memory-swap=512m', '--cpus=1',
-                '--ulimit=nofile=1024:1024', '--ulimit=core=0',
-                '--tmpfs=/tmp:rw,nosuid,nodev,size=128m,mode=1777',
-                '--mount', f'type=bind,src=/proc/{os.getpid()}/fd/{homefd},dst={home},bind-propagation=rprivate',
-                '--workdir', cwd, '--env', f'HOME={home}',
-                '--env', f'PATH={home}/.venv/bin:/opt/venv/bin:/usr/local/bin:/usr/bin:/bin',
-                '--env', 'PYTHONNOUSERSITE=1',
-                '--entrypoint=/bin/sh', cfg['image'], '-c', command]
-        return argv, cname, homefd
+
+        # Pin any requested read-only protected files inside home.
+        seen_ro = set()
+        for rel in ro_paths:
+            norm_rel = os.path.normpath(rel).replace("\\", "/")
+            if norm_rel in seen_ro:
+                continue
+            rfd = open_nofollow_rel(homefd, norm_rel)
+            if rfd is not None:
+                seen_ro.add(norm_rel)
+                ro_fds.append((norm_rel, rfd))
+
+        cname = "teleharness-shell-" + uuid.uuid4().hex
+        argv = [
+            DOCKER, "run", "--rm", "--pull=never", "--name", cname,
+            "--ipc=private", "--cap-drop=ALL",
+            "--security-opt=no-new-privileges:true", "--read-only",
+            "--user", f"{cfg['uid']}:{cfg['gid']}", "--pids-limit=128",
+            "--memory=512m", "--memory-swap=512m", "--cpus=1",
+            "--ulimit=nofile=1024:1024", "--ulimit=core=0",
+            "--tmpfs=/tmp:rw,nosuid,nodev,size=128m,mode=1777",
+        ]
+        if network == "proxy":
+            proxy_with_auth = cfg["egress_proxy"].replace("http://", f"http://u:{egress_token}@", 1)
+            argv.extend([
+                f"--network={cfg['egress_network']}",
+                "--dns=127.0.0.1",
+                "--env", f"HTTP_PROXY={proxy_with_auth}",
+                "--env", f"HTTPS_PROXY={proxy_with_auth}",
+                "--env", f"ALL_PROXY={proxy_with_auth}",
+                "--env", f"http_proxy={proxy_with_auth}",
+                "--env", f"https_proxy={proxy_with_auth}",
+                "--env", f"all_proxy={proxy_with_auth}",
+                "--env", "NO_PROXY=",
+                "--env", "no_proxy=",
+            ])
+        else:
+            argv.extend(["--network=none"])
+
+        argv.extend([
+            "--mount", f"type=bind,src=__HOME_STAGE__,dst={home},bind-propagation=rprivate",
+        ])
+        for idx, (norm_rel, _rfd) in enumerate(ro_fds):
+            dst = f"{home}/{norm_rel}"
+            argv.extend([
+                "--mount", f"type=bind,src=__RO_STAGE_{idx}__,dst={dst},readonly,bind-propagation=rprivate",
+            ])
+
+        argv.extend([
+            "--workdir", cwd,
+            "--env", f"HOME={home}",
+            "--env", f"PATH={home}/.venv/bin:/opt/venv/bin:/usr/local/bin:/usr/bin:/bin",
+            "--env", "PYTHONNOUSERSITE=1",
+            "--entrypoint=/bin/sh", cfg["image"], "-c", command,
+        ])
+        return argv, cname, homefd, ro_fds, timeout
     except BaseException:
+        for _, rfd in ro_fds:
+            try:
+                os.close(rfd)
+            except OSError:
+                pass
         os.close(homefd)
         raise
 
+
 def process_identity(pid):
-    # /proc comm can contain spaces/parentheses; fields after final ')' are stable.
     try:
-        with open(f'/proc/{pid}/stat', encoding='utf-8') as stream:
-            fields = stream.read().rsplit(')', 1)[1].split()
+        with open(f"/proc/{pid}/stat", encoding="utf-8") as stream:
+            fields = stream.read().rsplit(")", 1)[1].split()
         return int(fields[1]), fields[19], fields[0]
     except (OSError, ValueError, IndexError):
         return None
+
 
 def caller_chain():
     chain = []
@@ -103,76 +279,201 @@ def caller_chain():
     while pid > 1 and len(chain) < 64:
         identity = process_identity(pid)
         if identity is None:
-            raise ValueError('caller disappeared')
-        parent, started, state = identity
+            raise SandboxError("caller_gone")
+        parent, started, _state = identity
         chain.append((pid, started))
         if parent >= pid and any(item[0] == parent for item in chain):
-            raise ValueError('invalid caller ancestry')
+            raise SandboxError("caller_invalid")
         pid = parent
     return chain
+
 
 def callers_alive(chain):
     for pid, started in chain:
         current = process_identity(pid)
-        if current is None or current[1] != started or current[2] in ('Z', 'X'):
+        if current is None or current[1] != started or current[2] in ("Z", "X"):
             return False
     return True
 
-def main():
-    if os.geteuid() != 0 or len(sys.argv) != 3 or sys.argv[1] != '--b64':
-        raise ValueError('usage: teleharness-tenant-run --b64 REQUEST (via sudo)')
-    encoded = sys.argv[2]
-    if len(encoded) > 100000 or not re.fullmatch(r'[A-Za-z0-9_-]+', encoded):
-        raise ValueError('invalid request encoding')
-    ancestors = caller_chain()
-    payload = json.loads(base64.urlsafe_b64decode(encoded + '=' * (-len(encoded) % 4)))
-    argv, cname, fd = prepare(payload, trusted_config())
-    # Docker/runc rejects a proc-fd source directly. Pin it first with a
-    # non-recursive host bind mount in a root-only temporary directory.
-    stage = tempfile.mkdtemp(prefix='teleharness-tenant-', dir='/run')
-    libc = ctypes.CDLL(None, use_errno=True)
-    source = f'/proc/{os.getpid()}/fd/{fd}'
-    if libc.mount(source.encode(), stage.encode(), None, 4096, None) != 0:
-        os.rmdir(stage)
-        os.close(fd)
-        raise OSError(ctypes.get_errno(), 'pin mount failed')
-    mi = argv.index('--mount') + 1
-    argv[mi] = argv[mi].replace(f'src={source},', f'src={stage},')
-    def interrupted(signum, frame):
-        raise SystemExit(128 + signum)
-    signal.signal(signal.SIGTERM, interrupted)
-    signal.signal(signal.SIGINT, interrupted)
-    signal.signal(signal.SIGHUP, interrupted)
-    child = None
-    try:
-        child = subprocess.Popen(argv, env=ENV)
-        deadline = time.monotonic() + 180
-        while child.poll() is None:
-            if not callers_alive(ancestors):
-                return 130
-            if time.monotonic() >= deadline:
-                print('sandbox command timed out', file=sys.stderr)
-                return 124
-            time.sleep(0.2)
-        return child.returncode
-    finally:
-        try:
-            subprocess.run([DOCKER, 'rm', '-f', cname], env=ENV, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
-        finally:
-            if child is not None:
-                try:
-                    child.wait(timeout=3)
-                except subprocess.TimeoutExpired:
-                    child.kill()
-                    child.wait()
-            libc.umount2(stage.encode(), 2)
-            os.rmdir(stage)
-            os.close(fd)
 
-if __name__ == '__main__':
+def cleanup_orphans():
+    """Remove any orphaned teleharness-shell-* containers left by a server restart."""
+    res = subprocess.run(
+        [DOCKER, "ps", "-aq", "--filter", "name=^teleharness-shell-"],
+        env=ENV, capture_output=True, text=True, timeout=15,
+    )
+    if res.returncode != 0:
+        return fail("docker_down", 125)
+    ids = [line.strip() for line in res.stdout.splitlines() if line.strip()]
+    removed = 0
+    for cid in ids:
+        r = subprocess.run([DOCKER, "rm", "-f", cid], env=ENV, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
+        if r.returncode == 0:
+            removed += 1
+    print(json.dumps({"ok": True, "removed": removed}))
+    return 0
+
+
+def classify_docker_stderr(text):
+    low = (text or "").lower()
+    if "no such image" in low or "unable to find image" in low or "pull access denied" in low:
+        return "image_missing"
+    if "cannot connect to the docker daemon" in low or "is the docker daemon running" in low or "connect: no such file" in low:
+        return "docker_down"
+    if "network" in low and ("not found" in low or "no such network" in low):
+        return "network_missing"
+    if "user namespace" in low or "userns" in low:
+        return "userns_denied"
+    return None
+
+
+def main():
+    if os.geteuid() != 0:
+        raise SandboxError("sudo_denied")
+    if len(sys.argv) == 2 and sys.argv[1] == "--cleanup-orphans":
+        return cleanup_orphans()
+    if len(sys.argv) != 3 or sys.argv[1] != "--b64":
+        raise SandboxError("invalid_request")
+    encoded = sys.argv[2]
+    if len(encoded) > 100000 or not re.fullmatch(r"[A-Za-z0-9_-]+", encoded):
+        raise SandboxError("invalid_request")
+
+    ancestors = caller_chain()
+    try:
+        payload = json.loads(base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)))
+    except Exception:
+        raise SandboxError("invalid_request")
+
+    cfg = trusted_config()
+    argv, cname, homefd, ro_fds, timeout = prepare(payload, cfg)
+
+    libc = ctypes.CDLL(None, use_errno=True)
+    stage_root = tempfile.mkdtemp(prefix="teleharness-tenant-", dir="/run")
+    home_stage = os.path.join(stage_root, "home")
+    os.mkdir(home_stage, 0o700)
+    mounted = []
+
+    def cleanup_mounts():
+        for m in reversed(mounted):
+            try:
+                libc.umount2(m.encode(), MNT_DETACH)
+            except Exception:
+                pass
+        for root_dir, dirs, files in os.walk(stage_root, topdown=False):
+            for fn in files:
+                try:
+                    os.unlink(os.path.join(root_dir, fn))
+                except OSError:
+                    pass
+            for dn in dirs:
+                try:
+                    os.rmdir(os.path.join(root_dir, dn))
+                except OSError:
+                    pass
+        try:
+            os.rmdir(stage_root)
+        except OSError:
+            pass
+        for _, rfd in ro_fds:
+            try:
+                os.close(rfd)
+            except OSError:
+                pass
+        try:
+            os.close(homefd)
+        except OSError:
+            pass
+
+    try:
+        src_home = f"/proc/{os.getpid()}/fd/{homefd}"
+        if libc.mount(src_home.encode(), home_stage.encode(), None, MS_BIND, None) != 0:
+            raise SandboxError("pin_failed")
+        mounted.append(home_stage)
+
+        ro_stages = []
+        for idx, (_rel, rfd) in enumerate(ro_fds):
+            rf_stage = os.path.join(stage_root, f"ro-{idx}")
+            open(rf_stage, "wb").close()
+            src_rf = f"/proc/{os.getpid()}/fd/{rfd}"
+            if libc.mount(src_rf.encode(), rf_stage.encode(), None, MS_BIND, None) != 0:
+                raise SandboxError("pin_failed")
+            mounted.append(rf_stage)
+            ro_stages.append(rf_stage)
+
+        for i, arg in enumerate(argv):
+            if "__HOME_STAGE__" in arg:
+                argv[i] = arg.replace("__HOME_STAGE__", home_stage)
+            else:
+                for idx, rf_stage in enumerate(ro_stages):
+                    tok = f"__RO_STAGE_{idx}__"
+                    if tok in arg:
+                        argv[i] = arg.replace(tok, rf_stage)
+
+        def interrupted(signum, _frame):
+            raise SystemExit(128 + signum)
+
+        signal.signal(signal.SIGTERM, interrupted)
+        signal.signal(signal.SIGINT, interrupted)
+        signal.signal(signal.SIGHUP, interrupted)
+
+        child = None
+        stderr_buf = bytearray()
+        try:
+            child = subprocess.Popen(argv, env=ENV, stderr=subprocess.PIPE)
+            os.set_blocking(child.stderr.fileno(), False)
+            deadline = time.monotonic() + timeout
+            while child.poll() is None:
+                try:
+                    chunk = child.stderr.read(4096)
+                    if chunk:
+                        sys.stderr.buffer.write(chunk)
+                        sys.stderr.buffer.flush()
+                        if len(stderr_buf) < 8192:
+                            stderr_buf.extend(chunk[: 8192 - len(stderr_buf)])
+                except BlockingIOError:
+                    pass
+                if not callers_alive(ancestors):
+                    return 130
+                if time.monotonic() >= deadline:
+                    return fail("timeout", 124)
+                time.sleep(0.05)
+            # Drain remaining stderr
+            try:
+                os.set_blocking(child.stderr.fileno(), True)
+                rest = child.stderr.read()
+                if rest:
+                    sys.stderr.buffer.write(rest)
+                    sys.stderr.buffer.flush()
+                    if len(stderr_buf) < 8192:
+                        stderr_buf.extend(rest[: 8192 - len(stderr_buf)])
+            except Exception:
+                pass
+            rc = child.returncode
+            if rc == 125:
+                kind = classify_docker_stderr(stderr_buf.decode("utf-8", errors="replace"))
+                if kind:
+                    fail(kind, rc)
+            return rc
+        finally:
+            try:
+                subprocess.run([DOCKER, "rm", "-f", cname], env=ENV, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
+            finally:
+                if child is not None:
+                    try:
+                        child.wait(timeout=3)
+                    except subprocess.TimeoutExpired:
+                        child.kill()
+                        child.wait()
+    finally:
+        cleanup_mounts()
+
+
+if __name__ == "__main__":
     try:
         sys.exit(main())
-    except Exception as exc:
-        # No traceback or command payload: either could contain user secrets.
-        print('sandbox refused: ' + type(exc).__name__, file=sys.stderr)
-        sys.exit(126)
+    except SandboxError as exc:
+        sys.exit(fail(exc.code, 126))
+    except SystemExit as exc:
+        sys.exit(exc.code if isinstance(exc.code, int) else 1)
+    except Exception:
+        sys.exit(fail("runner_rejected", 126))

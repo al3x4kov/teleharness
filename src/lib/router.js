@@ -27,7 +27,9 @@ const ROUTES = [
   { path: "/pair/:code", view: "pair" }, // FEAT-18.2: phone sign-in link (QR)
   { path: "/git/:id", view: "git" }, // FEAT-18.8: git of a chat folder
   { path: "/git", view: "git" }, // FEAT-18.8: git of a project (#/git?directory=…)
-  { path: "/worktrees", view: "worktrees" }, // FEAT-20.7: рабочие копии проекта (#/worktrees?directory=…)
+  { path: "/worktrees", view: "worktrees" },
+  { path: "/specs", view: "specs" }, // FEAT-21.1: OpenSpec Workbench + Beads (#/specs?directory=…)
+  { path: "/terminal", view: "terminal" }, // FEAT-21.4: Mobile Web Terminal PTY (admin-only) // FEAT-20.7: рабочие копии проекта (#/worktrees?directory=…)
 ];
 
 // replace: swap the current entry (no way «Назад» into it — a deleted chat,

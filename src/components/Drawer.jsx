@@ -5,7 +5,9 @@
 // Содержимое: знак teleharness, разделы, «Недавние» (те же фильтры, что «Чаты»),
 // «Показать все», инициалы → Настройки, тёмная пилюля «Новый чат».
 import { startTemporalAttention, stopTemporalAttention, temporalAttention } from "../lib/temporal-attention.js";
-import { boardCount } from "../lib/attention.js"; // FEAT-20.2
+import { boardCount } from "../lib/attention.js";
+import { refreshPendingRequestsCount, securityPendingRequestsCount } from "../lib/security-client.js";
+import { L } from "../lib/i18n.js"; // FEAT-20.2
 import { useEffect, useRef, useState } from "preact/hooks";
 import { agents, createAndOpen, explainApiError, me, pins, PINNED_FOLD, sessions, setNotice, splitPinned } from "../lib/store.js";
 import { navigate } from "../lib/router.js";
@@ -97,7 +99,7 @@ export default function Drawer({ view, chatId }) {
   const recentRef = useRef(null);
   const [recentLimit, setRecentLimit] = useState(RECENT_LIMIT);
   const [isMobile, setIsMobile] = useState(() => (typeof window !== "undefined" ? (window.innerWidth || 0) < DESKTOP_BP : false));
-  useEffect(() => { startTemporalAttention(); return stopTemporalAttention; }, []); // FEAT-19.14
+  useEffect(() => { startTemporalAttention(); if (me.value?.role === "admin") refreshPendingRequestsCount(); return stopTemporalAttention; }, []); // FEAT-19.14
 
   // Смена экрана закрывает панель (выбор пункта = переход).
   useEffect(() => {
@@ -275,6 +277,9 @@ export default function Drawer({ view, chatId }) {
                   aria-current={view === n.view || (n.view === "board" && view === "reviewItem") ? "page" : null}>
                   <Svg>{n.icon}</Svg>
                   <span>{t(n.labelKey)}</span>
+                  {n.view === "settings" && me.value?.role === "admin" && securityPendingRequestsCount.value > 0 && (
+                    <span class="drawer-board is-failed" aria-label={L(`Security requests: ${securityPendingRequestsCount.value}`, `Запросов безопасности: ${securityPendingRequestsCount.value}`)} title={L(`Pending approval: ${securityPendingRequestsCount.value}`, `Ожидают решения: ${securityPendingRequestsCount.value}`)}>{securityPendingRequestsCount.value}</span>
+                  )}
                   {n.view === "board" && boardCount.value && (
                     <span class={"drawer-board" + (boardCount.value.kind === "failed" ? " is-failed" : "")} aria-label={boardCount.value.label} title={boardCount.value.label}>{boardCount.value.text}</span>
                   )}

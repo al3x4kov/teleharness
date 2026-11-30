@@ -6,6 +6,7 @@
 import FIXTURES from "virtual:demo-fixtures";
 import { mockTemporal } from "../../lib/mock-temporal.js";
 import { mock249 } from "../../lib/mock-249.js";
+import { mockV219, subscribeTerminalStream } from "../../lib/mock-v219.js";
 
 if (typeof globalThis.Buffer === "undefined") {
   globalThis.Buffer = {
@@ -16,7 +17,7 @@ if (typeof globalThis.Buffer === "undefined") {
 }
 
 const DEMO_VERSION =
-  typeof __TELEHARNESS_DEMO_VERSION__ === "string" ? __TELEHARNESS_DEMO_VERSION__ : "2.14.1";
+  typeof __TELEHARNESS_DEMO_VERSION__ === "string" ? __TELEHARNESS_DEMO_VERSION__ : "2.19.0";
 
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 
@@ -215,7 +216,9 @@ class DemoEventSource {
 
   constructor(url, init) {
     const resolved = new URL(String(url), location.href);
-    if (!resolved.pathname.startsWith("/teleharness/api/event") && OrigEventSource) {
+    const termMatch = resolved.pathname.match(/^\/teleharness\/api\/terminal\/sessions\/([^/]+)\/stream$/);
+    const journalMatch = resolved.pathname === "/teleharness/api/host/systemd/journal/stream";
+    if (!resolved.pathname.startsWith("/teleharness/api/event") && !termMatch && !journalMatch && OrigEventSource) {
       return new OrigEventSource(url, init);
     }
     this.CONNECTING = 0;
@@ -228,7 +231,8 @@ class DemoEventSource {
     this.onmessage = null;
     this.onerror = null;
     this._listeners = new Map();
-    openStreams.add(this);
+    this._unsubTerm = null;
+    if (!termMatch && !journalMatch) openStreams.add(this);
 
     this._openTimer = setTimeout(() => {
       if (this.readyState === 2) return;
@@ -236,8 +240,15 @@ class DemoEventSource {
       const openEvt = new Event("open");
       if (typeof this.onopen === "function") this.onopen(openEvt);
       this._emitType("open", openEvt);
-      this._deliver(JSON.stringify({ id: "demo.1", type: "server.connected", properties: {} }));
-      this._deliver(JSON.stringify({ id: "demo.2", type: "server.heartbeat", properties: {} }));
+      if (termMatch) {
+        const sid = decodeURIComponent(termMatch[1]);
+        this._unsubTerm = subscribeTerminalStream(sid, (evt) => this._deliver(JSON.stringify(evt)));
+      } else if (journalMatch) {
+        this._deliver(JSON.stringify({ text: new Date().toISOString() + " host teleharness-web[1042]: live journal stream attached (demo)", level: "info", redacted: false }));
+      } else {
+        this._deliver(JSON.stringify({ id: "demo.1", type: "server.connected", properties: {} }));
+        this._deliver(JSON.stringify({ id: "demo.2", type: "server.heartbeat", properties: {} }));
+      }
     }, 20);
   }
 
@@ -281,6 +292,7 @@ class DemoEventSource {
     if (this._openTimer) clearTimeout(this._openTimer);
     this.readyState = 2;
     openStreams.delete(this);
+    if (this._unsubTerm) { try { this._unsubTerm(); } catch {} this._unsubTerm = null; }
   }
 }
 
@@ -709,6 +721,8 @@ async function handleApi(input, init, url) {
   if (tempRes) return tempRes;
   const m249Res = await runNodeMock(mock249, reqInfo, url, p);
   if (m249Res) return m249Res;
+  const m219Res = await runNodeMock(mockV219, reqInfo, url, p);
+  if (m219Res) return m219Res;
 
   // 4. Interactive session & dialog routes
   const promptMatch = p.match(/^\/teleharness\/api\/session\/([^/]+)\/prompt(?:_async)?$/);

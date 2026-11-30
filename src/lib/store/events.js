@@ -17,6 +17,7 @@ import { dropDialog, pushDialog } from "./dialogs.js";
 import { isChildOfActive, patchChildFeed } from "./childfeeds.js";
 import { applyPlan, clearPlanOnUserMessage, forgetPlan } from "./plan.js";
 import { chatGone } from "./pins.js";
+import { onSecurityEvent } from "../security-client.js";
 import { fillUserParts, finalizeTurn, refreshMessages, refreshStall, releaseHeld, touchActive } from "./session.js";
 import { t } from "../i18n.js";
 
@@ -162,6 +163,10 @@ export function handleEvent(evt) {
 export function applyFeedEvent(messages, evt) {
   const type = evt?.type;
   const p = evt?.properties ?? {};
+  if (typeof type === "string" && type.startsWith("teleharness.security.")) {
+    onSecurityEvent(type, p, { onNotice: setNotice });
+    return;
+  }
   switch (type) {
     case "message.updated": {
       const info = p.info ?? p;

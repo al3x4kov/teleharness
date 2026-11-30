@@ -411,6 +411,25 @@ export const api = {
   acpLogin: (agent,body) => json(body ? "POST" : "GET", "/acp/"+idPath(agent)+"/login", body),
   getSystemPrompt: () => json("GET", "/me/system-prompt"),
   setSystemPrompt: (text) => json("PUT", "/me/system-prompt", { text }),
+  // FEAT-21.1: OpenSpec Workbench + Beads connector
+  specsList: (directory, { drift = false } = {}) => {
+    const q = new URLSearchParams({ directory: String(directory ?? "") });
+    if (drift) q.set("drift", "1");
+    return json("GET", `/specs?${q}`);
+  },
+  specsOverview: ({ refresh = false } = {}) => json("GET", refresh ? "/specs/overview?refresh=1" : "/specs/overview"),
+  specChange: (id, directory, { archived = false } = {}) => {
+    const q = new URLSearchParams({ directory: String(directory ?? "") });
+    if (archived) q.set("archived", "1");
+    return json("GET", `/specs/change/${idPath(id)}?${q}`);
+  },
+  specCanonical: (id, directory) => json("GET", `/specs/spec/${idPath(id)}${withDir(directory)}`),
+  specToggleTask: (id, directory, { line, checked, sha256 }) =>
+    json("PATCH", `/specs/change/${idPath(id)}/tasks${withDir(directory)}`, { line, checked, sha256 }),
+  specArchive: (id, directory, { suffix = "" } = {}) =>
+    json("POST", `/specs/change/${idPath(id)}/archive${withDir(directory)}`, suffix ? { suffix } : {}),
+  specInit: (directory) => json("POST", `/specs/init${withDir(directory)}`, {}),
+  beadsList: (directory) => json("GET", `/beads${withDir(directory)}`),
   // FEAT-01.69: the caller's pinned chats (ids in pin order).
   // FEAT-18.6: «Продолжать автоматически при лимите» — {on, order:[{providerID, modelID}]}
   getAutoRelay: () => json("GET", "/me/auto-relay"),
@@ -545,6 +564,57 @@ export const api = {
   pushTest: () => json("POST", "/push/test", {}), // → {ok, sent}
   // «this device is looking at chat X right now» — the server skips it.
   pushPresence: (endpoint, chat) => json("POST", "/push/presence", { endpoint, chat }),
+
+  // ---- FEAT-21.2 Cross-CLI MCP Control Plane (admin-only) ----
+  getMcpControlState: () => json("GET", "/mcp/control/state"),
+  planMcpSync: (payload) => json("POST", "/mcp/control/plan", payload),
+  applyMcpSync: (payload) => json("POST", "/mcp/control/apply", payload),
+  probeMcpServer: (payload) => json("POST", "/mcp/control/probe", payload),
+  getMcpProfiles: () => json("GET", "/mcp/control/profiles"),
+  saveMcpProfile: (id, payload) => json("PUT", `/mcp/control/profiles/${encodeURIComponent(id)}`, payload),
+  deleteMcpProfile: (id) => json("DELETE", `/mcp/control/profiles/${encodeURIComponent(id)}`),
+  getMcpBackups: () => json("GET", "/mcp/control/backups"),
+  restoreMcpBackup: (id) => json("POST", `/mcp/control/backups/${encodeURIComponent(id)}/restore`, {}),
+
+  // ---- FEAT-21.3 Telegram Attention Bridge (admin-only) ----
+  telegramStatus: () => json("GET", "/telegram/status"),
+  telegramUpdateConfig: (payload) => json("PUT", "/telegram/config", payload),
+  telegramPairCode: () => json("POST", "/telegram/pair-code", {}),
+  telegramTest: () => json("POST", "/telegram/test", {}),
+  telegramRemoveChat: (chatId) => json("DELETE", `/telegram/chats/${encodeURIComponent(chatId)}`),
+  telegramEmergencyRevoke: () => json("POST", "/telegram/emergency-revoke", {}),
+
+  // ---- FEAT-21.4 Mobile Web Terminal PTY (admin-only) ----
+  terminalStatus: () => json("GET", "/terminal/status"),
+  terminalSessions: () => json("GET", "/terminal/sessions"),
+  terminalCreate: (payload = {}) => json("POST", "/terminal/sessions", payload),
+  terminalTicket: (id) => json("POST", `/terminal/sessions/${encodeURIComponent(id)}/ticket`, {}),
+  terminalInput: (id, data) => json("POST", `/terminal/sessions/${encodeURIComponent(id)}/input`, { data }),
+  terminalSignal: (id, signal) => json("POST", `/terminal/sessions/${encodeURIComponent(id)}/input`, { signal }),
+  terminalResize: (id, cols, rows) => json("POST", `/terminal/sessions/${encodeURIComponent(id)}/resize`, { cols, rows }),
+  terminalClose: (id, { force = false } = {}) => json("DELETE", `/terminal/sessions/${encodeURIComponent(id)}${force ? "?force=1" : ""}`),
+  terminalStreamUrl: (id) => `${BASE}/terminal/sessions/${encodeURIComponent(id)}/stream`,
+  terminalWsUrl: (id, ticket) => {
+    const proto = typeof location !== "undefined" && location.protocol === "https:" ? "wss:" : "ws:";
+    const host = typeof location !== "undefined" ? location.host : "localhost";
+    const qs = new URLSearchParams({ id, ticket });
+    return `${proto}//${host}${BASE}/terminal/ws?${qs}`;
+  },
+
+  // ---- FEAT-21.5 Systemd + Timers + Journald Lite UI (admin-only) ----
+  systemdStatus: () => json("GET", "/host/systemd/status"),
+  systemdUnits: ({ all = false } = {}) => json("GET", `/host/systemd/units${all ? "?all=1" : ""}`),
+  systemdTimers: () => json("GET", "/host/systemd/timers"),
+  systemdJournal: ({ unit, since = "1h", priority = "all", lines = 200, q = "" } = {}) => {
+    const qs = new URLSearchParams({ unit: String(unit || ""), since, priority, lines: String(lines) });
+    if (q) qs.set("q", q);
+    return json("GET", `/host/systemd/journal?${qs}`);
+  },
+  systemdJournalStreamUrl: ({ unit, priority = "all" } = {}) => {
+    const qs = new URLSearchParams({ unit: String(unit || ""), priority });
+    return `${BASE}/host/systemd/journal/stream?${qs}`;
+  },
+  systemdAction: (unit, action) => json("POST", `/host/systemd/units/${encodeURIComponent(unit)}/${encodeURIComponent(action)}`, {}),
 };
 
 // Event id → server epoch. ADR-005 wire format is `<epoch>.<seq>`; a plain

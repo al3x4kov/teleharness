@@ -6,7 +6,17 @@ import {createHash} from "node:crypto";
 import { tenantJailFor, tenantKit } from "./lib/claude-tenant.js";
 import { chatFolderFor, ensureChatFolder, existingChatFolder } from "./lib/chat-folder.js";
 import { Worktrees, WorktreeStore } from "./lib/worktrees.js"; // FEAT-20.7
-import { worktreeRoutes } from "./routes/worktrees.js"; // FEAT-20.7
+import { worktreeRoutes } from "./routes/worktrees.js";
+import { specsRoutes } from "./routes/specs.js";
+import { mcpControlRoutes } from "./routes/mcp-control.js";
+import { TelegramBridge } from "./lib/telegram-bridge.js";
+import { telegramRoutes } from "./routes/telegram.js";
+import { TerminalManager } from "./lib/terminal.js";
+import { terminalRoutes, createTerminalUpgradeHandler } from "./routes/terminal.js";
+import { createSystemdManager } from "./lib/systemd.js";
+import { systemdRoutes } from "./routes/systemd.js";
+import { createSecurityManager } from "./lib/security/index.js";
+import { securityRoutes, handleInternalEgress } from "./routes/security.js"; // FEAT-20.7
 import { worktreeRule } from "./shared/worktree.js"; // FEAT-20.7
 import { linuxJailLine } from "./lib/linux-jail.mjs"; // FEAT-20.7: тесты тенанта в песочнице
 import { GitError } from "./lib/git.js"; // FEAT-20.7
@@ -114,6 +124,8 @@ import {
   getPins,
   setPins,
   dropPinEverywhere,
+  getUserSecurity,
+  setUserSecurity,
   getAutoRelay,
   setAutoRelay,
   getGitSettings, // FEAT-18.8
@@ -652,7 +664,8 @@ else if (claudeMcp.file) console.log(`[teleharness-claude] MCP for admin chats: 
 // BUG-146: backups of opencode turns, written by the vault-cache plugin
 // (ops/opencode) into the same root as the Claude ones.
 const ocUndo = new TurnUndo({ root: config.TELEHARNESS_TURN_UNDO_ROOT });
-let temporalChatSteps = null; // FEAT-19.16: model steps of pipes run as chat turns
+let temporalChatSteps = null;
+let telegramBridge = null; // FEAT-19.16: model steps of pipes run as chat turns
 // FEAT-20.2: доска внимания — исходы ходов и личные отметки (<data>/attention).
 let attentionInterrupted = 0; // ходов прервано перезапуском (восстановление раннера при старте)
 const attention = new AttentionStore({ dir: path.join(DATA_DIR, "attention"), log: (m) => console.error(m) });
@@ -669,6 +682,16 @@ function attentionOutcome(sid, rec, dir = null) {
     const kind = out.kind === "done" ? "done" : out.kind === "limit" ? "limit" : "failed";
     attention.addEvent(users, { at: out.at, kind, key: `chat:${sid}`, text: `${ATTENTION_EVENT_TEXT[out.kind] ?? out.kind}: «${title}»` });
     attentionPing(users, "outcome");
+    if (telegramBridge && users.some((uid) => getUser(uid)?.role === "admin")) {
+      telegramBridge.notifyTurnOutcome({
+        sessionID: sid,
+        dir: d,
+        projectName: d ? path.basename(d) : "",
+        kind: out.kind,
+        snippet: out.snippet ?? "",
+        title,
+      }).catch((err) => errLog("telegram.outcome", err));
+    }
   } catch (err) {
     errLog("attention.outcome", err);
   }
@@ -1104,6 +1127,115 @@ const attentionObserver = new OutcomeObserver({
   },
 });
 hub.onEvent((data, dir) => attentionObserver.observe(data, dir));
+
+telegramBridge = new TelegramBridge({
+  dataDir: DATA_DIR,
+  hooks: {
+    getBoardSummary: async () => {
+      const live = attentionLive();
+      const dialogs = await hub.collectDialogs().catch(() => []);
+      const busyIds = Object.keys(live.busy || {});
+      let failed = 0;
+      let done = 0;
+      for (const [, out] of attention.outcomes()) {
+        if (out.kind === "done") done += 1;
+        else failed += 1;
+      }
+      return {
+        counts: { needs: dialogs.length, working: busyIds.length, failed, done },
+        topItems: dialogs.slice(0, 6).map((d) => ({ id: d.sessionID || d.id, title: d.command || d.title || d.tool || "Waiting" })),
+      };
+    },
+    getServerStatus: async () => {
+      const live = attentionLive();
+      const activeIds = Object.keys(live.busy || {});
+      return { version: VERSION, busyCount: activeIds.length, activeIds, degraded: false };
+    },
+    replyPermission: async ({ requestId, sessionID, dir, reply }) => {
+      const bridged = claude.dialogOf(requestId);
+      if (bridged) return claude.replyDialog(requestId, { reply }) ? { ok: true } : { ok: false, alreadyHandled: true };
+      const open = (await hub.collectDialogs({ alsoDirs: dir ? [dir] : [] }).catch(() => [])).find((e) => e?.id === requestId);
+      if (!open) return { ok: false, alreadyHandled: true };
+      await OC.replyPermission({ directory: open.directory ?? open.dir ?? dir ?? undefined, sessionID: open.sessionID ?? sessionID, requestID: requestId, reply, timeoutMs: DEFAULT_OPTS.timeoutMs });
+      return { ok: true };
+    },
+    replyQuestion: async ({ requestId, sessionID, dir, choice, options }) => {
+      const open = (await hub.collectDialogs({ alsoDirs: dir ? [dir] : [] }).catch(() => [])).find((e) => e?.id === requestId);
+      if (!open) return { ok: false, alreadyHandled: true };
+      const d = open.directory ?? open.dir ?? dir ?? undefined;
+      if (choice === "reject") {
+        await OC.rejectQuestion({ directory: d, sessionID: open.sessionID ?? sessionID, formID: requestId, timeoutMs: DEFAULT_OPTS.timeoutMs });
+        return { ok: true, label: "✕ Rejected" };
+      }
+      const idx = /^opt_(\d+)$/.exec(choice)?.[1];
+      const answerText = idx != null && options?.[Number(idx)] ? options[Number(idx)] : choice;
+      await OC.replyQuestion({ directory: d, sessionID: open.sessionID ?? sessionID, formID: requestId, answers: [[answerText]], timeoutMs: DEFAULT_OPTS.timeoutMs });
+      return { ok: true, label: `✓ ${answerText}` };
+    },
+    replyTemporalGate: async ({ workflowId, runId, action }) => {
+      if (!temporalDeps?.applyAction) return { ok: false, error: "Temporal is not connected" };
+      await temporalDeps.applyAction("admin", workflowId, { action: action === "approve" ? "approve" : "cancel", runId, actionId: `tg_${Date.now()}` });
+      return { ok: true };
+    },
+    checkTurnActive: async (sid) => ({ active: Boolean(attentionLive().busy?.[sid]) }),
+    stopTurn: async ({ sessionID }) => {
+      if (claude.has(sessionID)) { claude.abort(sessionID); return { ok: true, label: "✕ Stopped" }; }
+      const d = await resolveSessionDir(sessionID).catch(() => null);
+      if (!d) return { ok: false, alreadyHandled: true };
+      await OC.abortSession?.({ directory: d, sessionID, timeoutMs: DEFAULT_OPTS.timeoutMs });
+      return { ok: true, label: "✕ Stopped" };
+    },
+    createTask: async ({ project, prompt }) => {
+      const q = String(project || "").trim().toLowerCase();
+      const candidates = [...new Set([ROOT, HOME_DIR, ...[...sessionIndex.recById.values()].map((r) => r?.directory).filter(Boolean)])];
+      const matched = candidates.find((d) => path.basename(d).toLowerCase() === q || d.toLowerCase().endsWith("/" + q)) || candidates.find((d) => path.basename(d).toLowerCase().includes(q));
+      if (!matched) return { ok: false, error: `Project "${project}" not found` };
+      const created = await OC.createSession?.({ directory: matched, title: prompt.slice(0, 80), timeoutMs: DEFAULT_OPTS.timeoutMs });
+      const sid = created?.id ?? created?.data?.id ?? null;
+      if (!sid) return { ok: false, error: "Failed to create session" };
+      OC.promptAsync?.({ directory: matched, sessionID: sid, body: { parts: [{ type: "text", text: prompt }] }, timeoutMs: DEFAULT_OPTS.timeoutMs }).catch((err) => errLog("telegram.new.prompt", err));
+      return { ok: true, sessionId: sid, projectName: path.basename(matched) };
+    },
+  },
+});
+
+if (!MOCK) {
+  hub.onEvent((data, dir) => {
+    let evt;
+    try { evt = typeof data === "string" ? JSON.parse(data) : data; } catch { return; }
+    const type = evt?.type;
+    if (type !== "permission.asked" && type !== "question.asked") return;
+    const p = evt.properties ?? {};
+    const requestId = p.id ?? p.requestID;
+    const sid = p.sessionID;
+    if (!requestId || !sid || temporalChatSteps?.owns(sid)) return;
+    const d = claude.dirOf(sid) ?? sessionIndex.byId.get(sid) ?? dir ?? null;
+    const users = pushRecipients(d);
+    if (!users.some((uid) => getUser(uid)?.role === "admin")) return;
+    if (type === "permission.asked") {
+      telegramBridge.notifyPermission({ requestId, sessionID: sid, dir: d, projectName: d ? path.basename(d) : "", tool: p.tool || p.permission || "", command: p.command || p.patterns?.join(" ") || p.title || "", summary: p.description || "" }).catch((err) => errLog("telegram.permission", err));
+    } else {
+      const q0 = Array.isArray(p.questions) ? p.questions[0] : null;
+      telegramBridge.notifyQuestion({ requestId, sessionID: sid, dir: d, projectName: d ? path.basename(d) : "", question: q0?.question || p.question || p.title || "Agent asks a question", options: q0?.options ?? p.options ?? [] }).catch((err) => errLog("telegram.question", err));
+    }
+  });
+}
+
+const terminalManager = new TerminalManager({ homeDir: config.TELEHARNESS_HOME });
+const securityManager = createSecurityManager({
+  dataDir: DATA_DIR,
+  tenantHome: config.TELEHARNESS_TENANT_HOME,
+  getUser,
+  listUsers,
+  getUserSecurity,
+  setUserSecurity,
+  broadcastToUser: (uid, evt) => hub.broadcastToUser(uid, evt),
+  broadcastToAdmins: (evt) => {
+    for (const u of listUsers().filter((x) => x.role === "admin")) hub.broadcastToUser(u.id, evt);
+  },
+});
+if (!MOCK && process.env.TELEHARNESS_SKIP_ORPHAN_CLEANUP !== "1") securityManager.startupOrphanCleanup().catch(() => {});
+const systemdManager = createSystemdManager();
 
 // ---- FEAT-20.6: журнал расхода по ценам API (<data>/usage-ledger.sqlite) -----------------
 // Запись — готовый ответ любого движка (`message.updated` с time.completed) через поток хаба;
@@ -2214,6 +2346,7 @@ const API_ROUTES = validateTable([
     storeKbTrace: (t) => storeKbTrace(config.TELEHARNESS_LOG_DIR, t),
     commandCatalog: temporalDeps.commandCatalog,
     externalWorkflows: temporalDeps.externalWorkflows,
+    codexGateCheck: () => securityManager.codexGateStatus(),
     auditCommand: temporalDeps.auditCommand,
   }),
   // FEAT-18.8: /teleharness/api/git/* and /teleharness/api/me/git (routes/git.js)
@@ -2254,6 +2387,45 @@ const API_ROUTES = validateTable([
     },
     review: ({ user, admin, item }) => reviews.branchItem(user.id, { sid: item.sid, wtId: item.id, dir: item.path, base: item.base, title: (item.sid ? chatTitleOf(item.sid) : null) ?? item.title ?? item.branch, branch: item.branch, untrusted: !admin || isUnderAny(item.path, tenantRoots()) }),
   }),
+  ...specsRoutes({
+    sendJson,
+    readJsonBody,
+    errLog,
+    dirAllowed,
+    projectDirs: async (user, admin) => {
+      const chats = await attentionChats(user, admin).catch(() => []);
+      const dirs = chats.map((c) => c.dir).filter(Boolean);
+      if (Array.isArray(user?.directories)) dirs.push(...user.directories);
+      if (admin && ROOT) dirs.push(ROOT);
+      return dirs;
+    },
+    isDirBusy: (dir) => {
+      const target = process.platform === "win32" ? path.resolve(dir).toLowerCase() : path.resolve(dir);
+      const { busy } = attentionLive();
+      for (const sid of Object.keys(busy)) {
+        const d = claude.dirOf(sid) ?? sessionIndex.recById.get(sid)?.directory;
+        if (!d) continue;
+        const norm = process.platform === "win32" ? path.resolve(d).toLowerCase() : path.resolve(d);
+        if (norm === target) return true;
+      }
+      return false;
+    },
+  }),
+  ...mcpControlRoutes({
+    sendJson,
+    readJsonBody,
+    errLog,
+    controlOpts: () => ({
+      dataDir: DATA_DIR,
+      home: config.TELEHARNESS_HOME || process.env.HOME || "",
+      claudeMcpConfig: config.TELEHARNESS_CLAUDE_MCP_CONFIG || "",
+      getBusyCount: () => Object.keys(attentionLive().busy || {}).length,
+    }),
+  }),
+  ...telegramRoutes({ sendJson, readJsonBody, errLog, bridge: () => telegramBridge }),
+  ...terminalRoutes({ sendJson, readJsonBody, manager: () => terminalManager }),
+  ...systemdRoutes({ sendJson, errLog, manager: () => systemdManager }),
+  ...securityRoutes({ sendJson, readJsonBody, security: () => securityManager, getUser, setUserSecurity }),
   ...pushRoutes({ sendJson, readJsonBody, push: () => webPush }),
   ...voiceRoutes({ sendJson, readBody, readJsonBody, voice: voiceService, quota: voiceQuota }),
   ...sessionRoutes({
@@ -3616,6 +3788,7 @@ async function sessionCreateRoute({ req, res, url, user, admin, match }) {
     // BUG-183: initialize the folder's Provider/MCP now, while the user types the first message.
     if (!isRunnerEngine(want?.engine) && created?.directory) instanceHealth.warm(created.directory);
     hub.syncDirectories();
+    telegramBridge?.start();
     fetchSessionIndex(true).catch(() => {});
     return sendJson(res, 200, withBinding(created));
   } catch (err) {
@@ -3946,6 +4119,7 @@ async function handleHealthz(req, res) {
     mem,
     degraded: config.TELEHARNESS_MEM_WARN_MB > 0 && mem.rssMb > config.TELEHARNESS_MEM_WARN_MB,
     errors: { upstream5m: upstreamErrors5m() },
+    ...securityManager.healthSummary(),
     ...(lastCrashAt ? { lastCrashAt } : {}),
   });
 }
@@ -4091,6 +4265,7 @@ const server = http.createServer((req, res) => {
 });
 
 // FEAT-20.7: незавершённые слияния после перезапуска — к определённому итогу (кр. 17)
+server.on("upgrade", createTerminalUpgradeHandler({ manager: () => terminalManager, userFromReq: authFromReq, isAdmin }));
 worktrees.recover().then((ops) => { if (ops.length) console.log(`[teleharness-wt] recovered ${ops.length} merge op(s)`); }).catch((err) => errLog("worktrees.recover", err));
 server.listen(PORT, config.TELEHARNESS_LISTEN_HOST, () => { // TASK-17.1: по умолчанию 127.0.0.1
   // TASK-12.29: did the previous run end uncleanly? Log it, push the owner
@@ -4155,9 +4330,10 @@ server.on("error", (err) => {
 function shutdown() {
   // FEAT-06.2: the voice worker also exits on its own when its stdin closes
   // (a hard kill of this process), see ops/voice/voice-worker.py.
-  try {
-    voiceService?.stop();
-  } catch {}
+  try { voiceService?.stop(); } catch {}
+  try { telegramBridge?.stop(); } catch {}
+  try { terminalManager?.shutdown(); } catch {}
+  try { systemdManager?.closeAllStreams(); } catch {}
   // BUG-13.5: kill live claude CLIs; claude-runs.json lets the next start
   // answer the interrupted questions honestly.
   try {

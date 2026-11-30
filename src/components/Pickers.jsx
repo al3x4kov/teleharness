@@ -433,8 +433,8 @@ export function AgentPicker({ value, onPick }) {
   for (const a of agents.value) if (!byName.has(a.name)) byName.set(a.name, a);
   const q = query.trim().toLowerCase();
   const list = [...byName.values()]
-    .filter((a) => !q || `${a.name}\n${a.description ?? ""}`.toLowerCase().includes(q))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .filter((a) => !q || `${a.label ?? ""}\n${a.name}\n${a.description ?? ""}`.toLowerCase().includes(q))
+    .sort((a, b) => (a.label ?? a.name).localeCompare(b.label ?? b.name));
   // PK-9: «Основные» (primary/all) above «Вспомогательные» (subagents).
   const groups = [
     { key: "main", label: t("pickers.agents.main"), items: list.filter((a) => a.mode !== "subagent") },
@@ -471,7 +471,7 @@ export function AgentPicker({ value, onPick }) {
                 onClick={() => onPick?.(a.name)}
               >
                 <span class="picker-row-main">
-                  <span class="picker-row-title">{a.name}</span>
+                  <span class="picker-row-title">{a.label ?? a.name}</span>
                   {a.description && <span class="picker-row-desc">{a.description}</span>}
                 </span>
                 {value === a.name && (

@@ -32,6 +32,12 @@ import { promptHint, SystemPromptEditor, loadPrompt, promptState } from "./Syste
 import { disablePush, pushState } from "../../lib/push.js";
 import { Modal } from "./HomeView.jsx";
 import { backIsHistory, canGoForward, navigate, prevPath, setLeaveGuard } from "../../lib/router.js";
+import McpControlPlane from "../settings/McpControlPlane.jsx";
+import TelegramSection from "./TelegramSection.jsx";
+import SystemdSection, { ComputerTabs } from "./SystemdSection.jsx";
+import SecuritySection from "./SecuritySection.jsx";
+import { refreshPendingRequestsCount, securityPendingRequestsCount } from "../../lib/security-client.js";
+import { api } from "../../lib/api.js";
 
 const THEMES = ["system", "dark", "light"].map((id) => ({
   id,
@@ -387,6 +393,8 @@ const ICONS = {
   users: ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z", "M22 21v-2a4 4 0 0 0-3-3.87", "M16 3.13a4 4 0 0 1 0 7.75"],
   background: ["M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"],
   active: ["M22 12h-4l-3 9L9 3l-3 9H2"],
+  telegram: ["M22 2 11 13", "M22 2 15 22l-4-9-9-4 20-7Z"],
+  security: ["M12 2.5 5 5.5v6c0 4.5 3 8.2 7 10 4-1.8 7-5.5 7-10v-6l-7-3Z", "M9.5 12.2 11.3 14 15 10.3"],
   about: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", "M12 16v-4", "M12 8h.01"],
 };
 
@@ -419,11 +427,13 @@ export const SECTIONS = [
   { id: "costs", group: "features" }, // FEAT-20.6
   { id: "git", group: "features" }, // every user, own defaults
   { id: "github", group: "features" },
+  { id: "security", group: "features" },
   { id: "computer", group: "features", admin: true },
   { id: "acp", group: "admin", admin: true }, // FEAT-20.4
   { id: "users", group: "admin", admin: true },
   { id: "active", group: "admin", admin: true },
   { id: "background", group: "admin", admin: true },
+  { id: "telegram", group: "admin", admin: true },
   { id: "about", group: "bottom" },
 ].map((x) => withTitle(`settings.section.${x.id}`, x));
 export const ADMIN_SECTIONS = SECTIONS.filter((x) => x.admin).map((x) => x.id);
@@ -445,6 +455,20 @@ export const SUBS = {
     },
     "claude-agent": withTitle("settings.sub.claudeAgent", { admin: true }),
     "codex-agent": withTitle("settings.sub.codexAgent", { admin: true }),
+  },
+  computer: {
+    services: withTitle("settings.sub.services", { admin: true }),
+    timers: withTitle("settings.sub.timers", { admin: true }),
+    logs: withTitle("settings.sub.logs", { admin: true }),
+  },
+  security: {
+    get journal() {
+      return t("settings.sub.securityJournal");
+    },
+    requests: withTitle("settings.sub.securityRequests", { admin: true }),
+    network: withTitle("settings.sub.securityNetwork", { admin: true }),
+    selftest: withTitle("settings.sub.securitySelftest", { admin: true }),
+    codex: withTitle("settings.sub.securityCodex", { admin: true }),
   },
 };
 
@@ -667,14 +691,19 @@ function AppearanceSection({ theme, setTheme }) {
 function McpSection() {
   const mcpList = mcp.value;
   const isAdminUser = me.value?.role === "admin";
-  if (mcpList == null) return mcpError.value ? <SectionError onRetry={() => refreshMcp(0, { force: true })} /> : <Skeleton label={t("settings.mcp.loading")} />;
+  if (!isAdminUser && mcpList == null) return mcpError.value ? <SectionError onRetry={() => refreshMcp(0, { force: true })} /> : <Skeleton label={t("settings.mcp.loading")} />;
   return (
-    <ul class="card-list">
+    <div style="display:flex;flex-direction:column;gap:14px">
+      {isAdminUser && <McpControlPlane />}
+      <ul class="card-list">
       <li class="card">
         <div class="set-row is-mcp">
           <div class="set-main">
-            <div class="row-title">{t("settings.section.mcp")}</div>
-            {mcpList.length === 0 ? (
+            <div class="row-title">{isAdminUser ? t("settings.mcp.liveTitle") : t("settings.section.mcp")}</div>
+            {isAdminUser && <div class="set-hint" style="margin-bottom:6px">{t("settings.mcp.liveHint")}</div>}
+            {mcpList == null ? (
+              mcpError.value ? <SectionError onRetry={() => refreshMcp(0, { force: true })} /> : <Skeleton label={t("settings.mcp.loading")} />
+            ) : mcpList.length === 0 ? (
               <div class="set-value">{t("settings.mcp.none")}</div>
             ) : (
               <ul class="mcp-list">
@@ -695,7 +724,8 @@ function McpSection() {
           </div>
         </div>
       </li>
-    </ul>
+      </ul>
+    </div>
   );
 }
 
@@ -830,9 +860,74 @@ function QuotaWindows({ sub }) {
   );
 }
 
-function ComputerSection() {
+function ComputerSection({ sub = null }) {
+  const [sdStatus, setSdStatus] = useState(null);
+  const [failedCount, setFailedCount] = useState(0);
+  const [logUnit, setLogUnit] = useState("");
+
+  useEffect(() => {
+    if (me.value?.role !== "admin") return;
+    let alive = true;
+    api.systemdStatus()
+      .then((r) => {
+        if (!alive) return;
+        setSdStatus(r && typeof r === "object" ? r : { available: false });
+        if (typeof r?.failedCount === "number") setFailedCount(r.failedCount);
+      })
+      .catch(() => {
+        if (alive) setSdStatus({ available: false });
+      });
+    return () => { alive = false; };
+  }, []);
+
+  const activeTab = sub === "services" || sub === "timers" || sub === "logs" ? sub : "resources";
+  const pickTab = (id) => {
+    navigate(id === "resources" ? "/settings/computer" : `/settings/computer/${id}`);
+  };
+  const openLogs = (unit) => {
+    if (unit) setLogUnit(unit);
+    navigate("/settings/computer/logs");
+  };
+
+  const tabs = sdStatus?.available ? (
+    <ComputerTabs active={activeTab} failedCount={failedCount} onPick={pickTab} />
+  ) : null;
+
+  if (activeTab !== "resources") {
+    if (sdStatus == null) return <Skeleton label={t("settings.computer.checkingSystemd")} />;
+    if (!sdStatus.available) {
+      return (
+        <ul class="card-list">
+          <li class="card">
+            <div class="set-row">
+              <div class="set-main">
+                <div class="row-title">{t("settings.computer.systemdUnavailable")}</div>
+                <div class="set-hint">
+                  {sdStatus.reason === "non_linux" ? t("settings.computer.systemdNonLinux") : t("settings.computer.systemdNoBin")}
+                </div>
+              </div>
+            </div>
+          </li>
+        </ul>
+      );
+    }
+    return (
+      <div class="sd-computer-wrap">
+        {tabs}
+        <SystemdSection tab={activeTab} initialUnit={logUnit} onOpenLogs={openLogs} onFailedCount={setFailedCount} />
+      </div>
+    );
+  }
+
   const hostStats = host.value;
-  if (hostStats == null) return hostError.value ? <SectionError onRetry={() => refreshHost()} /> : <Skeleton label={t("settings.computer.loading")} />;
+  if (hostStats == null) {
+    return (
+      <div class="sd-computer-wrap">
+        {tabs}
+        {hostError.value ? <SectionError onRetry={() => refreshHost()} /> : <Skeleton label={t("settings.computer.loading")} />}
+      </div>
+    );
+  }
   const hostRows = [
     { label: "CPU", value: hostStats.cpu?.loadPct != null ? `${hostStats.cpu.loadPct}%` : t("settings.computer.na"), pct: hostStats.cpu?.loadPct },
     {
@@ -844,31 +939,45 @@ function ComputerSection() {
   ];
   const temp = tempView(hostStats);
   return (
-    <ul class="card-list">
-      <li class="card">
-        <div class="set-row is-host">
-          <div class="set-main">
-            <div class="row-title">{t("settings.section.computer")}</div>
-            <div class="host-list">
-              {hostRows.map((r) => (
-                <div key={r.label} class="host-row">
-                  <span class="host-label" title={r.label}>{r.label}</span>
-                  <span class="host-bar" aria-hidden="true">
-                    <span class={"host-bar-fill" + ((r.pct ?? 0) >= 90 ? " is-high" : "")} style={`width: ${Math.max(0, Math.min(100, r.pct ?? 0))}%`} />
-                  </span>
-                  <span class="host-value">{r.value}</span>
+    <div class="sd-computer-wrap">
+      {tabs}
+      <ul class="card-list">
+        <li class="card">
+          <div class="set-row is-host">
+            <div class="set-main">
+              <div class="row-title">{t("settings.section.computer")}</div>
+              <div class="host-list">
+                {hostRows.map((r) => (
+                  <div key={r.label} class="host-row">
+                    <span class="host-label" title={r.label}>{r.label}</span>
+                    <span class="host-bar" aria-hidden="true">
+                      <span class={"host-bar-fill" + ((r.pct ?? 0) >= 90 ? " is-high" : "")} style={`width: ${Math.max(0, Math.min(100, r.pct ?? 0))}%`} />
+                    </span>
+                    <span class="host-value">{r.value}</span>
+                  </div>
+                ))}
+                <div class="host-temp">
+                  {temp.label}: <b>{temp.value}</b>
+                  {hostStats.cpu?.cores != null && <> · {t("settings.computer.cores", { n: hostStats.cpu.cores })}</>}
                 </div>
-              ))}
-              <div class="host-temp">
-                {temp.label}: <b>{temp.value}</b>
-                {hostStats.cpu?.cores != null && <> · {t("settings.computer.cores", { n: hostStats.cpu.cores })}</>}
+                {temp.note && <p class="host-note">{temp.note}</p>}
               </div>
-              {temp.note && <p class="host-note">{temp.note}</p>}
             </div>
           </div>
-        </div>
-      </li>
-    </ul>
+        </li>
+        <li class="card" data-feat="FEAT-21.4">
+          <div class="set-row">
+            <div class="set-main">
+              <div class="row-title">{t("settings.computer.webTerminal")}</div>
+              <div class="set-hint">{t("settings.computer.webTerminalHint")}</div>
+            </div>
+            <button class="access-btn" type="button" onClick={() => navigate("/terminal")}>
+              {t("settings.computer.openTerminal")}
+            </button>
+          </div>
+        </li>
+      </ul>
+    </div>
   );
 }
 
@@ -931,7 +1040,10 @@ export default function SettingsView({ section = null, sub = null } = {}) {
     if (promptState.value.status === "idle" || promptState.value.status === "error") loadPrompt();
     // «Компьютер»: load on mount, then refresh periodically while visible —
     // background tabs skip the poll (phone battery) and catch up on return.
-    if (admin) refreshHost();
+    if (admin) {
+      refreshHost();
+      refreshPendingRequestsCount();
+    }
     const tick = admin ? setInterval(() => { if (!document.hidden) refreshHost(); }, 10_000) : null;
     // Subscriptions: server caches for 60s, so polling faster is pointless;
     // the small tick only redraws the countdown.
@@ -1056,6 +1168,7 @@ export default function SettingsView({ section = null, sub = null } = {}) {
     active: busyN ? String(busyN) : "",
     users: "",
     github: githubConn.value == null ? "" : githubConn.value.connected ? (githubConn.value.status === "ok" ? githubConn.value.login : t("settings.github.disconnected")) : t("settings.github.notConnected"),
+    security: isAdmin && securityPendingRequestsCount.value > 0 ? t("settings.security.requestsBadge", { n: securityPendingRequestsCount.value }) : "",
     about: appVersionLabel(VERSION, about.value?.version ?? null),
   };
 
@@ -1148,7 +1261,25 @@ export default function SettingsView({ section = null, sub = null } = {}) {
       : id === "prompt" ? <PromptSection onDirty={setDirty} />
       : id === "voice" ? (voiceInfo.value == null ? <Skeleton label={t("settings.voice.loading")} /> : <ul class="card-list"><VoiceSettings /></ul>)
       : id === "appearance" ? <AppearanceSection theme={theme} setTheme={setTheme} />
-      : id === "notifications" ? <ul class="card-list"><NotificationsRow /><PushKindsRow /></ul>
+      : id === "notifications" ? (
+        <ul class="card-list">
+          <NotificationsRow />
+          <PushKindsRow />
+          {isAdmin && (
+            <li class="card" data-feat="FEAT-21.3">
+              <div class="set-row">
+                <div class="set-main">
+                  <div class="row-title">{t("settings.section.telegram")}</div>
+                  <div class="set-hint">{t("settings.notif.telegramHint")}</div>
+                </div>
+                <button class="access-btn" type="button" onClick={() => navigate("/settings/telegram")}>
+                  {t("settings.notif.configure")}
+                </button>
+              </div>
+            </li>
+          )}
+        </ul>
+      )
       : id === "phone" ? <PhoneSection />
       : id === "acp" ? <AcpCatalog />
       : id === "mcp" ? <McpSection />
@@ -1156,10 +1287,12 @@ export default function SettingsView({ section = null, sub = null } = {}) {
       : id === "costs" ? <CostsSection />
       : id === "git" ? <GitSection />
       : id === "github" ? <GitHubSection />
-      : id === "computer" ? <ComputerSection />
+      : id === "security" ? <SecuritySection sub={cur.sub} />
+      : id === "computer" ? <ComputerSection sub={cur.sub} />
       : id === "active" ? <ul class="card-list"><BusySessions /></ul>
       : id === "background" ? <BackgroundAgentsSection />
       : id === "users" ? <AccessSection />
+      : id === "telegram" ? <TelegramSection />
       : id === "about" ? <AboutSection />
       : null;
   }
@@ -1174,7 +1307,7 @@ export default function SettingsView({ section = null, sub = null } = {}) {
         {root}
         <div class="settings-pane" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
           {cur ? (
-            <div class="settings-section" key={cur.section + "/" + (cur.sub ?? "")} data-section={cur.section}>
+            <div class="settings-section" key={cur.section === "computer" || cur.section === "security" ? cur.section : cur.section + "/" + (cur.sub ?? "")} data-section={cur.section}>
               <header class="settings-section-head">
                 <button class="set-back" type="button" onClick={goUp} aria-label={t("settings.backTo", { title: parentTitle })}>
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"

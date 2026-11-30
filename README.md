@@ -73,11 +73,10 @@ Teleharness launches the **real local CLIs** installed on your machine (keeping 
 | Cross-CLI handoff on quota limit | **Manual & Auto-Relay** | Switch in thread | No | No | No | No | Multi-run compare |
 | Durable pipelines & schedules | **Yes (Temporal + GitHub)** | No | No | No | No | No | No |
 | Attention Board, Diff Review & Worktrees | **Yes** (dry-run conflict check) | Threads + Worktrees | Split diff + Worktrees | Session list | Git + editor | Chat + channels | Guided diff |
-| Multi-tenant OS sandbox & privacy | **MIT, 0 telemetry, OS sandbox, SAST** | MIT, telemetry on | Custom, 0 telemetry | MIT, E2E relay | AGPL-3.0 | Apache-2.0 | MIT |
-| Clients & instant tryout | **Self-hosted Web/PWA, 0-click Demo, Docker Hub/GHCR** | Web, Desktop, iOS/Android | Web, Desktop, iOS/Android | Web, Desktop, iOS/Android | Web + PTY terminal | Desktop, Web, Telegram/Lark | Web/PWA, Desktop, VS Code |
+| Multi-tenant OS sandbox & privacy | **MIT, 0 telemetry, OS sandbox + Egress Proxy + 11/11 selftest + Audit, SAST** | MIT, telemetry on | Custom, 0 telemetry | MIT, E2E relay | AGPL-3.0 | Apache-2.0 | MIT |
+| Clients & instant tryout | **Web/PWA, Web Terminal (PTY), Telegram Bridge, 0-click Demo, Docker Hub/GHCR** | Web, Desktop, iOS/Android | Web, Desktop, iOS/Android | Web, Desktop, iOS/Android | Web + PTY terminal | Desktop, Web, Telegram/Lark | Web/PWA, Desktop, VS Code |
 
-**Honest trade-offs:** `T3 Code`, `Paseo`, and `Happy` ship native iOS/Android apps (and `Happy` adds an E2E cloud relay); `CloudCLI` includes a built-in PTY terminal and file editor; `AionUi` already supports Telegram/Lark bots. Teleharness focuses on **durable Temporal workflows & schedules**, **Cross-CLI Auto-Relay**, **multi-tenant Linux/Windows OS sandboxing with zero telemetry & SAST/Scorecard CI**, and **zero-install Browser Live Demo / multi-arch Docker**.  
-**Roadmap (next bilingual OSS release):** OpenSpec Workbench + Beads, Cross-CLI MCP Control Plane, Telegram approval bridge, mobile Web Terminal (PTY), Systemd services/logs UI, and Shared Portal Security (egress proxy, memory guard, audit journal).
+**Honest trade-offs:** `T3 Code`, `Paseo`, and `Happy` ship native iOS/Android apps (and `Happy` offers an E2E cloud relay); `AionUi` also supports Lark/Feishu channels. Teleharness's edge is **durable Temporal pipelines & schedules**, **Auto-Relay across CLI subscriptions**, **OpenSpec Workbench + Cross-CLI MCP Control Plane**, **Web Terminal (PTY) + Telegram approval bridge + Systemd UI**, **multi-tenant OS sandbox with egress proxy, memory guard, 11/11 selftest & SAST CI**, and **0-click browser demo + multi-arch Docker**.
 
 ---
 
@@ -87,6 +86,9 @@ Teleharness launches the **real local CLIs** installed on your machine (keeping 
 - **Attention Board, diff review, and Plan-First:** all sessions and runs are grouped into *Waiting*, *Working*, *Done*, and *Failed* with a side preview pane, inline diff comments by line range, and read-only plan approval before files are edited.
 - **Git worktrees and cost accounting:** parallel chats work in separate git worktrees with file-overlap warnings and dry-run conflict checks. Cost tracking compares API-equivalent token spend against your flat subscriptions.
 - **Cross-CLI Relay (manual and automatic):** when a Claude or Codex quota limit hits mid-task, continue the same thread in the same folder on another CLI or fallback model. ([Details](docs/cross-cli-handoff.md))
+- **OpenSpec Workbench + Beads & Cross-CLI MCP Control Plane:** track OpenSpec changes, canonical specs, drift, and toggle `tasks.md` checklists from the UI; manage MCP servers across Claude Code, Codex, OpenCode, and ACP with drift diffing, live token budget meter, profiles, and snapshot rollbacks.
+- **Mobile Web Terminal (PTY), Telegram Bridge & Systemd Lite UI:** admin-only interactive browser shell (WebSocket + SSE fallback, mobile modifier bar), one-tap Telegram approval/question notifications with secret redaction & danger guard, and Linux systemd units/timers/journald inspection.
+- **Shared Portal Security:** fail-closed tenant OS sandbox (Linux Docker / macOS Seatbelt), host egress proxy with domain approval workflow, Memory Guard for protected instruction files, 11-probe sandbox selftest, Codex gate, and redacted audit journal.
 - **Temporal pipelines and GitHub background agents (optional):** chain Claude, Codex, Gemini (ACP), opencode, allowlisted shell commands, and human approval gates into workflows that survive restarts, resume from any step, and trigger from GitHub issues or failed CI. ([Details](docs/temporal.md))
 
 Full screen-by-screen walkthrough and feature table: **[Visual Tour (`docs/tour.md`)](docs/tour.md)**.
@@ -126,7 +128,7 @@ Checks Node, stores state in `~/.teleharness`, serves the prebuilt UI bundle (or
 <summary><b>macOS / Linux</b></summary>
 
 ```bash
-git clone --branch v2.14.1 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.19.0 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci && npm run build
 
@@ -144,7 +146,7 @@ claude setup-token                 # put token into .env as CLAUDE_CODE_OAUTH_TO
 <summary><b>Windows (PowerShell)</b></summary>
 
 ```powershell
-git clone --branch v2.14.1 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.19.0 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci; npm run build
 
@@ -165,7 +167,7 @@ node server.js                     # → http://127.0.0.1:4170/teleharness/
 <summary><b>Docker (full self-hosted stack)</b></summary>
 
 ```bash
-git clone --branch v2.14.1 https://github.com/al3x4kov/teleharness.git && cd teleharness
+git clone --branch v2.19.0 https://github.com/al3x4kov/teleharness.git && cd teleharness
 docker compose --profile selfhosted up -d --build
 docker compose --profile selfhosted logs teleharness | grep -i "admin token"
 # → http://127.0.0.1:4170/teleharness/  (Temporal UI: http://127.0.0.1:8233)

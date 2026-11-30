@@ -251,6 +251,21 @@ test("AgentPicker: пустой список — скелетон; ошибка 
   assert.ok(fetchCalls.some((c) => c.path === "/teleharness/api/agent"));
 });
 
+test("AgentPicker (BUG-338): показывает label, ищет по label и name, а в onPick передаёт идентификатор name", () => {
+  ui.store.agents.value = [
+    { name: "build", label: "Build", description: "Основной", mode: "primary" },
+    { name: "plan", label: "Plan", description: "План", mode: "primary" },
+  ];
+  const picked = [];
+  const { root } = t$.mount(ui.AgentPicker, { value: "build", onPick: (n) => picked.push(n) });
+  assert.deepEqual($$(root, ".picker-row-title").map((x) => x.textContent), ["Build", "Plan"]);
+  assert.equal($$(root, "button.picker-row")[0].getAttribute("aria-pressed"), "true");
+  t$.typeInto($(root, "input.picker-search"), "plan");
+  assert.deepEqual($$(root, ".picker-row-title").map((x) => x.textContent), ["Plan"]);
+  t$.click($$(root, "button.picker-row")[0]);
+  assert.deepEqual(picked, ["plan"]);
+});
+
 // ---- ClaudeAgentPicker -------------------------------------------------------------
 
 test("ClaudeAgentPicker: каталог не загружен → запрос /claude/agents; «Без агента» доступна до загрузки и выбирается (null)", async () => {

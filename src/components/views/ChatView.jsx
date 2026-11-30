@@ -287,6 +287,7 @@ export default function ChatView({ id }) {
               onDeleted={() => navigate(backTarget, { replace: true })}
               onRelay={() => setRelaySheet({ reason: null, resume: false })}
               onGit={() => navigate(gitHash({ sid: id }))}
+              onTerminal={me.value?.role === "admin" ? () => navigate(`/terminal?${new URLSearchParams(known?.directory ? { directory: known.directory, sid: id } : { sid: id })}`) : null}
             />
           ) : null}
         </div>

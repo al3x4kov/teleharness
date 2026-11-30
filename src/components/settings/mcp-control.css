@@ -1,0 +1,504 @@
+/* ============================================================
+   FEAT-21.2 — Cross-CLI MCP Control Plane (BRIEF-21.2).
+   Адаптив: телефон 320–430px (карточки + чипы), планшет 820px,
+   ПК 1440px (таблица 4 CLI + инспектор). Тап-цели >= 44px.
+   ============================================================ */
+
+.mcpc {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.mcpc-card {
+  background: var(--surface, var(--bg));
+  border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+  border-radius: 14px;
+  padding: 14px;
+  min-width: 0;
+}
+
+.mcpc-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mcpc-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.mcpc-sub {
+  font-size: 13px;
+  color: var(--text-2);
+  margin-top: 2px;
+}
+
+.mcpc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mcpc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mcpc-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.mcpc-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.mcpc-btn.is-primary {
+  background: var(--text);
+  color: var(--bg);
+  border-color: var(--text);
+}
+
+.mcpc-btn.is-danger {
+  border-color: color-mix(in srgb, var(--error) 65%, transparent);
+  color: var(--error);
+}
+
+.mcpc-btn.is-sm {
+  min-height: 40px;
+  padding: 0 11px;
+  font-size: 12.5px;
+}
+
+/* Профили (Working Sets) */
+.mcpc-profiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.mcpc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--r-pill, 999px);
+  border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.mcpc-chip.is-active {
+  background: var(--text);
+  color: var(--bg);
+  border-color: var(--text);
+}
+
+/* Бюджет контекста (токены) */
+.mcpc-budget {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mcpc-budget-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13.5px;
+}
+
+.mcpc-budget-val {
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.mcpc-budget-val.is-ok { color: var(--success); }
+.mcpc-budget-val.is-warn { color: var(--warning); }
+.mcpc-budget-val.is-danger { color: var(--error); }
+
+.mcpc-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border) 55%, transparent);
+  overflow: hidden;
+}
+
+.mcpc-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
+.mcpc-bar-fill.is-ok { background: var(--success); }
+.mcpc-bar-fill.is-warn { background: var(--warning); }
+.mcpc-bar-fill.is-danger { background: var(--error); }
+
+/* Предупреждения / баннеры */
+.mcpc-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.mcpc-banner.is-danger {
+  background: color-mix(in srgb, var(--error) 10%, var(--bg));
+  border: 1px solid color-mix(in srgb, var(--error) 45%, transparent);
+  color: var(--text);
+}
+
+.mcpc-banner.is-warn {
+  background: color-mix(in srgb, var(--warning) 12%, var(--bg));
+  border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent);
+  color: var(--text);
+}
+
+.mcpc-banner.is-ok {
+  background: color-mix(in srgb, var(--success) 10%, var(--bg));
+  border: 1px solid color-mix(in srgb, var(--success) 45%, transparent);
+  color: var(--text);
+}
+
+/* Статус 4 CLI-адаптеров */
+.mcpc-adapters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.mcpc-adapter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  background: var(--bg);
+  min-width: 0;
+}
+
+.mcpc-adapter.is-bad {
+  border-color: color-mix(in srgb, var(--error) 65%, transparent);
+}
+
+.mcpc-adapter-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.mcpc-adapter-meta {
+  font-size: 12px;
+  color: var(--text-2);
+  word-break: break-word;
+}
+
+/* Список / матрица серверов */
+.mcpc-server-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mcpc-srv {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  background: var(--bg);
+  min-width: 0;
+}
+
+.mcpc-srv.is-drift {
+  border-color: color-mix(in srgb, var(--warning) 65%, transparent);
+}
+
+.mcpc-srv-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mcpc-srv-id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mcpc-srv-name {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.mcpc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  color: var(--text-2);
+}
+
+.mcpc-badge.is-warn {
+  background: color-mix(in srgb, var(--warning) 16%, transparent);
+  border-color: color-mix(in srgb, var(--warning) 55%, transparent);
+  color: var(--text);
+}
+
+.mcpc-badge.is-ok {
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+  border-color: color-mix(in srgb, var(--success) 45%, transparent);
+  color: var(--text);
+}
+
+.mcpc-badge.is-bad {
+  background: color-mix(in srgb, var(--error) 14%, transparent);
+  border-color: color-mix(in srgb, var(--error) 50%, transparent);
+  color: var(--error);
+}
+
+.mcpc-cli-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (min-width: 640px) {
+  .mcpc-cli-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.mcpc-cli-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  background: var(--surface, var(--bg));
+  color: var(--text);
+  font-size: 12.5px;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.mcpc-cli-toggle.is-on {
+  border-color: color-mix(in srgb, var(--success) 60%, transparent);
+  background: color-mix(in srgb, var(--success) 10%, var(--bg));
+}
+
+.mcpc-cli-toggle.is-off {
+  opacity: 0.78;
+}
+
+.mcpc-cli-toggle.is-missing {
+  border-style: dashed;
+  color: var(--text-2);
+}
+
+.mcpc-cli-toggle:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.mcpc-drift-note {
+  font-size: 12.5px;
+  color: var(--text-2);
+  background: color-mix(in srgb, var(--warning) 8%, var(--bg));
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+
+.mcpc-probe-box {
+  font-size: 12.5px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  background: var(--surface, var(--bg));
+}
+
+.mcpc-tools {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  max-height: 160px;
+  overflow-y: auto;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+/* Модалки (diff / редактор / снимки) */
+.mcpc-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+}
+
+@media (min-width: 640px) {
+  .mcpc-modal-backdrop {
+    align-items: center;
+    padding: 20px;
+  }
+}
+
+.mcpc-modal {
+  width: 100%;
+  max-width: 600px;
+  max-height: 88vh;
+  overflow-y: auto;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 16px 16px 0 0;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+@media (min-width: 640px) {
+  .mcpc-modal {
+    border-radius: 16px;
+  }
+}
+
+.mcpc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mcpc-field label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.mcpc-input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
+  background: var(--surface, var(--bg));
+  color: var(--text);
+  font-size: 14px;
+  font-family: inherit;
+}
+
+.mcpc-input.is-mono {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.mcpc-kv-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto;
+  gap: 6px;
+  align-items: center;
+}
+
+@media (max-width: 480px) {
+  .mcpc-kv-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.mcpc-diff-pre {
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface, var(--bg));
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Бейдж бюджета токенов в RightPanel */
+.rp-mcp-budget {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  min-height: 36px;
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  background: var(--surface, var(--bg));
+  color: var(--text);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rp-mcp-budget.is-warn {
+  border-color: color-mix(in srgb, var(--warning) 60%, transparent);
+  background: color-mix(in srgb, var(--warning) 10%, var(--bg));
+}
+
+.rp-mcp-budget.is-danger {
+  border-color: color-mix(in srgb, var(--error) 65%, transparent);
+  background: color-mix(in srgb, var(--error) 12%, var(--bg));
+}
+
+.rp-mcp-budget-val {
+  font-family: var(--font-mono);
+  font-weight: 600;
+}

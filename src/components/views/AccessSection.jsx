@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import { admin, me, providerCfg, rotateOwnToken } from "../../lib/store.js";
 import { copyText } from "../../lib/clipboard.js";
+import { fetchCodexCheck } from "../../lib/security-client.js";
 import { locale, t } from "../../lib/i18n.js";
 import { Glyph, useModalFocus } from "../Pickers.jsx";
 import "../views.css";
@@ -33,6 +34,7 @@ export function actionErrorText(err) {
   if (err?.status === 429) return t("access.err.429");
   if (err?.status === 400) return t("access.err.400");
   if (err?.status === 404) return t("access.err.404");
+  if (err?.status === 409) return err?.body?.error || t("access.err.409");
   return t("access.err.other");
 }
 
@@ -213,7 +215,7 @@ const ACTION_GLYPH = { toggle: "power", regen: "key", delete: "trash", claude: "
 // «Перевыпустить токен» (not a copy icon — the old token cannot be copied,
 // only replaced), «Удалить». First tap arms: the button says «Да, …», a
 // consequences block with «Отмена» appears and the other buttons lock.
-function UserCard({ u, mine, armed, onArm, onRegen, onToggle, onDelete, onClaude, onCodex, onAcp, codexOn = false, acpOn = false, onSelfToken, busy }) {
+function UserCard({ u, mine, armed, onArm, onRegen, onToggle, onDelete, onClaude, onCodex, onAcp, codexOn = false, codexGate = null, acpOn = false, onSelfToken, busy }) {
   const isArmed = armed?.id === u.id;
   const arm = (kind) => onArm({ id: u.id, kind });
   const exec = (kind) =>
@@ -226,6 +228,8 @@ function UserCard({ u, mine, armed, onArm, onRegen, onToggle, onDelete, onClaude
             : onDelete(u);
   const confirm = isArmed ? confirmText(armed.kind, u) : null;
   const confirmId = `acct-confirm-${u.id}`;
+  const codexEnabledForUser = enginesOfUser(u).includes("codex");
+  const codexBlocked = !codexEnabledForUser && codexGate != null && codexGate.allowed === false;
   const actionBtn = (kind) => {
     const armedNow = isArmed && armed.kind === kind;
     const labelFn = Object.hasOwn(ACTION_LABEL, kind) ? ACTION_LABEL[kind] : null;
@@ -236,7 +240,8 @@ function UserCard({ u, mine, armed, onArm, onRegen, onToggle, onDelete, onClaude
       <button
         class={"access-btn" + (danger ? " is-danger" : "") + armedCls}
         type="button"
-        disabled={busy === u.id || (isArmed && !armedNow)}
+        disabled={busy === u.id || (isArmed && !armedNow) || (kind === "codex" && codexBlocked)}
+        title={kind === "codex" && codexBlocked ? (codexGate.reason || t("access.codexBlockedTitle")) : undefined}
         aria-describedby={armedNow ? confirmId : undefined}
         onClick={() => (armedNow ? exec(kind) : arm(kind))}
       >
@@ -276,6 +281,12 @@ function UserCard({ u, mine, armed, onArm, onRegen, onToggle, onDelete, onClaude
                 {mine && actionBtn("self")}
                 {u.role !== "admin" && actionBtn("delete")}
               </div>
+              {u.role !== "admin" && codexOn && codexBlocked && (
+                <div class="access-meta" role="status">
+                  {t("access.codexBlocked", { reason: codexGate.reason || t("access.codexNeedCheck") })}{" "}
+                  <a href="#/settings/security/codex">{t("access.codexCheckLink")}</a>
+                </div>
+              )}
               {confirm && (
                 <div class={"acct-confirm" + (confirm.tone === "warn" ? " is-warn" : "")} id={confirmId} role="status">
                   <Glyph name="alert" size={16} />
@@ -303,7 +314,8 @@ export default function AccessSection() {
   const [armed, setArmed] = useState(null); // {id, kind} — two-tap confirm
   const [busy, setBusy] = useState(null); // user id with an in-flight action
   const [actErr, setActErr] = useState("");
-  const [delNote, setDelNote] = useState(null); // deleteWarningsText() of the last delete
+  const [delNote, setDelNote] = useState(null);
+  const [codexGate, setCodexGate] = useState(null); // deleteWarningsText() of the last delete
 
   const refresh = async () => {
     try {
@@ -317,6 +329,7 @@ export default function AccessSection() {
 
   useEffect(() => {
     refresh();
+    fetchCodexCheck().then((r) => setCodexGate(r?.gate ?? null)).catch(() => {});
   }, []);
 
   const arm = (next) =>
@@ -480,6 +493,7 @@ export default function AccessSection() {
               onCodex={toggleCodex}
               onAcp={toggleAcp}
               codexOn={codexOn}
+              codexGate={codexGate}
               acpOn={acpOn}
               onSelfToken={selfToken}
               busy={busy}

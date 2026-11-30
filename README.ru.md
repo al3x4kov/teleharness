@@ -42,7 +42,7 @@
 
 **1. Живое демо прямо в браузере (0 секунд, без установки):**
 
-👉 **[Открыть живое демо Teleharness](https://al3x4kov.github.io/teleharness/demo/?lang=ru)** — интерактивная песочница настоящего интерфейса (чаты, Доска внимания, ревью диффов, Worktrees, расходы, пайпы Temporal).
+👉 **[Открыть живое демо Teleharness](https://al3x4kov.github.io/teleharness/demo/?lang=ru)** — интерактивная песочница настоящего интерфейса v2.19.0 (чаты, Доска внимания, OpenSpec Workbench, MCP Control Plane, Telegram-мост, виртуальный Web-терминал PTY, Systemd UI, Security Sandbox, ревью диффов, Worktrees, расходы, пайпы Temporal).
 
 **2. Node.js ≥ 22:**
 ```bash
@@ -73,11 +73,10 @@ Teleharness запускает **настоящие локальные CLI** (с
 | Передача другому CLI при лимите | **Ручной и Авто-Relay** | Смена в треде | Нет | Нет | Нет | Нет | Сравнение прогонов |
 | Устойчивые пайпы и расписания | **Да (Temporal + GitHub)** | Нет | Нет | Нет | Нет | Нет | Нет |
 | Доска внимания, ревью диффов, Worktrees | **Да** (dry-run конфликтов) | Треды + Worktrees | Split diff + Worktrees | Список сессий | Git + редактор | Чаты + каналы | Guided diff |
-| Multi-tenant OS-песочница и приватность | **MIT, 0 телеметрии, OS-sandbox, SAST** | MIT, телеметрия вкл. | Custom, 0 телеметрии | MIT, E2E-relay | AGPL-3.0 | Apache-2.0 | MIT |
-| Клиенты и быстрый запуск | **Self-hosted Web/PWA, 0-click Демо, Docker Hub/GHCR** | Web, Desktop, iOS/Android | Web, Desktop, iOS/Android | Web, Desktop, iOS/Android | Web + PTY-терминал | Desktop, Web, Telegram/Lark | Web/PWA, Desktop, VS Code |
+| Multi-tenant OS-песочница и приватность | **MIT, 0 телеметрии, OS-sandbox + Egress-прокси + 11/11 selftest + аудит, SAST** | MIT, телеметрия вкл. | Custom, 0 телеметрии | MIT, E2E-relay | AGPL-3.0 | Apache-2.0 | MIT |
+| Клиенты и быстрый запуск | **Web/PWA, Web-терминал (PTY), Telegram-мост, 0-click Демо, Docker Hub/GHCR** | Web, Desktop, iOS/Android | Web, Desktop, iOS/Android | Web, Desktop, iOS/Android | Web + PTY-терминал | Desktop, Web, Telegram/Lark | Web/PWA, Desktop, VS Code |
 
-**Честные компромиссы:** у `T3 Code`, `Paseo` и `Happy` есть нативные iOS/Android-приложения (а у `Happy` — E2E облачный relay); у `CloudCLI` — встроенный PTY-терминал и редактор файлов; у `AionUi` — Telegram/Lark-боты. Сильные стороны Teleharness — **устойчивые пайпы и расписания на Temporal**, **Авто-Relay между подписками**, **multi-tenant OS-песочница без телеметрии с SAST/Scorecard CI** и **живое демо в браузере в 0 кликов + multi-arch Docker**.  
-**Roadmap (следующий двуязычный OSS-релиз):** OpenSpec Workbench + Beads, Cross-CLI MCP Control Plane, Telegram-мост, мобильный Web-терминал (PTY), Systemd Lite UI и Shared Portal Security (egress-прокси, защита памяти и аудит-журнал).
+**Честные компромиссы:** у `T3 Code`, `Paseo` и `Happy` есть нативные iOS/Android-приложения (а у `Happy` — E2E облачный relay); у `AionUi` дополнительно есть каналы Lark/Feishu. Сильные стороны Teleharness — **устойчивые пайпы и расписания на Temporal**, **Авто-Relay между подписками**, **OpenSpec Workbench + Cross-CLI MCP Control Plane**, **Web-терминал (PTY) + Telegram-мост + Systemd UI**, **multi-tenant OS-песочница с egress-прокси, защитой памяти, selftest 11/11 и SAST CI**, а также **живое демо в браузере в 0 кликов + multi-arch Docker**.
 
 ---
 
@@ -87,6 +86,9 @@ Teleharness запускает **настоящие локальные CLI** (с
 - **Доска внимания, ревью диффов и Plan-First:** все чаты и запуски разложены по колонкам *Ждут вас*, *В работе*, *Готово* и *Ошибки* с боковым превью, инлайн-комментариями по строкам диффа и подтверждением плана до правки файлов.
 - **Git worktrees и учёт расходов:** параллельные чаты работают в отдельных ветках с предупреждением о пересечении файлов и dry-run проверкой конфликтов. Учёт расходов сравнивает API-эквивалент токенов с ценой подписок.
 - **Передача чата между CLI (Relay и Авто-Relay):** когда у Claude или Codex заканчивается квота посреди задачи, чат продолжается в той же папке на другом CLI или резервной модели. ([Подробнее](docs/cross-cli-handoff.md))
+- **OpenSpec Workbench + Beads и Cross-CLI MCP Control Plane:** ведение изменений OpenSpec, канонических спек, контроль дрейфа и кликабельные чеклисты `tasks.md` прямо в UI; единое управление MCP-серверами между Claude Code, Codex, OpenCode и ACP с подсчётом бюджета токенов, профилями и откатом снимков.
+- **Мобильный Web-терминал (PTY), Telegram-мост и Systemd Lite UI:** интерактивный shell в браузере (WebSocket + SSE-фоллбэк, мобильная панель Ctrl/Esc/Tab), уведомления и подтверждения в Telegram с маскировкой секретов и защитой от опасных команд, а также просмотр юнитов, таймеров и journald на Linux.
+- **Shared Portal Security:** fail-closed песочница команд (Linux Docker / macOS Seatbelt), egress-прокси с заявками на домены, Memory Guard для защищённых файлов, самопроверка песочницы 11/11, гейт Codex и аудит-журнал.
 - **Пайпы на Temporal и фоновые агенты GitHub (опционально):** цепочки из Claude, Codex, Gemini (ACP), opencode, allowlist-команд и ручных подтверждений, которые переживают рестарт, продолжаются с любого шага и запускаются по GitHub Issues или упавшему CI. ([Подробнее](docs/temporal.md))
 
 Все экраны, анимации и полная таблица возможностей: **[Визуальный тур (`docs/tour.ru.md`)](docs/tour.ru.md)**.
@@ -126,7 +128,7 @@ npx teleharness                                # → http://127.0.0.1:4180/teleh
 <summary><b>macOS / Linux</b></summary>
 
 ```bash
-git clone --branch v2.14.1 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.19.0 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci && npm run build
 
@@ -144,7 +146,7 @@ claude setup-token                 # прописать токен в .env ка�
 <summary><b>Windows (PowerShell)</b></summary>
 
 ```powershell
-git clone --branch v2.14.1 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.19.0 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci; npm run build
 
@@ -165,7 +167,7 @@ node server.js                     # → http://127.0.0.1:4170/teleharness/
 <summary><b>Docker (полный self-hosted стек)</b></summary>
 
 ```bash
-git clone --branch v2.14.1 https://github.com/al3x4kov/teleharness.git && cd teleharness
+git clone --branch v2.19.0 https://github.com/al3x4kov/teleharness.git && cd teleharness
 docker compose --profile selfhosted up -d --build
 docker compose --profile selfhosted logs teleharness | grep -i "admin token"
 # → http://127.0.0.1:4170/teleharness/  (Temporal UI: http://127.0.0.1:8233)

@@ -22,7 +22,7 @@ docker run --rm -p 4180:4180 al3x4kov/teleharness
 Или через Docker Compose:
 
 ```bash
-git clone --depth 1 --branch v2.14.1 https://github.com/al3x4kov/teleharness.git
+git clone --depth 1 --branch v2.19.0 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 docker compose up
 ```
@@ -36,7 +36,7 @@ docker compose up
 Запуск на готовых multi-arch образах из Docker Hub (флаг `--build` нужен только для локальной сборки или с `INSTALL_RENDER=1`):
 
 ```bash
-git clone --depth 1 --branch v2.14.1 https://github.com/al3x4kov/teleharness.git
+git clone --depth 1 --branch v2.19.0 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 docker compose --profile selfhosted up -d
 docker compose --profile selfhosted logs teleharness | grep "Admin token"
@@ -62,11 +62,11 @@ docker compose --profile selfhosted logs teleharness | grep "Admin token"
 
 | Образ | Таргет | Базовый образ | Теги |
 |---|---|---|---|
-| `al3x4kov/teleharness` | `lite` (по умолчанию) | `node:22-trixie-slim` | `latest`, `2.14.1`, `2.14`, `lite`, `2.14.1-lite` |
-| `al3x4kov/teleharness` | `full` | `node:22-trixie-slim` | `full`, `2.14.1-full`, `2.14-full` |
-| `al3x4kov/teleharness-opencode` | `opencode` | `node:22-trixie-slim` | `latest`, `2.14.1`, `2.14` |
-| `al3x4kov/teleharness-temporal` | `temporal-server` | `debian:trixie-slim` | `latest`, `2.14.1`, `2.14` |
-| `al3x4kov/teleharness-temporal-worker` | `temporal-worker` | `python:3.12-slim-trixie` | `latest`, `2.14.1`, `2.14` |
+| `al3x4kov/teleharness` | `lite` (по умолчанию) | `node:22-trixie-slim` | `latest`, `2.19.0`, `2.14`, `lite`, `2.19.0-lite` |
+| `al3x4kov/teleharness` | `full` | `node:22-trixie-slim` | `full`, `2.19.0-full`, `2.14-full` |
+| `al3x4kov/teleharness-opencode` | `opencode` | `node:22-trixie-slim` | `latest`, `2.19.0`, `2.14` |
+| `al3x4kov/teleharness-temporal` | `temporal-server` | `debian:trixie-slim` | `latest`, `2.19.0`, `2.14` |
+| `al3x4kov/teleharness-temporal-worker` | `temporal-worker` | `python:3.12-slim-trixie` | `latest`, `2.19.0`, `2.14` |
 
 Чтобы тянуть весь стек Compose из GHCR вместо Docker Hub, задайте `TELEHARNESS_IMAGE_REGISTRY`:
 

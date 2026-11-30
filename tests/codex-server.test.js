@@ -6,7 +6,7 @@
 // Run: node --test tests/codex-server.test.js
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { spawnPortal } from "./helpers/spawn-server.mjs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -18,6 +18,10 @@ const FIXTURE = path.join(ROOT, "tests", "fixtures", "claude-fake.mjs");
 const HOME = mkdtempSync(path.join(tmpdir(), "teleharness-codex-srv-home-"));
 const DATA = mkdtempSync(path.join(tmpdir(), "teleharness-codex-srv-data-"));
 const ADMIN_TOKEN = "x".repeat(20) + "-codex-srv-test-" + "7".repeat(24);
+// FEAT-20.5: open the Codex tenant gate for this enablement test (closed gate is tested separately in security-server.test.js)
+mkdirSync(path.join(DATA, "security"), { recursive: true });
+writeFileSync(path.join(DATA, "security", "selftest.json"), JSON.stringify({ ok: true, passed: 11, total: 11, ranAt: Date.now(), engine: "linux-docker", probes: [] }));
+writeFileSync(path.join(DATA, "security", "codex-check.json"), JSON.stringify({ ok: true, version: "0.169.0", ranAt: Date.now(), code: "ok" }));
 writeFileSync(path.join(DATA, "codex-models.json"), JSON.stringify({ models: [{ id: "gpt-6.1-sol", displayName: "GPT-6.1-Sol", isDefault: true }, { id: "gpt-6-astra", displayName: "GPT-6-Astra" }] }));
 
 const http = await import("node:http");

@@ -148,3 +148,41 @@ test("/ ISSUE-010: все 13 недостающих SPA-маршрутов в TE
   }
 });
 
+
+test("v2.19.0 demo routes: Specs, MCP Control, Telegram, Terminal, Systemd, Security return 200 JSON", async () => {
+  const routes = [
+    ["GET", "/teleharness/api/specs/overview"],
+    ["GET", "/teleharness/api/specs?directory=%2Fhome%2Fdemo%2Fapp"],
+    ["GET", "/teleharness/api/specs/change/oauth-pkce-refresh?directory=%2Fhome%2Fdemo%2Fapp"],
+    ["PATCH", "/teleharness/api/specs/change/oauth-pkce-refresh/tasks?directory=%2Fhome%2Fdemo%2Fapp", { line: 7, checked: true, sha256: "demo" }],
+    ["GET", "/teleharness/api/specs/spec/auth-session?directory=%2Fhome%2Fdemo%2Fapp"],
+    ["GET", "/teleharness/api/beads?directory=%2Fhome%2Fdemo%2Fapp"],
+    ["GET", "/teleharness/api/mcp/control/state"],
+    ["POST", "/teleharness/api/mcp/control/probe", { name: "github" }],
+    ["GET", "/teleharness/api/mcp/control/profiles"],
+    ["GET", "/teleharness/api/mcp/control/backups"],
+    ["GET", "/teleharness/api/telegram/status"],
+    ["POST", "/teleharness/api/telegram/pair-code", {}],
+    ["POST", "/teleharness/api/telegram/test", {}],
+    ["GET", "/teleharness/api/terminal/status"],
+    ["GET", "/teleharness/api/terminal/sessions"],
+    ["POST", "/teleharness/api/terminal/sessions/term_demo_1/ticket", {}],
+    ["POST", "/teleharness/api/terminal/sessions/term_demo_1/input", { data: "help\r" }],
+    ["GET", "/teleharness/api/host/systemd/status"],
+    ["GET", "/teleharness/api/host/systemd/units"],
+    ["GET", "/teleharness/api/host/systemd/timers"],
+    ["GET", "/teleharness/api/host/systemd/journal?unit=teleharness-web.service"],
+    ["GET", "/teleharness/api/admin/security/overview"],
+    ["GET", "/teleharness/api/admin/security/requests"],
+    ["GET", "/teleharness/api/admin/security/journal"],
+    ["GET", "/teleharness/api/admin/security/codex-check"],
+    ["POST", "/teleharness/api/admin/security/selftest", {}],
+    ["GET", "/teleharness/api/security/overview"],
+  ];
+  for (const [method, url, body] of routes) {
+    const r = await callMock(method, url, body ?? null);
+    assert.equal(r.handled, true, `${method} ${url} must be handled`);
+    assert.equal(r.status, 200, `${method} ${url} must return 200, got ${r.status}`);
+    assert.notEqual(r.json, null, `${method} ${url} must return valid JSON`);
+  }
+});

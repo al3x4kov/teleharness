@@ -1,0 +1,451 @@
+/* FEAT-21.5: Systemd + Timers + Journald Lite UI внутри Настройки → Компьютер.
+   Токены темы из app.css; тап-цели >= 44px; 0px горизонтального overflow на 320px. */
+
+.sd-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: var(--surface-2, rgba(127, 127, 127, 0.1));
+  border: 1px solid var(--border);
+}
+
+.sd-tab {
+  min-height: 44px;
+  padding: 8px 6px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.sd-tab:hover {
+  color: var(--text);
+}
+
+.sd-tab.is-active {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.sd-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--danger, #c62828);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.sd-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.sd-banner {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sd-banner.is-danger {
+  border-color: rgba(210, 56, 56, 0.45);
+  background: rgba(210, 56, 56, 0.08);
+}
+
+.sd-banner.is-warn {
+  border-color: rgba(217, 130, 43, 0.45);
+  background: rgba(217, 130, 43, 0.1);
+}
+
+.sd-banner-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sd-banner-title {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.sd-banner-text {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-2);
+  line-height: 1.45;
+}
+
+.sd-code-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sd-cmd {
+  flex: 1 1 200px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface-2, rgba(127, 127, 127, 0.12));
+  border: 1px solid var(--border);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+  color: var(--text);
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.sd-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sd-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--surface-2, rgba(127, 127, 127, 0.12));
+  color: var(--text-2);
+  border: 1px solid var(--border);
+}
+
+.sd-group-title {
+  margin: 4px 2px 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.sd-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sd-card {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sd-card.is-failed {
+  border-color: rgba(210, 56, 56, 0.45);
+}
+
+.sd-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.sd-unit-info {
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.sd-unit-name {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.sd-unit-desc {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--text-2);
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.sd-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sd-status.is-ok {
+  background: rgba(34, 150, 82, 0.14);
+  color: var(--ok, #1b8a4b);
+}
+
+.sd-status.is-fail {
+  background: rgba(210, 56, 56, 0.15);
+  color: var(--danger, #c62828);
+}
+
+.sd-status.is-idle {
+  background: var(--surface-2, rgba(127, 127, 127, 0.14));
+  color: var(--text-2);
+}
+
+.sd-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.sd-shield {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--text-2);
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--surface-2, rgba(127, 127, 127, 0.1));
+}
+
+.sd-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sd-btn {
+  min-height: 44px;
+  padding: 0 13px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.sd-btn:hover:not(:disabled) {
+  background: var(--surface-2, rgba(127, 127, 127, 0.1));
+}
+
+.sd-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.sd-btn.is-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.sd-btn.is-danger {
+  border-color: rgba(210, 56, 56, 0.45);
+  color: var(--danger, #c62828);
+}
+
+.sd-btn.is-live {
+  background: rgba(34, 150, 82, 0.15);
+  border-color: rgba(34, 150, 82, 0.45);
+  color: var(--ok, #1b8a4b);
+}
+
+.sd-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.sd-select,
+.sd-input {
+  min-height: 44px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.sd-select {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.sd-input {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+
+.sd-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sd-pill {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.sd-pill.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.sd-log-box {
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: #111318;
+  color: #e6eaf2;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+  line-height: 1.5;
+  max-height: 440px;
+  overflow: auto;
+  padding: 10px 12px;
+}
+
+.sd-log-line {
+  white-space: pre;
+  padding: 1px 0;
+}
+
+.sd-log-box.is-wrap .sd-log-line {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.sd-log-line.is-err {
+  color: #ff8a80;
+}
+
+.sd-log-line.is-warn {
+  color: #ffd180;
+}
+
+.sd-redacted {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(255, 193, 7, 0.22);
+  color: #ffe082;
+  font-weight: 600;
+}
+
+.sd-empty {
+  padding: 18px 14px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-2);
+  border-radius: 12px;
+  border: 1px dashed var(--border);
+}
+
+.sd-tag-stack {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-family: var(--font-sans, system-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(99, 102, 241, 0.14);
+  color: var(--accent);
+  vertical-align: middle;
+}
+
+@media (max-width: 420px) {
+  .sd-tab {
+    font-size: 12px;
+    padding: 6px 4px;
+    gap: 3px;
+  }
+}
+
+@media (max-width: 360px) {
+  .sd-tab {
+    font-size: 11px;
+    padding: 6px 2px;
+    gap: 2px;
+  }
+  .sd-tab-badge {
+    min-width: 15px;
+    height: 15px;
+    font-size: 10px;
+    padding: 0 4px;
+  }
+}

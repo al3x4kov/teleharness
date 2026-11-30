@@ -1,0 +1,43 @@
+;; FEAT-20.5: macOS Seatbelt sandbox profile for tenant commands when Docker is unavailable.
+;; Parameters supplied via `sandbox-exec -f tenant.sb -D TENANT_HOME=... -D TMP_DIR=...`:
+;;   TENANT_HOME — absolute realpath of the tenant's workspace
+;;   TMP_DIR     — dedicated per-command temporary directory
+(version 1)
+(deny default)
+
+;; Process lifecycle & basic signals within sandbox
+(allow process-fork)
+(allow process-exec)
+(allow signal (target self))
+(allow sysctl-read)
+(allow mach-lookup (global-name "com.apple.system.logger"))
+
+;; Read-only access to OS binaries and runtime libraries
+(allow file-read*
+  (subpath "/bin")
+  (subpath "/sbin")
+  (subpath "/usr/bin")
+  (subpath "/usr/lib")
+  (subpath "/usr/share")
+  (subpath "/usr/local/bin")
+  (subpath "/usr/local/lib")
+  (subpath "/opt/homebrew")
+  (subpath "/System/Library")
+  (subpath "/Library/Frameworks")
+  (literal "/dev/null")
+  (literal "/dev/zero")
+  (literal "/dev/urandom")
+  (literal "/dev/random")
+  (literal "/dev/tty")
+  (literal "/etc")
+  (literal "/private/etc/hosts")
+  (literal "/private/etc/ssl")
+  (subpath "/private/etc/ssl"))
+
+;; Read/write ONLY inside the tenant's own directory and per-command tmp
+(allow file-read* file-write*
+  (subpath (param "TENANT_HOME"))
+  (subpath (param "TMP_DIR")))
+
+;; Explicitly deny network access by default (no direct host/LAN/metadata access)
+(deny network*)

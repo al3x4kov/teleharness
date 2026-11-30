@@ -151,6 +151,20 @@ test("normalizeAgents drops hidden and service agents, dedupes by name", () => {
   assert.deepEqual(normalizeAgents([{ name: "x", mode: "primary", hidden: true }]), []);
 });
 
+test("normalizeAgents (BUG-338): filters service agents case-insensitively and preserves distinct label", () => {
+  const list = normalizeAgents([
+    { id: "build", name: "build", label: "Build", description: "Default", mode: "primary", hidden: false },
+    { id: "plan", name: "plan", label: "plan", description: "Planner", mode: "primary", hidden: false },
+    { name: "Compaction", mode: "primary", hidden: false },
+    { name: "SUMMARY", mode: "primary", hidden: false },
+    { name: "Title", mode: "primary", hidden: false },
+  ]);
+  assert.deepEqual(list, [
+    { name: "build", label: "Build", description: "Default", mode: "primary" },
+    { name: "plan", description: "Planner", mode: "primary" },
+  ]);
+});
+
 test("upsertPart appends new parts and replaces by id in place, without mutating", () => {
   let msg = makeMessage({ id: "msg_1" }, []);
   msg = upsertPart(msg, { id: "prt_a", type: "text", text: "hi" });

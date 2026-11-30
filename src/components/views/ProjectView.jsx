@@ -8,7 +8,7 @@
 import { useState } from "preact/hooks";
 import "../views.css";
 import {
-  busyMap, createAndOpen, deleteChat, explainApiError, removeUserProject, renameSession, agents, sessions, setNotice, userProjects,
+  busyMap, createAndOpen, deleteChat, explainApiError, removeUserProject, renameSession, agents, sessions, setNotice, userProjects, me
 } from "../../lib/store.js";
 import { dirBasename, groupSessionsByDate, isPipelineStepSession, isSubagentSession, projectDisplayName } from "../../lib/normalize.js";
 import { navigate } from "../../lib/router.js";
@@ -92,6 +92,27 @@ export default function ProjectView({ id }) {
       {dir && (
         <button class="gbtn git-open" type="button" data-feat="FEAT-20.7" onClick={() => navigate(`/worktrees?${new URLSearchParams({ directory: dir })}`)}>
           <BranchIcon /> {t("project.worktrees")}
+        </button>
+      )}
+      {/* FEAT-21.1: OpenSpec Workbench + Beads */}
+      {dir && (
+        <button class="gbtn git-open" type="button" data-feat="FEAT-21.1" onClick={() => navigate(`/specs?${new URLSearchParams({ directory: dir })}`)}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+            <rect x="9" y="3" width="6" height="4" rx="1" />
+            <path d="m9 14 2 2 4-4" />
+          </svg>{" "}
+          {t("project.specs")}
+        </button>
+      )}
+      {/* FEAT-21.4: admin-only web terminal in project folder */}
+      {dir && me.value?.role === "admin" && (
+        <button class="gbtn git-open" type="button" data-feat="FEAT-21.4" onClick={() => navigate(`/terminal?${new URLSearchParams({ directory: dir })}`)}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m4 17 6-6-6-6" />
+            <path d="M12 19h8" />
+          </svg>{" "}
+          {t("project.terminal")}
         </button>
       )}
       {dir && <ProjectCost dir={dir} />}

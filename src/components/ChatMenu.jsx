@@ -59,7 +59,7 @@ const GitIcon = () => (
   </svg>
 );
 
-export function menuItems({ pinned = false, empty = false, offline = false, pinning = false, relay = false, running = false, git = false } = {}) {
+export function menuItems({ pinned = false, empty = false, offline = false, pinning = false, relay = false, running = false, git = false, terminal = false } = {}) {
   const off = offline ? t("chatMenu.offline") : null;
   return [
     {
@@ -73,6 +73,7 @@ export function menuItems({ pinned = false, empty = false, offline = false, pinn
     ...(relay ? [{ id: "relay", label: t("relay.title"), note: off ?? (empty ? t("chatMenu.sendFirst") : running ? t("chatMenu.waitTurn") : null), disabled: offline || empty || running }] : []),
     // «⋯ → Git»: the git screen of the chat folder (a folder outside git says so on the screen)
     ...(git ? [{ id: "git", label: t("chatMenu.git"), note: off, disabled: offline }] : []),
+    ...(terminal ? [{ id: "terminal", label: t("chatMenu.terminal"), note: off, disabled: offline }] : []),
     { id: "delete", label: t("common.delete"), note: off, disabled: offline, danger: true },
   ];
 }
@@ -88,7 +89,7 @@ export function menuPlacement(rect, { vw, vh, width = 248, height = 168, gap = 6
   return { left, top, width: w };
 }
 
-export default function ChatMenu({ sessionId, busy = null, empty = false, variant = "header", onDeleted = null, onRelay = null, onGit = null }) {
+export default function ChatMenu({ sessionId, busy = null, empty = false, variant = "header", onDeleted = null, onRelay = null, onGit = null, onTerminal = null }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState(null);
   const [renaming, setRenaming] = useState(false);
@@ -100,7 +101,7 @@ export default function ChatMenu({ sessionId, busy = null, empty = false, varian
   const pinned = pins.value.includes(sessionId);
   const running = busy ?? !!busyMap.value[sessionId];
   const offline = isOffline();
-  const items = menuItems({ pinned, empty, offline, pinning: pinBusy.value === sessionId, relay: typeof onRelay === "function", running, git: typeof onGit === "function" });
+  const items = menuItems({ pinned, empty, offline, pinning: pinBusy.value === sessionId, relay: typeof onRelay === "function", running, git: typeof onGit === "function", terminal: typeof onTerminal === "function" });
 
   const close = (focusBtn = true) => {
     setOpen(false);
@@ -172,6 +173,7 @@ export default function ChatMenu({ sessionId, busy = null, empty = false, varian
     else if (it.id === "rename") setRenaming(true);
     else if (it.id === "relay") onRelay?.(sessionId);
     else if (it.id === "git") onGit?.(sessionId);
+    else if (it.id === "terminal") onTerminal?.(sessionId);
     else if (it.id === "delete") {
       // FEAT-20.7: чат с рабочей копией — диалог о несохранённой работе копии
       setDeleting("ask");

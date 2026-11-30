@@ -110,4 +110,9 @@ export function fmtNumber(n, opts) {
   return Number(n).toLocaleString(locale(), opts);
 }
 
+// Inline bilingual helper for feature views (reads lang.value signal reactively).
+export function L(en, ru) {
+  return lang.value === "ru" ? ru : en;
+}
+
 export const DICTIONARIES = DICTS;

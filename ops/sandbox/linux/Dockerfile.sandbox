@@ -1,0 +1,36 @@
+# Teleharness tenant command sandbox image (FEAT-20.5).
+# Unprivileged, cap-free, read-only rootfs container executed via teleharness-tenant-run.
+FROM debian:bookworm-slim
+
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      bash \
+      ca-certificates \
+      coreutils \
+      curl \
+      diffutils \
+      findutils \
+      gawk \
+      git \
+      grep \
+      jq \
+      nodejs \
+      npm \
+      patch \
+      python3 \
+      python3-pip \
+      python3-venv \
+      ripgrep \
+      sed \
+      tar \
+      unzip \
+      zip \
+    && python3 -m venv /opt/venv \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV PATH="/opt/venv/bin:/usr/local/bin:/usr/bin:/bin" \
+    PYTHONNOUSERSITE=1 \
+    LANG=C.UTF-8
+
+USER 65534:65534
+ENTRYPOINT ["/bin/sh"]

@@ -139,9 +139,14 @@ export function normalizeAgents(list) {
   const seen = new Set();
   const out = [];
   for (const a of Array.isArray(list) ? list : []) {
-    if (!a || typeof a.name !== "string" || a.hidden === true || SERVICE_AGENTS.has(a.name) || seen.has(a.name)) continue;
+    if (!a || typeof a.name !== "string" || a.hidden === true || SERVICE_AGENTS.has(a.name.toLowerCase()) || seen.has(a.name)) continue;
     seen.add(a.name);
-    out.push({ name: a.name, description: a.description, mode: a.mode });
+    out.push({
+      name: a.name,
+      description: a.description,
+      mode: a.mode,
+      ...(typeof a.label === "string" && a.label && a.label !== a.name ? { label: a.label } : {}),
+    });
   }
   return out;
 }

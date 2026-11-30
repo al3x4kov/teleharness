@@ -1,0 +1,300 @@
+// FEAT-21.1: OpenSpec Workbench + Beads connector API routes (/teleharness/api/specs*, /teleharness/api/beads).
+import path from "node:path";
+import {
+  archiveChange,
+  getCanonicalSpec,
+  getChangeDetail,
+  initOpenspec,
+  isValidChangeId,
+  isValidSpecId,
+  scanProjectSpecs,
+  toggleTaskCheckbox,
+} from "../lib/openspec.js";
+import { listBeads } from "../lib/beads.js";
+
+const OVERVIEW_CACHE_TTL_MS = 5000;
+
+function safeDecode(raw) {
+  try {
+    return decodeURIComponent(String(raw ?? ""));
+  } catch {
+    return null;
+  }
+}
+
+export function specsRoutes(deps) {
+  const {
+    sendJson,
+    readJsonBody,
+    errLog = () => {},
+    dirAllowed = () => false,
+    projectDirs = async () => [],
+    isDirBusy = () => false,
+    beadsOptions = () => ({}),
+  } = deps;
+
+  // Per-user 5s overview cache invalidated on mutations
+  const overviewCache = new Map();
+  const invalidateCache = () => {
+    overviewCache.clear();
+  };
+
+  return [
+    // GET /teleharness/api/specs?directory=<dir>[&drift=1]
+    {
+      method: "GET",
+      path: "/teleharness/api/specs",
+      scope: "dirQuery",
+      handler: async ({ res, url, dir, admin }) => {
+        try {
+          const withDrift = url.searchParams.get("drift") === "1";
+          const data = await scanProjectSpecs(dir, { withDrift });
+          sendJson(res, 200, { ...data, admin: !!admin });
+        } catch (err) {
+          errLog("specs.list", err);
+          sendJson(res, 500, { error: "Не удалось прочитать openspec/ проекта." });
+        }
+      },
+    },
+
+    // GET /teleharness/api/specs/overview — aggregated across user's allowed projects
+    {
+      method: "GET",
+      path: "/teleharness/api/specs/overview",
+      scope: "user",
+      handler: async ({ res, url, user, admin }) => {
+        try {
+          const cacheKey = `${user?.id ?? "anon"}:${admin ? "1" : "0"}`;
+          const force = url.searchParams.get("refresh") === "1";
+          const cached = !force ? overviewCache.get(cacheKey) : null;
+          if (cached && Date.now() - cached.at < OVERVIEW_CACHE_TTL_MS) {
+            return sendJson(res, 200, cached.payload);
+          }
+
+          const rawDirs = await projectDirs(user, admin);
+          const seen = new Set();
+          const dirs = [];
+          for (const d of Array.isArray(rawDirs) ? rawDirs : []) {
+            if (typeof d !== "string" || !d.trim() || !path.isAbsolute(d)) continue;
+            const norm = process.platform === "win32" ? d.toLowerCase() : d;
+            if (seen.has(norm)) continue;
+            if (!dirAllowed(user, d)) continue;
+            seen.add(norm);
+            dirs.push(d);
+          }
+
+          const scanned = await Promise.all(
+            dirs.slice(0, 40).map((d) =>
+              scanProjectSpecs(d, { withDrift: false }).catch(() => null),
+            ),
+          );
+
+          const projects = [];
+          const changes = [];
+          const summary = { projectsWithSpecs: 0, active: 0, specs: 0, archived: 0, errorChanges: 0, readyToArchive: 0, doneTasks: 0, totalTasks: 0 };
+
+          for (const item of scanned) {
+            if (!item || (!item.hasOpenspec && !item.hasBeads)) continue;
+            if (item.hasOpenspec) summary.projectsWithSpecs += 1;
+            summary.active += item.summary.active;
+            summary.specs += item.summary.specs;
+            summary.archived += item.summary.archived;
+            summary.errorChanges += item.summary.errorChanges;
+            summary.readyToArchive += item.summary.readyToArchive;
+            summary.doneTasks += item.summary.doneTasks;
+            summary.totalTasks += item.summary.totalTasks;
+            projects.push({
+              directory: item.directory,
+              projectName: item.projectName,
+              hasOpenspec: item.hasOpenspec,
+              hasBeads: item.hasBeads,
+              isGit: item.isGit,
+              summary: item.summary,
+            });
+            for (const c of item.changes) {
+              changes.push({
+                ...c,
+                directory: item.directory,
+                projectName: item.projectName,
+                isGit: item.isGit,
+              });
+            }
+          }
+
+          // Sort changes: errors first, then most remaining tasks, then project+id
+          changes.sort((a, b) => {
+            if (b.validation.errorsCount !== a.validation.errorsCount) return b.validation.errorsCount - a.validation.errorsCount;
+            const openA = a.tasks.total - a.tasks.done;
+            const openB = b.tasks.total - b.tasks.done;
+            if (openB !== openA) return openB - openA;
+            return `${a.projectName}/${a.id}`.localeCompare(`${b.projectName}/${b.id}`);
+          });
+
+          const payload = { projects, changes, summary, cachedAt: Date.now() };
+          overviewCache.set(cacheKey, { at: Date.now(), payload });
+          if (overviewCache.size > 32) {
+            const oldest = overviewCache.keys().next().value;
+            overviewCache.delete(oldest);
+          }
+          sendJson(res, 200, payload);
+        } catch (err) {
+          errLog("specs.overview", err);
+          sendJson(res, 500, { error: "Не удалось собрать сводку спецификаций." });
+        }
+      },
+    },
+
+    // GET /teleharness/api/specs/change/:id?directory=<dir>[&archived=1]
+    {
+      method: "GET",
+      path: /^\/teleharness\/api\/specs\/change\/([^/]+)$/,
+      scope: "dirQuery",
+      handler: async ({ res, url, match, dir }) => {
+        const changeId = safeDecode(match?.[1]);
+        const archived = url.searchParams.get("archived") === "1";
+        if (!changeId || (archived ? !isValidSpecId(changeId) : !isValidChangeId(changeId))) {
+          return sendJson(res, 400, { code: "invalid_change_id", error: "Недопустимый идентификатор изменения." });
+        }
+        try {
+          const busy = Boolean(await isDirBusy(dir));
+          const detail = await getChangeDetail(dir, changeId, { archived, busy });
+          if (!detail.ok) return sendJson(res, detail.status || 404, detail);
+          sendJson(res, 200, detail);
+        } catch (err) {
+          errLog("specs.change", err);
+          sendJson(res, 500, { error: "Не удалось прочитать изменение." });
+        }
+      },
+    },
+
+    // GET /teleharness/api/specs/spec/:id?directory=<dir>
+    {
+      method: "GET",
+      path: /^\/teleharness\/api\/specs\/spec\/([^/]+)$/,
+      scope: "dirQuery",
+      handler: async ({ res, match, dir }) => {
+        const specId = safeDecode(match?.[1]);
+        if (!specId || !isValidSpecId(specId)) {
+          return sendJson(res, 400, { code: "invalid_spec_id", error: "Недопустимый идентификатор спецификации." });
+        }
+        try {
+          const detail = await getCanonicalSpec(dir, specId);
+          if (!detail.ok) return sendJson(res, detail.status || 404, detail);
+          sendJson(res, 200, detail);
+        } catch (err) {
+          errLog("specs.spec", err);
+          sendJson(res, 500, { error: "Не удалось прочитать спецификацию." });
+        }
+      },
+    },
+
+    // PATCH /teleharness/api/specs/change/:id/tasks?directory=<dir>
+    {
+      method: "PATCH",
+      path: /^\/teleharness\/api\/specs\/change\/([^/]+)\/tasks$/,
+      scope: "dirQuery",
+      handler: async ({ req, res, match, dir }) => {
+        const changeId = safeDecode(match?.[1]);
+        if (!changeId || !isValidChangeId(changeId)) {
+          return sendJson(res, 400, { code: "invalid_change_id", error: "Недопустимый идентификатор изменения." });
+        }
+        let body;
+        try {
+          body = await readJsonBody(req);
+        } catch {
+          return sendJson(res, 400, { error: "Некорректный JSON." });
+        }
+        const ifMatch = typeof req.headers?.["if-match"] === "string"
+          ? req.headers["if-match"].replace(/^W\//, "").replace(/^"|"$/g, "").trim()
+          : "";
+        const sha256 = typeof body?.sha256 === "string" && body.sha256 ? body.sha256 : ifMatch;
+        try {
+          const out = await toggleTaskCheckbox(dir, changeId, {
+            line: body?.line,
+            checked: body?.checked,
+            sha256,
+          });
+          if (!out.ok) return sendJson(res, out.status || 400, out);
+          invalidateCache();
+          sendJson(res, 200, out);
+        } catch (err) {
+          errLog("specs.toggleTask", err);
+          sendJson(res, 500, { error: "Не удалось обновить tasks.md." });
+        }
+      },
+    },
+
+    // POST /teleharness/api/specs/change/:id/archive?directory=<dir>
+    {
+      method: "POST",
+      path: /^\/teleharness\/api\/specs\/change\/([^/]+)\/archive$/,
+      scope: "dirQuery",
+      handler: async ({ req, res, match, dir }) => {
+        const changeId = safeDecode(match?.[1]);
+        if (!changeId || !isValidChangeId(changeId)) {
+          return sendJson(res, 400, { code: "invalid_change_id", error: "Недопустимый идентификатор изменения." });
+        }
+        let body = {};
+        try {
+          body = (await readJsonBody(req)) ?? {};
+        } catch {
+          return sendJson(res, 400, { error: "Некорректный JSON." });
+        }
+        try {
+          const busy = Boolean(await isDirBusy(dir));
+          const out = await archiveChange(dir, changeId, {
+            suffix: typeof body?.suffix === "string" ? body.suffix : "",
+            busy,
+          });
+          if (!out.ok) return sendJson(res, out.status || 400, out);
+          invalidateCache();
+          sendJson(res, 200, out);
+        } catch (err) {
+          errLog("specs.archive", err);
+          sendJson(res, 500, { error: "Не удалось архивировать изменение." });
+        }
+      },
+    },
+
+    // POST /teleharness/api/specs/init?directory=<dir>
+    {
+      method: "POST",
+      path: "/teleharness/api/specs/init",
+      scope: "dirQuery",
+      handler: async ({ res, dir }) => {
+        try {
+          const out = await initOpenspec(dir);
+          if (!out.ok) return sendJson(res, out.status || 400, out);
+          invalidateCache();
+          sendJson(res, 200, out);
+        } catch (err) {
+          errLog("specs.init", err);
+          sendJson(res, 500, { error: "Не удалось инициализировать openspec/." });
+        }
+      },
+    },
+
+    // GET /teleharness/api/beads?directory=<dir> — admin-only
+    {
+      method: "GET",
+      path: "/teleharness/api/beads",
+      scope: "admin",
+      handler: async ({ res, url, user }) => {
+        const dir = url.searchParams.get("directory") || "";
+        if (!dir || !path.isAbsolute(dir)) {
+          return sendJson(res, 400, { error: "directory required" });
+        }
+        if (!dirAllowed(user, dir)) {
+          return sendJson(res, 403, { error: "outside your scope" });
+        }
+        try {
+          const data = await listBeads(dir, beadsOptions());
+          sendJson(res, 200, data);
+        } catch (err) {
+          errLog("specs.beads", err);
+          sendJson(res, 500, { error: "Не удалось прочитать Beads." });
+        }
+      },
+    },
+  ];
+}
