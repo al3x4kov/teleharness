@@ -104,9 +104,10 @@ test("readiness: checks supervisor ledger and subscription model availability", 
 
 test("prepareRun: projects supervisor for root run, strips it for supervisor child runs (recursion guard), enforces engine ACL", async () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "sup-prep-"));
+  let db = null;
   try {
     const store = new DefinitionStore({ file: path.join(dir, "defs.json") });
-    const db = new DatabaseSync(path.join(dir, "rt.sqlite"));
+    db = new DatabaseSync(path.join(dir, "rt.sqlite"));
     db.exec(`
       CREATE TABLE starts(
         owner TEXT, request_id TEXT, definition_id TEXT, version INTEGER,
@@ -155,8 +156,8 @@ test("prepareRun: projects supervisor for root run, strips it for supervisor chi
       ),
       (err) => err.status === 403,
     );
-    db.close();
   } finally {
+    try { db?.close(); } catch {}
     rmSync(dir, { recursive: true, force: true });
   }
 });
@@ -180,10 +181,11 @@ test("parseSupervisorDirectives: parses RESUME, ESCALATE, DONE, step and redacts
 
 test("supervisorService: inspect → heal(RESUME) → idempotent retry → ESCALATE → notify → stop", async () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "sup-svc-"));
+  let runtime = null;
   try {
     const store = new DefinitionStore({ file: path.join(dir, "defs.json") });
     const startedCliCalls = [];
-    const runtime = pipelineRuntime(path.join(dir, "rt.sqlite"), {
+    runtime = pipelineRuntime(path.join(dir, "rt.sqlite"), {
       cli: "temporal",
       address: "127.0.0.1:7233",
       namespace: "test",
@@ -306,6 +308,7 @@ test("supervisorService: inspect → heal(RESUME) → idempotent retry → ESCAL
     assert.equal(stopRes.status, "stopped");
     assert.ok(startedCliCalls.some((args) => args[1] === "signal" && args.includes("sup-" + started.workflowId) && args.includes("stop")));
   } finally {
+    try { runtime?.db?.close(); } catch {}
     rmSync(dir, { recursive: true, force: true });
   }
 });
