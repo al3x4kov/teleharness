@@ -13,7 +13,7 @@
 [![Release](https://img.shields.io/github/v/release/al3x4kov/teleharness?style=flat-square&color=6366f1)](https://github.com/al3x4kov/teleharness/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/al3x4kov/teleharness/ci.yml?branch=main&style=flat-square&label=tests)](https://github.com/al3x4kov/teleharness/actions/workflows/ci.yml?query=branch%3Amain)
 [![SAST & OSS](https://img.shields.io/github/actions/workflow/status/al3x4kov/teleharness/security.yml?branch=main&style=flat-square&label=SAST%20%26%20OSS)](https://github.com/al3x4kov/teleharness/actions/workflows/security.yml?query=branch%3Amain)
-[![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/al3x4kov/teleharness?style=flat-square&label=OpenSSF%20Scorecard)](https://scorecard.dev/viewer/?uri=github.com/al3x4kov/teleharness)
+[![OpenSSF Scorecard](https://img.shields.io/endpoint?url=https%3A%2F%2Fal3x4kov.github.io%2Fteleharness%2Fbadges%2Fscorecard.json&style=flat-square)](https://scorecard.dev/viewer/?uri=github.com/al3x4kov/teleharness)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow?style=flat-square)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org)
 [![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-0ea5e9?style=flat-square)](#platform-support)

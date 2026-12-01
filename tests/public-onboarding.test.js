@@ -411,8 +411,27 @@ test("Security CI (SAST, OSS, Gitleaks, Dependabot), SHA-pinned workflows, and D
   for (const rel of ["README.md", "README.ru.md"]) {
     const md = readFileSync(path.join(ROOT, rel), "utf8");
     assert.ok(md.includes("actions/workflow/status/al3x4kov/teleharness/security.yml"), `${rel} must include live SAST & OSS workflow badge`);
-    assert.ok(md.includes("ossf-scorecard/github.com/al3x4kov/teleharness"), `${rel} must include live OpenSSF Scorecard badge`);
+    assert.ok(
+      md.includes("img.shields.io/endpoint?url=https%3A%2F%2Fal3x4kov.github.io%2Fteleharness%2Fbadges%2Fscorecard.json"),
+      `${rel} must use resilient GitHub Pages Shields Endpoint badge for OpenSSF Scorecard`
+    );
+    assert.ok(
+      md.includes("https://scorecard.dev/viewer/?uri=github.com/al3x4kov/teleharness"),
+      `${rel} must link OpenSSF Scorecard badge to scorecard.dev viewer`
+    );
+    assert.ok(
+      !md.includes("img.shields.io/ossf-scorecard/"),
+      `${rel} must not use flaky img.shields.io/ossf-scorecard/ endpoint (cached 404 invalid repo path)`
+    );
   }
+
+  const pagesWf = readFileSync(path.join(ROOT, ".github/workflows/pages.yml"), "utf8");
+  assert.ok(pagesWf.includes("scripts/fetch-scorecard-badge.mjs"), "pages.yml must refresh OpenSSF Scorecard badge JSON");
+  assert.ok(pagesWf.includes('workflows: ["Security (SAST & OSS)"]'), "pages.yml must refresh badge after Security workflow_run");
+  const seedBadge = JSON.parse(readFileSync(path.join(ROOT, "site/badges/scorecard.json"), "utf8"));
+  assert.equal(seedBadge.schemaVersion, 1);
+  assert.equal(seedBadge.label, "OpenSSF Scorecard");
+  assert.match(seedBadge.message, /^\d+(?:\.\d)? \/ 10$/);
 
   const renderDf = readFileSync(path.join(ROOT, "ops/sandbox/linux/Dockerfile.render"), "utf8");
   assert.ok(!renderDf.includes(":latest"), "Dockerfile.render must not use :latest tag");
