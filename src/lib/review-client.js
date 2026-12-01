@@ -52,6 +52,9 @@ export const reviewApi = {
   dismiss: (id, body) => call("POST", `/review/${enc(id)}/dismiss`, body),
   plan: (id, action, body) => call("POST", `/plan/${enc(id)}/${action}`, body),
   setPlanFirst: (sid, on) => call("PATCH", `/session/${enc(sid)}/binding`, { planFirst: Boolean(on) }),
+  verifyOptions: (id) => call("GET", `/review/${enc(id)}/verify/options`),
+  verify: (id, body) => call("POST", `/review/${enc(id)}/verify`, body),
+  verifyDrafts: (id, body) => call("POST", `/review/${enc(id)}/verify/drafts`, body),
 };
 
 export function newKey(prefix = "k") {
@@ -246,4 +249,51 @@ export function hhmm(ms) {
 // раньше «Claude sonnet 5.5», «GPT-6.1-sol».
 export function shortModel(m) {
   return prettyModelId(m);
+}
+
+// FEAT-22.1: localized verdict badge (icon + word, not color-only).
+const ENGINE_TITLES = { claude: "Claude", codex: "Codex", acp: "Gemini", opencode: "OpenCode" };
+export function engineTitle(engine) {
+  return ENGINE_TITLES[engine] ?? (engine ? String(engine) : t("review.verify.agentFallback"));
+}
+
+export function verifyBadgeOf(v, itemRevision = null) {
+  if (!v || !v.verdict) return null;
+  const stale = v.revision != null && itemRevision != null && Number(v.revision) !== Number(itemRevision);
+  const blockers = Number(v.counts?.blockers ?? 0);
+  const warnings = Number(v.counts?.warnings ?? 0);
+  if (stale) {
+    return {
+      cls: "is-stale",
+      icon: "↻",
+      word: t("review.verify.badge.stale"),
+      stale: true,
+      detail: t("review.verify.badge.staleDetail", { rev: v.revision }),
+    };
+  }
+  if (v.verdict === "pass") {
+    return {
+      cls: "is-pass",
+      icon: "✓",
+      word: t("review.verify.badge.pass"),
+      stale: false,
+      detail: warnings > 0 ? t("review.verify.warningsWord", { count: warnings }) : "",
+    };
+  }
+  if (v.verdict === "fail") {
+    return {
+      cls: "is-fail",
+      icon: "✕",
+      word: blockers > 0 ? t("review.verify.blockersWord", { count: blockers }) : t("review.verify.badge.fail"),
+      stale: false,
+      detail: warnings > 0 ? t("review.verify.warningsShort", { count: warnings }) : "",
+    };
+  }
+  return {
+    cls: "is-warn",
+    icon: "⚠",
+    word: t("review.verify.badge.needsHuman"),
+    stale: false,
+    detail: v.parseFallback ? t("review.verify.badge.parseFallback") : "",
+  };
 }

@@ -20,7 +20,7 @@ import { RunCost } from "./RunCost.jsx"; // FEAT-20.6
 const ACTIVE = new Set(["wait", "run", "quota", "slot", "paused", "github"]);
 const INPUT_PREVIEW = 240;
 const STEP_STATE = {
-  completed: ["done", "✓"], running: ["cur", "↻"], quota_wait: ["wait", "⧗"], slot_wait: ["wait", "⧗"], rejected: ["fail", "✕"], waiting: ["todo", ""], skipped: ["skip", "↷"], github_wait: ["wait", "⧗"],
+  completed: ["done", "✓"], running: ["cur", "↻"], quota_wait: ["wait", "⧗"], slot_wait: ["wait", "⧗"], rejected: ["fail", "✕"], failed: ["fail", "✕"], waiting: ["todo", ""], skipped: ["skip", "↷"], github_wait: ["wait", "⧗"],
 };
 
 function fmtMs(ms) {
@@ -128,6 +128,93 @@ function CommandStepBox({ workflowId, step, meta, workerCmd, hasResult, onOpenFi
             ))}
           </div>
         </div>
+      )}
+    </div>
+  );
+}
+
+const VERIFY_ENGINE_NAME = { claude: "Claude", codex: "Codex", acp: "Gemini", opencode: "OpenCode" };
+const VERIFY_CRIT_IC = { proven: ["✓", "t-ok-text"], unproven: ["○", "t-warn-text"], disputed: ["✕", "t-err-text"] };
+
+function VerifyStepBox({ workflowId, step, meta, detail, hasResult, modelLabels = {} }) {
+  const info = detail || meta || null;
+  if (!info) return null;
+  const verdict = info.verdict ?? meta?.verdict ?? "needs_human";
+  const vUi = verdict === "pass"
+    ? { cls: "t-ok", icon: "✓", text: t("review.verify.badge.pass") }
+    : verdict === "fail"
+      ? { cls: "t-err", icon: "✕", text: t("review.verify.badge.fail") }
+      : { cls: "t-wait", icon: "⚠", text: t("review.verify.badge.needsHuman") };
+  const sevUi = (sev) => (sev === "blocker"
+    ? { cls: "t-err", icon: "✕", label: t("review.verify.sev.blocker") }
+    : sev === "warning"
+      ? { cls: "t-wait", icon: "⚠", label: t("review.verify.sev.warning") }
+      : { cls: "t-off", icon: "ℹ", label: t("review.verify.sev.info") });
+  const authorEng = info.authorEngine ?? meta?.authorEngine ?? null;
+  const verEng = info.verifierEngine ?? meta?.verifierEngine ?? step.engine ?? null;
+  const verModel = info.verifierModel ?? meta?.verifierModel ?? step.model ?? null;
+  const cross = info.crossFamily ?? meta?.crossFamily ?? null;
+  const blockers = Number(info.counts?.blockers ?? meta?.blockers ?? 0);
+  const warnings = Number(info.counts?.warnings ?? meta?.warnings ?? 0);
+  const durationMs = info.durationMs ?? meta?.durationMs ?? null;
+  const summary = info.summary ?? meta?.summary ?? "";
+  const criteria = Array.isArray(detail?.criteria) ? detail.criteria : [];
+  const findings = Array.isArray(detail?.findings) ? detail.findings : [];
+  const pair = [
+    authorEng ? (VERIFY_ENGINE_NAME[authorEng] ?? authorEng) : null,
+    verEng ? `${VERIFY_ENGINE_NAME[verEng] ?? verEng}${verModel ? " · " + (modelLabels[verModel] ?? verModel) : ""}` : null,
+  ].filter(Boolean).join(" → ");
+
+  return (
+    <div class="t-verifybox" data-testid={`verify-step-${step.id}`} data-verdict={verdict}>
+      <div class="t-cmd-meta">
+        <span class={"t-pill " + vUi.cls} data-testid="verify-verdict-pill">
+          <i aria-hidden="true">{vUi.icon}</i> {vUi.text}
+        </span>
+        {pair && <span class="t-meta" style="display:inline">{pair}</span>}
+        {cross != null && (
+          <span class={"t-pill " + (cross ? "t-ok" : "t-wait")}>
+            {cross ? t("review.verify.crossFamily") : t("review.verify.sameFamily")}
+          </span>
+        )}
+        {blockers > 0 && <span class="t-pill t-err">{t("temporal.verify.blockersCount", { n: blockers })}</span>}
+        {warnings > 0 && <span class="t-pill t-wait">{t("temporal.verify.warningsCount", { n: warnings })}</span>}
+        {durationMs != null && durationMs > 0 && <span class="t-meta" style="display:inline">{fmtMs(durationMs)}</span>}
+      </div>
+      {summary && <p class="t-verify-summary">{summary}</p>}
+      {criteria.length > 0 && (
+        <ul class="t-verify-list" aria-label={t("review.verify.ariaCriteria")}>
+          {criteria.map((c, idx) => {
+            const [ic, cls] = VERIFY_CRIT_IC[c.status] ?? VERIFY_CRIT_IC.unproven;
+            return (
+              <li key={idx} class="t-verify-row">
+                <span class={cls} aria-hidden="true">{ic}</span>
+                <span><b>{c.text}</b>{c.evidence ? <span class="t-muted"> — {c.evidence}</span> : null}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {findings.length > 0 && (
+        <ul class="t-verify-list" aria-label={t("temporal.verify.ariaFindings")}>
+          {findings.map((f, idx) => {
+            const sm = sevUi(f.severity);
+            const loc = f.file ? `${f.file}${f.line ? ":" + f.line : ""}` : "";
+            return (
+              <li key={f.id ?? idx} class="t-verify-finding">
+                <div class="t-verify-finding-head">
+                  <span class={"t-pill " + sm.cls}><i aria-hidden="true">{sm.icon}</i> {sm.label}</span>
+                  <b>{f.title}</b>
+                  {loc && <span class="t-mono t-muted">{loc}</span>}
+                </div>
+                {f.detail && <p class="t-small t-muted" style="margin:4px 0 0">{f.detail}</p>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {hasResult && (
+        <Result workflowId={workflowId} step={step.id} label={t("temporal.verify.showReport")} hideLabel={t("temporal.verify.hideReport")} copyable />
       )}
     </div>
   );
@@ -359,10 +446,12 @@ export default function RunDetail({ workflowId, modelLabels = {} }) {
           <SupervisorCard supervisor={run.supervisor} workflowId={workflowId} busy={busy} onStop={stopSupervisor} />
           {running && decide.map((step) => {
             const prev = before(step.id), after = next(step.id);
-            const reworkTarget = step.type === "approval" ? step.reworkTarget : null;
+            const reworkTarget = step.type === "approval" ? step.reworkTarget : step.type === "verify" ? (step.reworkTarget || step.targetStep || null) : null;
             const maxReworks = step.maxReworks ?? 3;
             const reworkCount = state.reworks?.[step.id] ?? 0;
             const canRework = Boolean(reworkTarget) && reworkCount < maxReworks;
+            const vMeta = step.type === "verify" ? (state.verifications?.[step.id] ?? null) : null;
+            const vDetail = step.type === "verify" ? (run.verifyDetails?.[step.id] ?? null) : null;
             return (
               <section class="t-decide" key={step.id} aria-labelledby={"t-d-" + step.id}>
                 <RunStatus kind="wait" />
@@ -374,7 +463,9 @@ export default function RunDetail({ workflowId, modelLabels = {} }) {
                 )}
                 {step.type === "pull_request"
                   ? <p class="t-muted t-small">{t("temporal.rd.ciFilesNote")}</p>
-                  : prev ? <><p class="t-muted t-small">{t("temporal.rd.resultOf", { name: prev.name })}</p><Result workflowId={workflowId} step={prev.id} open /></> : null}
+                  : step.type === "verify"
+                    ? <VerifyStepBox workflowId={workflowId} step={step} meta={vMeta} detail={vDetail} hasResult={results.has(step.id)} modelLabels={modelLabels} />
+                    : prev ? <><p class="t-muted t-small">{t("temporal.rd.resultOf", { name: prev.name })}</p><Result workflowId={workflowId} step={prev.id} open /></> : null}
                 <div class="t-row t-stretch">
                   <button class="t-btn t-primary" type="button" data-action="approve" disabled={busy || !allowed("approve")}
                     onClick={() => act("approve", { stepId: step.id, generation: state.generation })}>{t("temporal.rd.approve")}</button>
@@ -404,14 +495,15 @@ export default function RunDetail({ workflowId, modelLabels = {} }) {
             <h2>{t("temporal.rd.steps")}</h2>
             <ol class="t-timeline">
               {steps.map((step, i) => {
-                const refused = refusals?.stepId === step.id && step.type !== "command" ? refusals : null;
-                const cmdErr = refusals?.stepId === step.id && step.type === "command" ? refusals : null;
+                const refused = refusals?.stepId === step.id ? refusals : null;
+                const cmdErr = step.type === "command" && run.stepError?.stepId === step.id ? run.stepError : null;
+                const verifyErr = step.type === "verify" && run.stepError?.stepId === step.id ? run.stepError : null;
                 const cut = !running && ["running", "quota_wait", "slot_wait", "github_wait"].includes(stepState[step.id]) && run.status !== "COMPLETED";
-                const st = (refused || cmdErr) ? "fail" : cut ? "stop" : pending.includes(step.id) ? "wait" : (STEP_STATE[stepState[step.id]]?.[0] ?? (run.status === "COMPLETED" ? "done" : "todo"));
+                const st = (refused || cmdErr || verifyErr) ? "fail" : cut ? "stop" : pending.includes(step.id) ? "wait" : (STEP_STATE[stepState[step.id]]?.[0] ?? (run.status === "COMPLETED" ? "done" : "todo"));
                 const icon = st === "skip" ? "↷" : st === "stop" ? "■" : st === "wait" ? "◆" : st === "done" ? "✓" : st === "fail" ? "✕" : st === "cur" ? "↻" : String(i + 1);
                 const ty = step.type === "pull_request" ? { label: t("temporal.rd.portalStep") } : STEP_TYPES_UI[step.type] ?? { label: step.type };
                 const note = st === "wait" ? t(stepState[step.id] === "quota_wait" ? "temporal.rd.st.quota" : stepState[step.id] === "slot_wait" ? "temporal.rd.st.slot" : stepState[step.id] === "github_wait" ? "temporal.rd.st.githubWait" : "temporal.rd.st.wait")
-                  : st === "fail" ? t(refused ? "temporal.rd.st.refused" : "temporal.rd.st.fail")
+                  : st === "fail" ? t((refused || cmdErr || verifyErr || stepState[step.id] === "failed") ? "temporal.rd.st.refused" : "temporal.rd.st.fail")
                   : ["skip", "stop", "cur", "done"].includes(st) ? t("temporal.rd.st." + st) : t(running ? "temporal.rd.st.ahead" : "temporal.rd.st.notRun");
                 const quota = running && stepState[step.id] === "quota_wait";
                 const slotWait = running && stepState[step.id] === "slot_wait";
@@ -420,14 +512,17 @@ export default function RunDetail({ workflowId, modelLabels = {} }) {
                 const ghw = running && stepState[step.id] === "github_wait" && step.type === "pull_request" ? ghWait(state.waitReasons?.[step.id]) : null;
                 const cmdMeta = step.type === "command" ? run.commandMeta?.[step.id] ?? null : null;
                 const workerCmd = step.type === "command" ? state.commands?.[step.id] ?? null : null;
-                const showResultInline = results.has(step.id) && !decide.some((d) => before(d.id)?.id === step.id) && step.id !== finalStep?.id;
+                const verifyMeta = step.type === "verify" ? (state.verifications?.[step.id] ?? null) : null;
+                const verifyDetail = step.type === "verify" ? (run.verifyDetails?.[step.id] ?? null) : null;
+                const showResultInline = results.has(step.id) && !decide.some((d) => before(d.id)?.id === step.id || d.id === step.id) && step.id !== finalStep?.id;
                 const hasCmdBox = step.type === "command" && Boolean(cmdMeta || workerCmd);
+                const hasVerifyBox = step.type === "verify" && Boolean(verifyMeta || verifyDetail) && !decide.some((d) => d.id === step.id);
                 return (
                   <li key={step.id} class={"t-tl t-tl-" + (quota || slotWait ? "wait" : st)}>
                     <span class="t-node" aria-hidden="true">{quota || slotWait ? "⧗" : icon}</span>
                     <div class="t-tlbody">
                       <b>{step.name}</b>
-                      <span class="t-meta">{ty.label}{step.type === "model" && step.model ? " · " + (step.engine === "codex" ? "Codex " : step.engine === "acp" ? "Gemini (ACP) · " : step.engine === "opencode" ? "OpenCode · " : "") + (modelLabels[step.model] ?? step.model) : ""}{step.type === "command" && (step.command ?? step.commandId) ? " · " + (step.command ?? step.commandId) : ""} · {quota ? t("temporal.rd.st.quota") : slotWait ? t("temporal.rd.st.slot") : note}{resumedSet.has(step.id) ? t("temporal.rd.rs.carriedTag") : ""}{step.type === "pull_request" && step.mode === "same-branch" ? t("temporal.rd.sameBranchTag") : ""}{step.type === "condition" && step.id in (state.conditions ?? {}) ? (state.conditions[step.id] ? t("temporal.rd.condYes") : t("temporal.rd.condNo")) : ""}</span>
+                      <span class="t-meta">{ty.label}{(step.type === "model" || step.type === "verify") && step.model ? " · " + (step.engine === "codex" ? "Codex " : step.engine === "acp" ? "Gemini (ACP) · " : step.engine === "opencode" ? "OpenCode · " : "") + (modelLabels[step.model] ?? step.model) : ""}{step.type === "command" && (step.command ?? step.commandId) ? " · " + (step.command ?? step.commandId) : ""} · {quota ? t("temporal.rd.st.quota") : slotWait ? t("temporal.rd.st.slot") : note}{resumedSet.has(step.id) ? t("temporal.rd.rs.carriedTag") : ""}{step.type === "pull_request" && step.mode === "same-branch" ? t("temporal.rd.sameBranchTag") : ""}{step.type === "condition" && step.id in (state.conditions ?? {}) ? (state.conditions[step.id] ? t("temporal.rd.condYes") : t("temporal.rd.condNo")) : ""}</span>
                       {result && (
                         <div class={"t-prbox" + (result.tone === "off" ? " t-prbox-off" : "")}>
                           <b>{result.title}</b>
@@ -448,6 +543,12 @@ export default function RunDetail({ workflowId, modelLabels = {} }) {
                           <p>{cmdErr.message}</p>
                         </div>
                       )}
+                      {verifyErr && (
+                        <div class="t-prbox t-prbox-err" role="alert">
+                          <b><span aria-hidden="true">✕ </span>{stepErrorTitle(verifyErr.code)}</b>
+                          <p>{verifyErr.message}</p>
+                        </div>
+                      )}
                       {hasCmdBox && (
                         <CommandStepBox
                           workflowId={workflowId}
@@ -458,11 +559,21 @@ export default function RunDetail({ workflowId, modelLabels = {} }) {
                           onOpenFile={setViewer}
                         />
                       )}
+                      {hasVerifyBox && (
+                        <VerifyStepBox
+                          workflowId={workflowId}
+                          step={step}
+                          meta={verifyMeta}
+                          detail={verifyDetail}
+                          hasResult={showResultInline}
+                          modelLabels={modelLabels}
+                        />
+                      )}
                       {ghw && <Banner tone="warn" icon="⧗" title={ghw.title} action={ghw.needToken ? <a class="t-btn" href="#/settings/github">{t("temporal.rd.updateToken")}</a> : undefined}>{ghw.text}</Banner>}
                       {run.chats?.[step.id] && <a class="t-btn t-ghost t-tight" href={"#/chat/" + encodeURIComponent(run.chats[step.id])}>{t("temporal.rd.openStepChat")}</a>}
                       {quota && <Banner tone="warn" icon="⧗" title={t("temporal.rd.quotaTitle")}>{t("temporal.rd.quotaText")}</Banner>}
                       {slotWait && <Banner tone="warn" icon="⧗" title={t("temporal.rd.slotTitle")}>{t("temporal.rd.slotText")}</Banner>}
-                      {showResultInline && !hasCmdBox && <Result workflowId={workflowId} step={step.id} copyable={step.type === "command"} />}
+                      {showResultInline && !hasCmdBox && !hasVerifyBox && <Result workflowId={workflowId} step={step.id} copyable={step.type === "command"} />}
                     </div>
                   </li>
                 );
@@ -592,19 +703,22 @@ export default function RunDetail({ workflowId, modelLabels = {} }) {
             <button class="t-btn t-primary" type="button" data-action="confirm-resume" disabled={busy || !chosenResumeVer.available} onClick={submitResume}>{t("temporal.rd.rs.confirm")}</button></div>
         </Sheet>
       )}
-      {sheet?.rework && (
-        <Sheet title={t("temporal.rd.reworkQ", { name: sheet.rework.name })} onClose={() => setSheet(null)}>
-          <ul class="t-consequences">
-            <li>{t("temporal.rd.rework1")}</li>
-            <li>{t("temporal.rd.rework2", { n: state.reworks?.[sheet.rework.id] ?? 0, max: sheet.rework.maxReworks ?? 3 })}</li>
-          </ul>
-          <label class="t-field"><span>{t("temporal.rd.reworkNote")} <span class="t-muted">{t("temporal.rd.requiredTag")}</span></span>
-            <textarea class="t-input" rows="4" aria-label={t("temporal.rd.reworkNote")} maxLength={8000} value={comment} onInput={(e) => setComment(e.currentTarget.value)} placeholder={t("temporal.rd.reworkPh")} /></label>
-          <div class="t-row t-stretch"><button class="t-btn" type="button" onClick={() => setSheet(null)}>{t("temporal.back")}</button>
-            <button class="t-btn t-primary" type="button" data-action="confirm-rework" disabled={busy || !comment.trim()}
-              onClick={() => act("rework", { stepId: sheet.rework.id, generation: state.generation, note: comment.trim() })}>{t("temporal.rd.reworkSend")}</button></div>
-        </Sheet>
-      )}
+      {sheet?.rework && (() => {
+        const isVerify = sheet.rework.type === "verify";
+        return (
+          <Sheet title={t("temporal.rd.reworkQ", { name: sheet.rework.name })} onClose={() => setSheet(null)}>
+            <ul class="t-consequences">
+              <li>{isVerify ? t("temporal.verify.reworkAuto") : t("temporal.rd.rework1")}</li>
+              <li>{t("temporal.rd.rework2", { n: state.reworks?.[sheet.rework.id] ?? 0, max: sheet.rework.maxReworks ?? 3 })}</li>
+            </ul>
+            <label class="t-field"><span>{isVerify ? <>{t("temporal.verify.reworkExtra")} <span class="t-muted">{t("temporal.rd.optionalTag")}</span></> : <>{t("temporal.rd.reworkNote")} <span class="t-muted">{t("temporal.rd.requiredTag")}</span></>}</span>
+              <textarea class="t-input" rows="4" aria-label={t("temporal.rd.reworkNote")} maxLength={8000} value={comment} onInput={(e) => setComment(e.currentTarget.value)} placeholder={isVerify ? t("temporal.verify.reworkExtraPlaceholder") : t("temporal.rd.reworkPh")} /></label>
+            <div class="t-row t-stretch"><button class="t-btn" type="button" onClick={() => setSheet(null)}>{t("temporal.back")}</button>
+              <button class="t-btn t-primary" type="button" data-action="confirm-rework" disabled={busy || (!isVerify && !comment.trim())}
+                onClick={() => act("rework", { stepId: sheet.rework.id, generation: state.generation, note: comment.trim() })}>{t("temporal.rd.reworkSend")}</button></div>
+          </Sheet>
+        );
+      })()}
     </div>
   );
 }

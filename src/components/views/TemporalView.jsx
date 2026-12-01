@@ -51,7 +51,8 @@ function PipeEditor({ id, capabilities }) {
   if (!record) return <Skeleton rows={3} />;
   return <DefinitionEditor key={id} record={record} engines={capabilities.engines} pipelineAvailable={capabilities.pipelineAvailable}
     schedulesAvailable={capabilities.schedulesAvailable} subscriptionModels={capabilities.subscriptionModels ?? {}} modelLabels={capabilities.modelLabels ?? {}}
-    codexTextOnly={!!capabilities.codexTextOnly} ledger={capabilities.ledger ?? "postgres"} />;
+    codexTextOnly={!!capabilities.codexTextOnly} ledger={capabilities.ledger ?? "postgres"}
+    verifyAvailable={capabilities.verifyAvailable} verifyModels={capabilities.verifyModels} />;
 }
 
 export default function TemporalView({ section = "runs", id }) {
@@ -85,7 +86,8 @@ export default function TemporalView({ section = "runs", id }) {
   else if (section === "pipes") body = <PipesList />;
   else if (section === "new") body = <DefinitionEditor engines={capabilities.engines} pipelineAvailable={capabilities.pipelineAvailable}
     schedulesAvailable={capabilities.schedulesAvailable} subscriptionModels={capabilities.subscriptionModels ?? {}} modelLabels={capabilities.modelLabels ?? {}}
-    codexTextOnly={!!capabilities.codexTextOnly} ledger={capabilities.ledger ?? "postgres"} />;
+    codexTextOnly={!!capabilities.codexTextOnly} ledger={capabilities.ledger ?? "postgres"}
+    verifyAvailable={capabilities.verifyAvailable} verifyModels={capabilities.verifyModels} />;
   else if (section === "pipe") body = <PipeEditor id={id} capabilities={capabilities} />;
   else if (section === "start") body = <StartRun definitionId={id} capabilities={capabilities} />;
   else if (section === "schedules") body = id === "new" ? <ScheduleForm capabilities={capabilities} /> : <SchedulesList capabilities={capabilities} />;

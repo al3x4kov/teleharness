@@ -9,6 +9,7 @@ execution is not connected, and you can still draft pipes.
 | Step | What it does |
 |---|---|
 | **Model** | Runs the instruction as a turn of your own chat with Claude Code, Codex, Gemini (ACP) or OpenCode (GLM models are loaded from your connected OpenCode providers), inside the pipe's run folder: it can read and create files. Runs on your CLI subscription; no paid API is used. The step's conversation opens from the run. For regular users Codex answers with text only (Codex has no per-user sandbox) and pay-per-token OpenCode models are hidden from regular users. When a subscription hits its quota (including an OpenCode quota error), the step parks in *Waiting for subscription quota* instead of failing the run. |
+| **Verify** | Independent cross-family adversarial gate (`TeleharnessPortalVerifyV1`) that inspects a target step's output or git diff in an ephemeral read-only context (zero author chat history, prompt-injection tag escaping, optional OpenSpec criteria). Produces a fail-closed verdict (`pass` / `fail` / `needs_human`) and handles failures via `onFail`: `block` (fail run), `approve` (pause for human decision + rework with auto-filled `rework-<target>.md`, up to 3 cycles), or `report` (save verdict report for downstream `condition`/`artifact` steps). Works even with `TELEHARNESS_TEMPORAL_LEDGER=none`. |
 | **Command** | Runs an allowlisted command from the admin catalog without a shell (`exec`) or triggers/starts an external Temporal workflow or schedule (`temporal-workflow`). Supports typed parameters with `{{input.*}}` / `{{steps.*}}` interpolation, clean environment allowlist, symlink-escape protection, 1 MiB tail-truncated stdout artifacts, concurrency slots (`slot_wait`), and SQLite idempotency. |
 | **Human decision** | Stops and waits for *Approve* / *Reject*, showing the previous step's answer next to the buttons. |
 | **Timer** | Waits for a given time. |
@@ -20,6 +21,14 @@ Run inputs are asked in the start form and inserted into instructions as `{{inpu
 `{{steps.id}}`. Each pipe gets its own folder `<project>/pipelines/<name>`, each run its own `runs/<date>-<id>`.
 Versions are immutable: a run keeps the version it started with. Runs can be paused, resumed, cancelled or terminated
 (with a reason), and scheduled (hourly, daily, weekdays or cron, with a preview of the next runs).
+
+## Adversarial Cross-Model Verification Gate
+
+Add a **Verify** step after any `Model` step to verify the work with a different CLI family (`claude` ≠ `codex` ≠ `acp` ≠ `opencode`, enforced by `validateDefinition` unless `allowSameFamily` is explicitly enabled):
+
+- **Clean context & fail-closed parsing:** executes via `TeleharnessPortalVerifyV1` under `workflow.patched("adversarial-verify-v1")` (fully replay-compatible with existing histories), with no file-editing tools and tag-escaped inputs (`<diff>`, `<spec>`, `<test_output>`, `<extra_criteria>`). Any blocker finding forces `verdict: "fail"`.
+- **Rework loop with per-attempt idempotency:** in `onFail: "approve"` mode, clicking **Rework** writes structured findings to `rework-<target>.md`, re-runs the target author step under a scoped PostgreSQL ledger key (`<step_id>#r<N>`) so the ledger never serves stale attempt-0 output, cleans up replaced orphan artifacts, and re-runs verification (up to `maxReworks` ≤ 3).
+- **Local mode friendly:** `verify` steps work out of the box even when `TELEHARNESS_TEMPORAL_LEDGER=none`.
 
 ## Self-healing Pipeline Supervisor Agent (optional)
 

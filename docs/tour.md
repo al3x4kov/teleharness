@@ -15,10 +15,13 @@ Run several coding agents at once without juggling ten terminal tabs:
 - **Attention Board (`#/board`)** — one feed across every chat and Temporal run (*Waiting for you*, *Working*, *Done*,
   *Failed*) with a *While you were away* summary, a desktop side preview pane (≥ 768 px), quick actions and per-category
   push notifications with quiet hours.
-- **Diff Review & Plan-First (`#/board/review`)** — two-pane desktop diff viewer (and touch-friendly single-column view
-  on mobile) to select any line or range, leave inline draft comments, send structured feedback back to the agent, or
-  accept and commit. Turn on *Plan first* so Claude, Codex, opencode or Gemini writes a read-only plan and waits for
-  your approval before touching a single file.
+- **Diff Review, Adversarial Verification & Plan-First (`#/board/review`)** — two-pane desktop diff viewer (and touch-friendly
+  single-column view on mobile) to select any line or range, leave inline draft comments, send structured feedback back to
+  the agent, or accept and commit. Click **Verify** to run an independent cross-family CLI verifier (`claude` ≠ `codex` ≠
+  `acp` ≠ `opencode`) in an ephemeral read-only context against optional OpenSpec criteria, yielding a fail-closed
+  `pass` / `fail` / `needs_human` verdict with findings you can import straight into inline review comments (verdict badges
+  also surface on the Attention Board). Turn on *Plan first* so Claude, Codex, opencode or Gemini writes a read-only plan
+  and waits for your approval before touching a single file.
 - **Isolated Git Worktrees (`#/worktrees`)** — put each chat or pipeline run on its own branch and worktree, spot file
   overlaps and dry-run merge conflicts early, and merge back (squash / merge / fast-forward) after running your test command.
 - **API-Equivalent Costs (`#/settings/costs`)** — every turn is logged in SQLite and priced against an editable model table,
@@ -185,14 +188,15 @@ one-click Stop) — or escalates a redacted summary to the Attention Board, Tele
 </p>
 
 Steps: *Model* (Claude, Codex, Gemini ACP or OpenCode — GLM models are loaded from your connected OpenCode
-providers), **Command** (allowlisted local scripts executed without a shell, or external Temporal workflows/schedules),
-*Human decision* (with up to 3 rework cycles back to a model step), *Open PR* (isolated worktree → draft PR or
-same-branch CI fix, with approval gate for `.github/workflows`), *Timer*, *Join*, *Condition*, *Artifact*; run inputs
-as `{{input.name}}`, earlier answers as `{{steps.id}}`; schedules with a preview of the next runs; an admin
-**External** tab to inspect and control any Temporal workflow (Start, Signal, Query, Reset, Cancel, Terminate); and
-**GitHub Background Agents** (webhooks or 2-min polling on issue labels, `/agent` commands and red CI, with trusted
-authors, 14-day event journal and admin kill-switch). Optional, Linux and macOS — see [temporal.md](temporal.md).
-Try it without any setup in `npm run demo`.
+providers), **Verify** (independent cross-family adversarial gate with `block` / `approve` + rework loop / `report`
+modes, optional OpenSpec criteria, and per-attempt PG-ledger idempotency), **Command** (allowlisted local scripts
+executed without a shell, or external Temporal workflows/schedules), *Human decision* (with up to 3 rework cycles back
+to a model step), *Open PR* (isolated worktree → draft PR or same-branch CI fix, with approval gate for
+`.github/workflows`), *Timer*, *Join*, *Condition*, *Artifact*; run inputs as `{{input.name}}`, earlier answers as
+`{{steps.id}}`; schedules with a preview of the next runs; an admin **External** tab to inspect and control any
+Temporal workflow (Start, Signal, Query, Reset, Cancel, Terminate); and **GitHub Background Agents** (webhooks or 2-min
+polling on issue labels, `/agent` commands and red CI, with trusted authors, 14-day event journal and admin
+kill-switch). Optional, Linux and macOS — see [temporal.md](temporal.md). Try it without any setup in `npm run demo`.
 
 <details>
 <summary>Optional mobile web / PWA view (Temporal walkthrough GIF &amp; mobile screens)</summary>

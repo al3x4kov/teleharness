@@ -21,7 +21,7 @@ import { MenuButton, PinIcon } from "../Menu.jsx";
 import { useModalFocus } from "../Pickers.jsx";
 import ReviewQueue from "./ReviewQueue.jsx";
 import SpecsView from "./SpecsView.jsx";
-import { STATUS as REVIEW_STATUS, commentsWord, filesWord, shortModel, turnsWord } from "../../lib/review-client.js";
+import { STATUS as REVIEW_STATUS, commentsWord, filesWord, shortModel, turnsWord, verifyBadgeOf } from "../../lib/review-client.js";
 
 const MAIN = ["needs", "working", "done", "failed"];
 const PHONE_LIMIT = 5;
@@ -121,13 +121,18 @@ function Item({ it, now, offline, admin, busyKey, onAnswer, onStop, selected = f
   const perm = it.state === "needs" && it.reason === "permission" && it.permission;
   const sending = busyKey === it.key;
   const sid = keySid(it.key);
+  const vbadge = it.verification ? verifyBadgeOf(it.verification, it.revision) : null;
   return (
     <li class={"bd-item is-" + it.state + (it.reason === "quiet" ? " is-quiet" : "") + (selected ? " is-selected" : "")} data-key={it.key}>
       <a class="bd-main" href={it.href} aria-label={label} aria-current={selected ? "true" : undefined} onClick={onSelect ? (e) => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) { e.preventDefault(); onSelect(it); } } : undefined}>
         <span class="bd-icon"><StateIcon state={it.reason === "quiet" ? "failed" : it.state} /></span>
         <span class="bd-body">
           <span class="bd-title">{it.pinned && <span class="bd-pin" role="img" aria-label={t("board.pinned")}><PinIcon size={14} /> </span>}{it.title}</span>
-          <span class="bd-state"><b>{reasonText(it, now)}</b>{meta && <span class="bd-meta" title={meta}>{meta}</span>}</span>
+          <span class="bd-state">
+            <b>{reasonText(it, now)}</b>
+            {vbadge && <span class={"rv-vbadge is-compact " + vbadge.cls} data-verdict={it.verification?.verdict}><span aria-hidden="true">{vbadge.icon}</span> {vbadge.word}</span>}
+            {meta && <span class="bd-meta" title={meta}>{meta}</span>}
+          </span>
           {it.snippet && !perm && <span class="bd-snippet">{it.snippet}</span>}
           {it.returned && <span class="bd-note">{t("board.note.returned")}</span>}
           {it.pipeDeleted && <span class="bd-note">{t("board.note.pipeDeleted")}</span>}
@@ -351,13 +356,17 @@ function BoardPreview({ it, now, offline, admin, busyKey, onAnswer, onStop, onCl
 
 function ReviewPreview({ review, now, onClose }) {
   const s = REVIEW_STATUS[review.status] ?? REVIEW_STATUS.waiting;
+  const vb = verifyBadgeOf(review.verification, review.revision);
   const waitedMin = Math.max(0, Math.round((now - (review.since ?? now)) / 60_000));
   const waitedText = waitedMin < 1 ? t("review.wait.justNow") : waitedMin < 60 ? t("review.wait.min", { m: waitedMin }) : t("review.wait.h", { h: Math.round(waitedMin / 60) });
   return (
     <aside class="bd-preview" aria-label={t("board.preview.reviewAria")} data-req="FEAT-20.2">
       <div class="bd-preview-head">
         <div class="bd-preview-titles">
-          <span class={"rv-chip is-" + review.status}><span aria-hidden="true">{s.icon}</span> {s.word}{review.revision > 1 ? ` · ${t("review.rev", { n: review.revision })}` : ""}</span>
+          <span class="rq-chips">
+            <span class={"rv-chip is-" + review.status}><span aria-hidden="true">{s.icon}</span> {s.word}{review.revision > 1 ? ` · ${t("review.rev", { n: review.revision })}` : ""}</span>
+            {vb && <span class={"rv-vbadge is-compact " + vb.cls} data-verdict={review.verification?.verdict}><span aria-hidden="true">{vb.icon}</span> {vb.word}</span>}
+          </span>
           <h3>{review.title}</h3>
         </div>
         <button type="button" class="bd-preview-close" aria-label={t("board.preview.close")} onClick={onClose}>✕</button>
@@ -367,6 +376,7 @@ function ReviewPreview({ review, now, onClose }) {
         <div><dt>{t("board.preview.changes")}</dt><dd>{turnsWord(review.turns)} · {filesWord(review.files)} · <span class="rv-plus">+{review.additions}</span> <span class="rv-minus">−{review.deletions}</span></dd></div>
         {review.drafts > 0 && <div><dt>{t("board.preview.draft")}</dt><dd>{commentsWord(review.drafts)}</dd></div>}
         {review.model && <div><dt>{t("board.preview.model")}</dt><dd>{shortModel(review.model)}</dd></div>}
+        {review.verification?.summary && <div><dt>{t("board.preview.verification")}</dt><dd>{review.verification.summary}</dd></div>}
         <div><dt>{t("board.preview.waits")}</dt><dd>{waitedText}</dd></div>
       </dl>
       <div class="bd-preview-actions">

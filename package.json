@@ -1,6 +1,6 @@
 {
   "name": "teleharness",
-  "version": "2.20.0",
+  "version": "2.21.2",
   "license": "MIT",
   "type": "module",
   "bin": {
@@ -31,7 +31,7 @@
   "devDependencies": {
     "happy-dom": "^21.0.4"
   },
-  "description": "Self-hosted web UI & PWA for Claude Code, Codex, Gemini (ACP) and opencode — MCP Control Plane, OpenSpec, Web Terminal (PTY), Telegram approvals, OS sandbox & Temporal pipelines.",
+  "description": "Self-hosted web UI & PWA for Claude Code, Codex, Gemini (ACP) and opencode — Adversarial Cross-Model Verification, MCP Control Plane, OpenSpec, Web Terminal (PTY), Telegram approvals, OS sandbox & Temporal pipelines.",
   "repository": {
     "type": "git",
     "url": "https://github.com/al3x4kov/teleharness.git"
@@ -48,6 +48,8 @@
     "coding-agent",
     "agent-orchestration",
     "agentic-workflow",
+    "adversarial-verification",
+    "code-review",
     "model-context-protocol",
     "mcp",
     "mcp-control-plane",

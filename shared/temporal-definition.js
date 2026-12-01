@@ -1,8 +1,10 @@
 // portable definition validation; never evaluates code or expressions.
 import { templateRefs } from "./temporal-template.js";
-export const STEP_TYPES = ["model", "approval", "timer", "condition", "parallel", "artifact", "pull_request", "command"];
+import { isCrossFamily, VERIFY_POLICIES } from "./verify-common.js";
+export const STEP_TYPES = ["model", "approval", "timer", "condition", "parallel", "artifact", "pull_request", "command", "verify"];
 const ID = /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/;
 const CMD_ID = /^[a-z][a-z0-9-]{0,63}$/;
+const CHANGE_ID_RE = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const reserved = new Set(["__proto__", "prototype", "constructor"]);
 const key = v => typeof v === "string" && ID.test(v) && !reserved.has(v);
 const object = v => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -39,6 +41,19 @@ export function validDraftShape(value) {
     if (!object(s) || !key(s.id) || ids.has(s.id) || !STEP_TYPES.includes(s.type) || !string(s.name) || !Array.isArray(s.dependsOn) || s.dependsOn.length>64 || s.dependsOn.some(d=>!string(d,64))) return false;
     ids.add(s.id);
     if (s.type==="model" && (!string(s.engine) || !string(s.model) || !string(s.instruction,16000) || !Number.isFinite(s.timeoutSeconds) || !Number.isFinite(s.maxAttempts))) return false;
+    if (s.type==="verify") {
+      if (s.engine !== undefined && !string(s.engine, 64)) return false;
+      if (s.model !== undefined && !string(s.model, 160)) return false;
+      if (s.targetStep !== undefined && !string(s.targetStep, 64)) return false;
+      if (s.testStep !== undefined && s.testStep !== null && !string(s.testStep, 64)) return false;
+      if (s.openspecChange !== undefined && s.openspecChange !== null && !string(s.openspecChange, 100)) return false;
+      if (s.criteria !== undefined && !string(s.criteria, 4000)) return false;
+      if (s.onFail !== undefined && !string(s.onFail, 16)) return false;
+      if (s.allowSameFamily !== undefined && typeof s.allowSameFamily !== "boolean") return false;
+      if (s.maxReworks !== undefined && !Number.isFinite(s.maxReworks)) return false;
+      if (s.timeoutSeconds !== undefined && !Number.isFinite(s.timeoutSeconds)) return false;
+      if (s.maxAttempts !== undefined && !Number.isFinite(s.maxAttempts)) return false;
+    }
     if (s.type==="command") {
       if (!string(s.command ?? "", 64)) return false;
       if (s.args !== undefined && (!object(s.args) || Object.keys(s.args).length > 32 || Object.values(s.args).some(v => typeof v !== "string" || v.length > 500))) return false;
@@ -106,6 +121,27 @@ export function validateDefinition(value, options = {}) {
       if (!integer(step.timeoutSeconds,1,86400) || !integer(step.maxAttempts,1,10)) error(step.id,"Время шага 1–86400 секунд, попытки 1–10");
       // «Отдельная рабочая копия» — одна копия запуска для всех шагов с галочкой
       if (step.worktree !== undefined && typeof step.worktree !== "boolean") error(step.id,"Отдельная рабочая копия: включите или выключите");
+    }
+    if (step.type === "verify") {
+      if (!["opencode","claude","codex","acp"].includes(step.engine)) error(step.id,"Верификация: выберите движок");
+      if (!text(step.model,160)) error(step.id,"Верификация: укажите модель");
+      if (step.onFail !== undefined && !VERIFY_POLICIES.includes(step.onFail)) error(step.id,"Верификация: политика при проблемах — block, approve или report");
+      if (step.allowSameFamily !== undefined && typeof step.allowSameFamily !== "boolean") error(step.id,"Верификация: некорректный флаг allowSameFamily");
+      if (step.openspecChange !== undefined && step.openspecChange !== null && step.openspecChange !== "" && (typeof step.openspecChange !== "string" || !CHANGE_ID_RE.test(step.openspecChange))) {
+        error(step.id,"Верификация: некорректный идентификатор изменения OpenSpec");
+      }
+      if (step.criteria !== undefined && (typeof step.criteria !== "string" || step.criteria.length > 4000)) {
+        error(step.id,"Верификация: дополнительные критерии до 4000 символов");
+      }
+      if (step.maxReworks !== undefined && !integer(step.maxReworks, 1, 3)) {
+        error(step.id,"Верификация: лимит доработок от 1 до 3");
+      }
+      if (step.timeoutSeconds !== undefined && !integer(step.timeoutSeconds, 30, 1800)) {
+        error(step.id,"Верификация: время шага 30–1800 секунд");
+      }
+      if (step.maxAttempts !== undefined && !integer(step.maxAttempts, 1, 5)) {
+        error(step.id,"Верификация: попытки 1–5");
+      }
     }
     if (step.type === "command") {
       const cmdOk = typeof step.command === "string" && CMD_ID.test(step.command);
@@ -177,10 +213,24 @@ export function validateDefinition(value, options = {}) {
   for (const [id,step] of byId) {
     const prior=ancestors(id);
     const argTexts = step.type === "command" && object(step.args) ? Object.values(step.args) : [];
-    const texts=[step.instruction,step.check?.value,...argTexts].filter(t=>typeof t==="string");
+    const texts=[step.instruction,step.criteria,step.check?.value,...argTexts].filter(t=>typeof t==="string");
     for (const ref of texts.flatMap(templateRefs)) {
       if (ref.kind==="input" && !inputNames.has(ref.name)) error(id,`Нет входа «${ref.name}» для ${ref.token}`);
       if (ref.kind==="steps" && !prior.has(ref.name)) error(id,`${ref.token}: можно ссылаться только на шаги, после которых идёт этот`);
+    }
+    if (step.type==="verify") {
+      const target = key(step.targetStep) ? byId.get(step.targetStep) : null;
+      if (!target || !prior.has(step.targetStep) || target.type !== "model") {
+        error(id, "Верификация: выберите проверяемый модельный шаг, который идёт раньше");
+      } else if (["opencode","claude","codex","acp"].includes(step.engine) && !isCrossFamily(target.engine, step.engine) && step.allowSameFamily !== true) {
+        error(id, "Верификатор и автор относятся к одному семейству моделей — выберите другое семейство или разрешите проверку той же семьёй");
+      }
+      if (step.testStep !== undefined && step.testStep !== null && step.testStep !== "") {
+        const testTarget = key(step.testStep) ? byId.get(step.testStep) : null;
+        if (!testTarget || !prior.has(step.testStep) || testTarget.type !== "command") {
+          error(id, "Верификация: шаг тестов должен быть предыдущим шагом типа «Команда»");
+        }
+      }
     }
     if (step.type==="condition" && step.check!==undefined) {
       const c=step.check;

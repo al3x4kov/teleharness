@@ -371,3 +371,79 @@ textarea.t-input { min-height: 96px; resize: vertical; }
   .t-ext-row { flex-direction: column; }
   .t-ext-row-right { align-items: flex-start; flex-direction: row; gap: 10px; }
 }
+
+/* FEAT-22.1: adversarial cross-model verification step (VerifyStepBox + editor) */
+.t-verifybox {
+  margin-top: 8px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 10px 12px;
+  background: var(--surface);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: 8px;
+}
+.t-verifybox.is-pass {
+  border-color: color-mix(in srgb, var(--success) 50%, var(--border));
+  background: color-mix(in srgb, var(--success) 6%, var(--surface));
+}
+.t-verifybox.is-fail {
+  border-color: color-mix(in srgb, var(--error) 55%, var(--border));
+  background: color-mix(in srgb, var(--error) 6%, var(--surface));
+}
+.t-verifybox.is-warn {
+  border-color: color-mix(in srgb, var(--warning) 55%, var(--border));
+  background: color-mix(in srgb, var(--warning) 6%, var(--surface));
+}
+.t-verify-summary { margin: 0; line-height: 1.45; }
+.t-verify-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+.t-verify-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: baseline;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+.t-verify-row.is-proven { border-left: 3px solid var(--success); }
+.t-verify-row.is-disputed { border-left: 3px solid var(--error); }
+.t-verify-row.is-unproven { border-left: 3px solid var(--warning); }
+.t-verify-finding {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+.t-verify-finding.is-blocker { border-left: 3px solid var(--error); }
+.t-verify-finding.is-warning { border-left: 3px solid var(--warning); }
+.t-verify-finding.is-info { border-left: 3px solid var(--accent); }
+.t-verify-finding-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.t-verify-same {
+  border: 1px solid color-mix(in srgb, var(--warning) 55%, var(--border));
+  background: color-mix(in srgb, var(--warning) 8%, var(--surface));
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  display: grid;
+  gap: 6px;
+  font-size: 13.5px;
+}
+.t-verify-same p { margin: 0; color: var(--text-2); }

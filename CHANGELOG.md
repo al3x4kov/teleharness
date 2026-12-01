@@ -6,6 +6,22 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.21.2] — 2026-12-01
+
+Adversarial Cross-Model Verification Gate across Diff Review, Attention Board, and Temporal pipelines, plus rework PG-ledger idempotency and artifact cleanup fixes.
+
+### Added
+- **Adversarial Cross-Model Verification Gate (`shared/verify-common.js`, `lib/verify.js`, `lib/verify-runner.js`).** Independent cross-family diff and output verification (`claude` ≠ `codex` ≠ `acp` ≠ `opencode`) running in an ephemeral, read-only context with zero author chat history, prompt-injection tag escaping (`<diff>`, `<spec>`, `<test_output>`, `<extra_criteria>`), fail-closed JSON verdict normalization (`pass` / `fail` / `needs_human`, forcing `fail` whenever a blocker finding is present), and optional OpenSpec requirement criteria loading via `lib/openspec.js`.
+- **Diff Review & Attention Board integration (`routes/review.js`, `lib/review.js`, `lib/attention.js`).** One-click **Verify** panel in Diff Review with automatic cross-family verifier recommendation, OpenSpec change picker, structured criteria/findings breakdown, inline comment import (`Add finding to comments`), stale-diff detection on commit/working-tree changes, and live verdict badges on the Attention Board and Review Queue.
+- **Temporal `verify` pipeline step (`lib/temporal/verify-step.js`, `TeleharnessPortalVerifyV1`).** First-class `verify` step in `DefinitionEditor`, `RunDetail`, `prepare-bridge`, `resume-plan`, and Python worker `TeleharnessPipelineV1` behind `workflow.patched("adversarial-verify-v1")` (replay-safe and works with `TELEHARNESS_TEMPORAL_LEDGER=none`). Supports `onFail: "block" | "approve" | "report"`, cross-family enforcement (`allowSameFamily` toggle), automatic `rework-<target>.md` prefill from findings on rework, and provider quota parking (`quota_wait`).
+- **Bilingual UI (EN/RU) & interactive browser demo.** Full English/Russian translations (`src/lib/i18n/en.js`, `src/lib/i18n/ru.js`) and interactive verification verdicts in both `--demo` and the 0-click GitHub Pages browser demo (`lib/mock-249.js`, `lib/mock-temporal.js`, `site/demo/shim.js`).
+- **Test coverage.** Added unit, route, component, and Python Temporal worker tests (`tests/verify.test.js`, `tests/review-verify.test.js`, `tests/temporal-verify-step.test.js`, `tests/components/review-verify.test.js`, `tests/temporal-worker/pipeline_verify_unit.py`).
+
+### Fixed
+- **Verify model ID resolution & error copy.** Resolved short/display model aliases cleanly across Claude, Codex, ACP, and OpenCode verifiers and improved actionable error messages when a verifier engine is unavailable or unauthenticated.
+- **Temporal rework PG-ledger idempotency & orphan artifact cleanup.** Scoped PostgreSQL ledger idempotency keys per rework attempt (`<step_id>#r<N>`) in `worker/temporal/pipeline.py` so re-executed author steps after a `verify` or `human` rework do not return cached attempt-0 results; added `rememberReplace` orphan cleanup in `lib/temporal/artifacts.js` when artifacts are overwritten across rework cycles.
+- **Docker docs minor tag sync.** Updated `docs/docker.md` and `docs/docker.ru.md` release tags (`2.21.2`, `2.21`, `2.21-full`).
+
 ## [2.20.0] — 2026-12-01
 
 Durable Temporal Pipeline Supervisor Agent (self-healing agent for failed pipeline steps) and macOS CI test stabilization.

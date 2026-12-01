@@ -1,6 +1,6 @@
 // FEAT-19.4 / TASK-19.8: owner and current project/engine checks on the server.
 import path from "node:path";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { DefinitionError, slugOf } from "../lib/temporal/definitions.js";
 import { commandAllowed } from "../lib/temporal/command-catalog.js";
 import { workspaceOf, runFolderName, isPipelineFolder, pipeEngineAllowed } from "../lib/temporal/workspace.js";
@@ -9,6 +9,8 @@ import { listRunFiles } from "../lib/temporal/run-files.js";
 import { validateDefinition, validDraftShape } from "../shared/temporal-definition.js";
 import { summarizeRun, runSummaryCache } from "../lib/temporal/run-summary.js";
 import { buildResumePlan } from "../lib/temporal/resume-plan.js";
+import { readVerifyDetails } from "../lib/temporal/verify-step.js";
+import { formatReworkNote } from "../lib/verify.js";
 
 export function temporalRoutes(deps) {
   const base="/teleharness/api/temporal";
@@ -16,7 +18,16 @@ export function temporalRoutes(deps) {
   // FEAT-19.14: list summaries read Temporal through a cache (closed runs once).
   let summaries=null;
   const reader=()=>summaries??=deps.describeRun?runSummaryCache(id=>deps.describeRun(id)):null;
-  const stepShape=definition=>(definition.steps??[]).map(s=>({id:s.id,name:s.name,type:s.type,...(s.type==="model"?{engine:s.engine,model:s.model}:{}),...(s.type==="command"?{command:s.command,successWhen:s.successWhen??"exit0"}:{}),...(s.type==="artifact"?{filename:s.filename,source:s.source}:{}),...(s.type==="condition"?{check:s.check}:{}),...(s.type==="approval"&&s.reworkTarget?{reworkTarget:s.reworkTarget,maxReworks:s.maxReworks??3}:{}),...(s.type==="pull_request"?{mode:s.mode==='same-branch'?'same-branch':'new'}:{})}));
+  const stepShape=definition=>(definition.steps??[]).map(s=>({
+    id:s.id,name:s.name,type:s.type,
+    ...(s.type==="model"?{engine:s.engine,model:s.model}:{}),
+    ...(s.type==="verify"?{engine:s.engine,model:s.model,targetStep:s.targetStep??null,testStep:s.testStep??null,openspecChange:s.openspecChange??null,onFail:s.onFail??"approve",allowSameFamily:Boolean(s.allowSameFamily),maxReworks:s.maxReworks??3,reworkTarget:s.targetStep??null}:{}),
+    ...(s.type==="command"?{command:s.command,successWhen:s.successWhen??"exit0"}:{}),
+    ...(s.type==="artifact"?{filename:s.filename,source:s.source}:{}),
+    ...(s.type==="condition"?{check:s.check}:{}),
+    ...(s.type==="approval"&&s.reworkTarget?{reworkTarget:s.reworkTarget,maxReworks:s.maxReworks??3}:{}),
+    ...(s.type==="pull_request"?{mode:s.mode==='same-branch'?'same-branch':'new'}:{}),
+  }));
   const source=(id,stored)=>stored??(/^teleharness-scheduled?-/.test(String(id))?"schedule":"manual");
   const prOutcome=(detail,steps)=>{for(const [id,v] of Object.entries(detail?.state?.pr??{}))if(v&&steps.some(s=>s.id===id))return v;return null;};
   const parseJson=(text)=>{if(typeof text!=="string"||!text)return null;try{return JSON.parse(text);}catch{return null;}};
@@ -50,7 +61,7 @@ export function temporalRoutes(deps) {
     if (typeof draft?.directory!=="string" || !path.isAbsolute(draft.directory)) throw new DefinitionError(400,"Укажите абсолютный путь проекта");
     if (!deps.dirAllowed(user,draft.directory)) throw new DefinitionError(403,"outside your scope");
     if (engines) {
-      for(const step of draft.steps??[]) if(step?.type==="model" && (!allowedEngine(user,step.engine) || !pipeEngineAllowed(deps.engineAllowed,user,step.engine))) throw new DefinitionError(403,"Движок шага недоступен");
+      for(const step of draft.steps??[]) if((step?.type==="model" || step?.type==="verify") && (!allowedEngine(user,step.engine) || !pipeEngineAllowed(deps.engineAllowed,user,step.engine))) throw new DefinitionError(403,"Движок шага недоступен");
       if(draft.supervisor?.enabled && (!allowedEngine(user,draft.supervisor.engine) || !pipeEngineAllowed(deps.engineAllowed,user,draft.supervisor.engine))) throw new DefinitionError(403,"Движок агента-доводчика недоступен");
     }
   }
@@ -85,14 +96,16 @@ export function temporalRoutes(deps) {
     route("GET",base+"/capabilities",({res,user})=>{
       const ledger=deps.ledger==="none"?"none":"postgres";
       const subscriptionModels=ledger==="none"?{}:Object.fromEntries(Object.entries(deps.subscriptionModels??{}).filter(([e])=>pipeEngineAllowed(deps.engineAllowed,user,e)));
-      const allowedIds=new Set(Object.values(subscriptionModels).flat());
+      const verifyModelsRaw=typeof deps.verifyModels==="function"?deps.verifyModels():(deps.verifyModels??deps.subscriptionModels??{});
+      const verifyModels=Object.fromEntries(Object.entries(verifyModelsRaw).filter(([e])=>pipeEngineAllowed(deps.engineAllowed,user,e)));
+      const allowedIds=new Set([...Object.values(subscriptionModels).flat(),...Object.values(verifyModels).flat()]);
       const modelLabels=Object.fromEntries(Object.entries(deps.modelLabels??{}).filter(([id])=>allowedIds.has(id)));
       const commandsAvailable=deps.commandCatalog
         ? deps.commandCatalog.hasAnyForUser(user)
         : (typeof deps.commandsForUser==="function" ? deps.commandsForUser(user).length>0 : false);
       const socketPathError=typeof deps.socketPathError==="string" && deps.socketPathError ? deps.socketPathError : null;
-      return deps.sendJson(res,200,{definitions:true,subscriptionModels,modelLabels,pipelineAvailable:!!deps.startPipeline,schedulesAvailable:!!deps.schedules,runListAvailable:typeof deps.listRuns==="function",timerStartAvailable:typeof deps.startTimer==="function",triggersAvailable:typeof deps.enabledTriggers==="function",
-        ledger,commandsAvailable,socketPathError,
+      return deps.sendJson(res,200,{definitions:true,subscriptionModels,verifyModels,modelLabels,pipelineAvailable:!!deps.startPipeline,schedulesAvailable:!!deps.schedules,runListAvailable:typeof deps.listRuns==="function",timerStartAvailable:typeof deps.startTimer==="function",triggersAvailable:typeof deps.enabledTriggers==="function",
+        ledger,commandsAvailable,verifyAvailable:Boolean(deps.verifyAvailable),socketPathError,
         triggers:{available:typeof deps.enabledTriggers==="function",publicUrl:Boolean(deps.publicUrl),adminStopped:deps.adminStopped?deps.adminStopped():false,claudeLeftToday:deps.claudeLeftToday?deps.claudeLeftToday():null},
         execution:{available:!!deps.startPipeline,reason:socketPathError||(deps.startPipeline?"Исполнение подключено":"Исполнение Temporal ещё не подключено")},engines:["claude","codex","acp","opencode"].filter(e=>pipeEngineAllowed(deps.engineAllowed,user,e)),codexTextOnly:user.role!=="admin"});
     }),
@@ -156,6 +169,8 @@ export function temporalRoutes(deps) {
           return [k,{...m,files:m.files.map(f=>f&&!f.allowed?{...f,path:path.basename(String(f.path||""))||"файл"}:f)}];
         }),
       );
+      const verifyStepIds=steps.filter(s=>s.type==="verify").map(s=>s.id);
+      const verifyDetails=folder && verifyStepIds.length ? await readVerifyDetails(workspace,folder,verifyStepIds) : {};
       const supervisor=deps.lookupSupervisor?.(user.id,match[1])??null;
       deps.sendJson(res,200,{...detail,resultSteps:deps.results?.steps(match[1])??[],name:version.definition.name,version:row.version,
         latestVersion:latestPublished?.version??row.version,
@@ -165,7 +180,7 @@ export function temporalRoutes(deps) {
         definitionId:row.definitionId,directory:version.definition.directory,source:source(match[1],row.source),triggerId:row.triggerId??null,eventRef:row.eventRef??null,
         eventUrl:row.eventUrl??null,attempt:Number.isSafeInteger(row.attempt)&&row.attempt>0?row.attempt:null,stepError:parseJson(row.stepError),steps,summary:summarizeRun(detail,steps),
         workspace,runFolder:folder?"runs/"+folder:null,files:folder?listRunFiles(workspace,"runs/"+folder):[],
-        chats:deps.results?.chats?.(match[1])??{},commandMeta,inputs,...(record.deletedAt?{pipeDeleted:true}:{})});
+        chats:deps.results?.chats?.(match[1])??{},commandMeta,verifyDetails,inputs,...(record.deletedAt?{pipeDeleted:true}:{})});
     }),
     route("POST", /^\/teleharness\/api\/temporal\/runs\/([a-zA-Z0-9_:.+-]{1,150})\/supervisor\/stop$/, async ({res,user,match}) => {
       if (!deps.stopSupervisor) throw new DefinitionError(503, "Управление агентом-доводчиком не подключено");
@@ -195,20 +210,43 @@ export function temporalRoutes(deps) {
       let reworkWrite = null;
       if(command.action==="rework"){
         const step=v.definition.steps?.find(s=>s.id===command.stepId);
-        if(!step || step.type!=="approval" || !step.reworkTarget)
+        const targetId=step?.type==="approval" ? step.reworkTarget : (step?.type==="verify" ? step.targetStep : null);
+        if(!step || !targetId)
           throw new DefinitionError(409,"Для этого шага доработка не настроена");
-        const note=typeof command.note==="string"?command.note.trim():"";
-        if(!note || note.length>8000)
-          throw new DefinitionError(400,"Укажите замечания для доработки (до 8000 символов)");
+        const humanNote=typeof command.note==="string"?command.note.trim():"";
+        if(humanNote.length>8000)
+          throw new DefinitionError(400,"Замечания для доработки не должны превышать 8000 символов");
         const workspace=workspaceOf(v.definition.directory,slugOf(record));
         const folder=deps.results?.runFolder?.(match[1],()=>runFolderName(match[1]))??runFolderName(match[1]);
         const dir=path.join(workspace,"runs",folder);
-        reworkWrite = { dir, file: path.join(dir, `rework-${step.reworkTarget}.md`), note };
+        let note=humanNote;
+        if(step.type==="verify"){
+          let storedVerdict=null;
+          try{storedVerdict=JSON.parse(await readFile(path.join(dir,`verify-${step.id}.json`),"utf8"));}catch{}
+          note=formatReworkNote(storedVerdict,humanNote).slice(0,8000);
+        }
+        if(!note)
+          throw new DefinitionError(400,"Укажите замечания для доработки (до 8000 символов)");
+        reworkWrite = { dir, file: path.join(dir, `rework-${targetId}.md`), note };
       }
-      const actionResult = await deps.applyAction(user.id,match[1],command);
+      // Write rework-<target>.md BEFORE signaling Temporal so the woken worker always reads the updated findings.
+      let prevRework = null;
       if (reworkWrite) {
-        await mkdir(reworkWrite.dir,{recursive:true});
-        await writeFile(reworkWrite.file,reworkWrite.note,"utf8");
+        try { prevRework = await readFile(reworkWrite.file, "utf8"); } catch {}
+        await mkdir(reworkWrite.dir, { recursive: true });
+        await writeFile(reworkWrite.file, reworkWrite.note, "utf8");
+      }
+      let actionResult;
+      try {
+        actionResult = await deps.applyAction(user.id, match[1], command);
+      } catch (err) {
+        if (reworkWrite) {
+          try {
+            if (prevRework !== null) await writeFile(reworkWrite.file, prevRework, "utf8");
+            else await rm(reworkWrite.file, { force: true });
+          } catch {}
+        }
+        throw err;
       }
       deps.sendJson(res,200,actionResult);
     }),

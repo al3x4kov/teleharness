@@ -45,13 +45,13 @@
         "applicationCategory": "DeveloperApplication",
         "applicationSubCategory": "AI Coding Agent Web UI",
         "operatingSystem": "Linux, macOS, Windows, Docker",
-        "softwareVersion": "2.20.0",
-        "description": "Open-source self-hosted web UI and optional mobile PWA for running local AI coding CLIs — Claude Code, OpenAI Codex, Gemini/ACP, and OpenCode — with OpenSpec Workbench, Cross-CLI MCP Control Plane, Web Terminal (PTY), Telegram approvals, OS Sandbox, Attention Board, Diff Review, Git Worktrees, Cross-CLI Quota Relay, and Temporal Pipelines.",
+        "softwareVersion": "2.21.2",
+        "description": "Open-source self-hosted web UI and optional mobile PWA for running local AI coding CLIs — Claude Code, OpenAI Codex, Gemini/ACP, and OpenCode — with Adversarial Cross-Model Verification, OpenSpec Workbench, Cross-CLI MCP Control Plane, Web Terminal (PTY), Telegram approvals, OS Sandbox, Attention Board, Diff Review, Git Worktrees, Cross-CLI Quota Relay, and Temporal Pipelines.",
         "url": "https://al3x4kov.github.io/teleharness/",
         "codeRepository": "https://github.com/al3x4kov/teleharness",
         "downloadUrl": "https://www.npmjs.com/package/teleharness",
         "installUrl": "https://github.com/al3x4kov/teleharness#try-it-in-10-seconds",
-        "releaseNotes": "https://github.com/al3x4kov/teleharness/releases/tag/v2.20.0",
+        "releaseNotes": "https://github.com/al3x4kov/teleharness/releases/tag/v2.21.2",
         "license": "https://github.com/al3x4kov/teleharness/blob/main/LICENSE",
         "screenshot": "https://al3x4kov.github.io/teleharness/assets/social-preview.png",
         "inLanguage": ["en", "ru"],
@@ -143,12 +143,12 @@
         <div class="hero-head">
           <div class="eyebrow">
             <span class="eyebrow-dot" aria-hidden="true"></span>
-            <span>MIT Open Source · v2.20.0 · Node ≥ 22 &amp; Docker</span>
+            <span>MIT Open Source · v2.21.2 · Node ≥ 22 &amp; Docker</span>
           </div>
           <h1>Teleharness — Self-Hosted Web UI for Claude Code, Codex, Gemini &amp; OpenCode</h1>
           <p class="hero-lead">
             Run your local AI coding CLIs from one browser tab using the subscriptions you already pay for.
-            Manage OpenSpec &amp; Cross-CLI MCP servers, inspect diffs in isolated git worktrees, open a Web Terminal (PTY), approve actions from Telegram, or chain agents into Temporal pipelines.
+            Verify diffs across independent model families, manage OpenSpec &amp; Cross-CLI MCP servers in isolated git worktrees, open a Web Terminal (PTY), approve actions from Telegram, or chain agents into Temporal pipelines.
           </p>
 
           <div class="hero-cta">
@@ -384,7 +384,7 @@ docker compose --profile selfhosted up -d</code></pre>
             <p>Mount your local projects into <code>/workspace</code>, reuse existing <code>~/.claude</code> / <code>~/.codex</code> logins or sign in interactively inside <code>/data/home</code> — credentials survive container rebuilds.</p>
             <div class="card-foot">
               <a href="https://github.com/al3x4kov/teleharness/blob/main/docs/docker.md" rel="noopener">Read full Docker guide →</a>
-              <a href="https://github.com/al3x4kov/teleharness/releases/tag/v2.20.0" rel="noopener">v2.20.0 release notes →</a>
+              <a href="https://github.com/al3x4kov/teleharness/releases/tag/v2.21.2" rel="noopener">v2.21.2 release notes →</a>
             </div>
           </div>
         </div>
@@ -396,7 +396,7 @@ docker compose --profile selfhosted up -d</code></pre>
         <div class="section-head">
           <p class="section-kicker">Comparison</p>
           <h2>How Teleharness compares</h2>
-          <p class="section-lead">Teleharness orchestrates the local CLIs already installed on your host — combining durable Temporal workflows, Cross-CLI Auto-Relay, and multi-tenant OS sandboxing with zero telemetry.</p>
+          <p class="section-lead">Teleharness orchestrates the local CLIs already installed on your host — combining Adversarial Cross-Model Verification, durable Temporal workflows, Cross-CLI Auto-Relay, and multi-tenant OS sandboxing with zero telemetry.</p>
         </div>
 
         <div class="table-wrap">
@@ -436,7 +436,7 @@ docker compose --profile selfhosted up -d</code></pre>
               </tr>
               <tr>
                 <td>Durable pipelines, schedules &amp; GitHub triggers</td>
-                <td class="col-th">Yes (Temporal + Supervisor)</td>
+                <td class="col-th">Yes (Temporal + Verify Gate + Supervisor)</td>
                 <td>No</td>
                 <td>No</td>
                 <td>No</td>
@@ -446,7 +446,7 @@ docker compose --profile selfhosted up -d</code></pre>
               </tr>
               <tr>
                 <td>Attention Board, Diff Review &amp; Git Worktrees</td>
-                <td class="col-th">Yes (dry-run checks)</td>
+                <td class="col-th">Yes (Cross-Model Verify + dry-run checks)</td>
                 <td>Threads + Worktrees</td>
                 <td>Split diff + Worktrees</td>
                 <td>Session list</td>
@@ -477,7 +477,7 @@ docker compose --profile selfhosted up -d</code></pre>
             </tbody>
           </table>
         </div>
-        <p class="section-lead" style="margin-top:16px;font-size:14px;"><strong>Honest trade-offs:</strong> T3 Code, Paseo, and Happy ship native iOS/Android apps (and Happy offers an E2E cloud relay); AionUi adds Lark/Feishu channels. <strong>New in v2.20.0:</strong> Durable Temporal Pipeline Supervisor Agent (self-healing failed steps &amp; auto-resume), OpenSpec Workbench + Beads, Cross-CLI MCP Control Plane, Telegram approval bridge, mobile Web Terminal (PTY), Systemd Lite UI, and Shared Portal Security (egress proxy, memory guard, 11/11 selftest &amp; audit journal) — all tryable live in the browser Demo.</p>
+        <p class="section-lead" style="margin-top:16px;font-size:14px;"><strong>Honest trade-offs:</strong> T3 Code, Paseo, and Happy ship native iOS/Android apps (and Happy offers an E2E cloud relay); AionUi adds Lark/Feishu channels. <strong>New in v2.21.2:</strong> Adversarial Cross-Model Verification Gate across Diff Review, Attention Board, and Temporal pipelines (ephemeral read-only cross-family verification, OpenSpec criteria, rework loop with per-attempt PG-ledger idempotency), plus Durable Temporal Supervisor Agent, OpenSpec Workbench + Beads, Cross-CLI MCP Control Plane, Telegram bridge, Web Terminal (PTY), Systemd Lite UI, and Shared Portal Security — all tryable live in the browser Demo.</p>
       </div>
     </section>
 
@@ -520,7 +520,7 @@ docker compose --profile selfhosted up -d</code></pre>
       </div>
       <div class="footer-links">
         <a href="demo/?lang=en">Live Demo</a>
-        <a href="https://github.com/al3x4kov/teleharness/releases/latest" rel="noopener">Releases (v2.20.0)</a>
+        <a href="https://github.com/al3x4kov/teleharness/releases/latest" rel="noopener">Releases (v2.21.2)</a>
         <a href="https://www.npmjs.com/package/teleharness" rel="noopener">npm</a>
         <a href="https://github.com/al3x4kov/teleharness/blob/main/docs/installation.md" rel="noopener">Install</a>
         <a href="https://github.com/al3x4kov/teleharness/blob/main/docs/docker.md" rel="noopener">Docker</a>

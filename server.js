@@ -105,6 +105,7 @@ import { randomUUID } from "node:crypto";
 import { attentionRoutes } from "./routes/attention.js"; // FEAT-20.2
 import { reviewRoutes } from "./routes/review.js"; // FEAT-20.1
 import { ReviewService, ReviewStore } from "./lib/review.js"; // FEAT-20.1
+import { createVerifyRunner } from "./lib/verify-runner.js"; // FEAT-22.1
 import { planExecText, planReviseText } from "./shared/review-message.js"; // FEAT-20.1
 import { AttentionStore, OutcomeObserver, outcomeOfError, clip as attentionClip } from "./lib/attention.js";
 import { turnErrorKind } from "./shared/turn-error.js";
@@ -2030,7 +2031,40 @@ const opencodeTemporalCatalog = () => {
   if (!MOCK && Date.now() - opencodeCatalogCache.at > 60_000) refreshOpencodeCatalog().catch(() => {});
   return opencodeCatalogCache.list.length ? opencodeCatalogCache.list : OPENCODE_FALLBACK_MODELS;
 };
+// FEAT-22.1 / BUG-340: shared cross-model clean-context verifier (Diff Review + Temporal verify step).
+const verifyClaudeBin = process.env.TELEHARNESS_CLAUDE_BIN || CLAUDE_DEFAULT_BIN;
+const verifyClaudeReady = () => MOCK || (Boolean(verifyClaudeBin) && (!path.isAbsolute(verifyClaudeBin) || existsSync(verifyClaudeBin)));
+const verifyAvailableModels = () => ({
+  claude: verifyClaudeReady() ? CLAUDE_MODELS.map((m) => m.id) : [],
+  codex: codexCatalog.models().map((m) => m.id),
+  acp: acpTemporalCatalog().map((m) => m.id),
+  opencode: opencodeTemporalCatalog().map((m) => m.id),
+});
+const verifyRunner = createVerifyRunner({
+  engineAllowed,
+  availableModels: verifyAvailableModels,
+  resolveAcpAgent: (model) => {
+    const hit = acpTemporalCatalog().find((m) => m.id === model)?.providerID;
+    if (hit) return hit;
+    const owner = adminUser()?.id ?? null;
+    const ready = owner ? ACP_PUBLIC_IDS.find((id) => acpLogins[id].get(owner).status === "ready" || acpProfileReady(DATA_DIR, owner, id)) : null;
+    return ready ?? "antigravity";
+  },
+  resolveOpencodeModel: (model) => opencodeTemporalCatalog().find((m) => m.id === model)?.providerID ?? "zai-coding-plan",
+  oneshot: {
+    claudeBin: verifyClaudeBin,
+    codexShim: process.env.TELEHARNESS_CODEX_SHIM || path.join(ROOT, "lib", "codex-shim.mjs"),
+    acpShim: path.join(ROOT, "lib", "acp-shim.mjs"),
+    dataDir: DATA_DIR,
+    acpOwner: acpAuthOwner,
+    token: process.env.CLAUDE_CODE_OAUTH_TOKEN || null,
+    oc: OC,
+  },
+  tenantAgent: async () => defaultTenantAgent(await agentList(), config.TELEHARNESS_TENANT_AGENT),
+  recordService: (x) => costRecorder.service(x),
+});
 const temporalDeps={sendJson,readJsonBody,dirAllowed,engineAllowed,getUser,errLog,
+  verifyModels: verifyAvailableModels,
   // FEAT-19.30 / FEAT-19.31: читаемые названия моделей для UI Temporal (отдаются с фильтрацией по правам пользователя).
   get modelLabels() {
     const out = {};
@@ -2249,6 +2283,8 @@ if (process.env.TELEHARNESS_TEMPORAL_PIPELINES === "1") {
       errLog("temporal.supervisor.push", err);
     }
   };
+  options.verifier = verifyRunner;
+  options.worktreeOf = (wfId) => (wfId ? worktrees.store.byRun(wfId) : null);
   if (temporalDeps.socketPathError) {
     errLog("temporal.socket", new Error(temporalDeps.socketPathError));
   } else {
@@ -2319,8 +2355,8 @@ const API_ROUTES = validateTable([
       return dir ? dirAllowed(user, dir) : "missing"; // deleted chat: ledger rows decide; without rows return 404
     },
   }),
-  // FEAT-20.1: ревью и план (routes/review.js)
-  ...reviewRoutes({ sendJson, readJsonBody, errLog, reviews, untrusted: reviewUntrusted, planRun }),
+  // FEAT-20.1 / FEAT-22.1: review, plan, and adversarial cross-model verification (routes/review.js)
+  ...reviewRoutes({ sendJson, readJsonBody, errLog, reviews, untrusted: reviewUntrusted, planRun, verifier: verifyRunner, dirAllowed }),
   ...githubRoutes({ sendJson, readJsonBody, errLog, connections: github.connections, check: github.check, secrets: github.box, log: (m) => console.log(m) }),
   ...temporalRoutes(temporalDeps),
   ...scheduleRoutes(temporalDeps),

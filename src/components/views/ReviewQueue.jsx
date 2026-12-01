@@ -8,7 +8,7 @@ import { useEffect, useState } from "preact/hooks";
 import "../review.css";
 import { projectLabel } from "../../lib/attention.js";
 import { t } from "../../lib/i18n.js";
-import { STATUS, commentsWord, filesWord, hhmm, reviewApi, shortModel, turnsWord } from "../../lib/review-client.js";
+import { STATUS, commentsWord, filesWord, hhmm, reviewApi, shortModel, turnsWord, verifyBadgeOf } from "../../lib/review-client.js";
 
 export const PAGE = 30;
 const FILTERS = [["all", "review.filter.all"], ["chats", "review.filter.chats"], ["runs", "review.filter.runs"], ["returned", "review.filter.returned"]];
@@ -60,10 +60,14 @@ export default function ReviewQueue({ reviews, offline = false, at = null, now =
         <ul class="rq-list">
           {list.slice(0, shown).map((r) => {
             const s = STATUS[r.status] ?? STATUS.waiting;
+            const vb = verifyBadgeOf(r.verification, r.revision);
             return (
               <li key={r.id}>
-                <a class={"rq-item" + (selectedId === r.id ? " is-selected" : "")} href={r.href ?? `#/review/${r.id}`} data-key={r.key} aria-current={selectedId === r.id ? "true" : undefined} aria-label={t("review.queue.itemLabel", { status: s.word, title: r.title, files: filesWord(r.files), waited: waited(r.since, now) })} onClick={onSelect ? (e) => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) { e.preventDefault(); onSelect(r); } } : undefined}>
-                  <span class={"rv-chip is-" + r.status}><span aria-hidden="true">{s.icon}</span> {s.word}{r.revision > 1 ? ` · ${t("review.rev", { n: r.revision })}` : ""}</span>
+                <a class={"rq-item" + (selectedId === r.id ? " is-selected" : "")} href={r.href ?? `#/review/${r.id}`} data-key={r.key} aria-current={selectedId === r.id ? "true" : undefined} aria-label={t("review.queue.itemLabel", { status: s.word, title: r.title, files: filesWord(r.files), waited: waited(r.since, now) }) + (vb ? t("review.verify.ariaCheck", { word: vb.word }) : "")} onClick={onSelect ? (e) => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) { e.preventDefault(); onSelect(r); } } : undefined}>
+                  <span class="rq-chips">
+                    <span class={"rv-chip is-" + r.status}><span aria-hidden="true">{s.icon}</span> {s.word}{r.revision > 1 ? ` · ${t("review.rev", { n: r.revision })}` : ""}</span>
+                    {vb && <span class={"rv-vbadge is-compact " + vb.cls} data-verdict={r.verification?.verdict}><span aria-hidden="true">{vb.icon}</span> {vb.word}</span>}
+                  </span>
                   <b>{r.title}</b>
                   <span class="rq-meta">
                     <span>{r.source === "run" ? t("review.source.run") : t("review.source.chat")}{projectLabel(r.project) ? ` · ${projectLabel(r.project)}` : ""}</span>

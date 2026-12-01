@@ -104,15 +104,18 @@ async def main():
 
     p.control({"action": "approve", "stepId": "approve_plan", "generation": "run-rework-1"})
     await wait_pending(p, "review")
-    code_runs = [c for c in state["calls"] if c["name"] == "TeleharnessSubscriptionModelV1" and c["arg"] == "code"]
-    check("code ran once before first review", len(code_runs) == 1)
+    def is_code_call(c):
+        return c["name"] == "TeleharnessSubscriptionModelV1" and (c["arg"] == "code" or (isinstance(c["arg"], dict) and c["arg"].get("stepId") == "code"))
+
+    code_runs = [c for c in state["calls"] if is_code_call(c)]
+    check("code ran once before first review", len(code_runs) == 1 and code_runs[0]["arg"] == "code")
 
     for i in range(1, 4):
         st = p.control({"action": "rework", "stepId": "review", "generation": "run-rework-1"})
         check(f"rework #{i} increments counter", st["reworks"].get("review") == i)
         await wait_pending(p, "review")
-        code_runs = [c for c in state["calls"] if c["name"] == "TeleharnessSubscriptionModelV1" and c["arg"] == "code"]
-        check(f"code re-ran after rework #{i}", len(code_runs) == i + 1)
+        code_runs = [c for c in state["calls"] if is_code_call(c)]
+        check(f"code re-ran after rework #{i}", len(code_runs) == i + 1 and code_runs[-1]["arg"] == {"stepId": "code", "attempt": i})
 
     # 4th rework must fail with rework_limit_reached and keep review pending
     try:

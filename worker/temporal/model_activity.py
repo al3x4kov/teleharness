@@ -6,6 +6,7 @@ import os
 import socket
 import time
 import threading
+from typing import Any
 from uuid import uuid4
 
 from temporalio import activity
@@ -127,12 +128,16 @@ def uncertain():
                             type="UnknownModelResult", non_retryable=True)
 
 
-def perform(connection, dispatch, workflow_id, step_id):
+def perform(connection, dispatch, workflow_id, step_id, attempt=0):
+    attempt = int(attempt) if attempt else 0
+    if attempt < 0 or attempt > 10:
+        raise ApplicationError("Invalid model rework attempt", type="InvalidModelAttempt", non_retryable=True)
     request = {"workflowId": workflow_id, "stepId": step_id}
     allowed = dispatch("resolve", request)
     tenant, engine = allowed["tenant"], allowed["engine"]
-    key = (tenant, workflow_id, step_id)
-    operation = json.dumps([workflow_id, step_id], separators=(",", ":"))
+    op_key = step_id if attempt <= 0 else f"{step_id}#r{attempt}"
+    key = (tenant, workflow_id, op_key)
+    operation = json.dumps([workflow_id, op_key], separators=(",", ":"))
     token = uuid4()
     def acquire():
         # A stable operation serializes acquisition and receipt inspection.
@@ -157,7 +162,10 @@ def perform(connection, dispatch, workflow_id, step_id):
         if state != "claimed":
             raise uncertain()
     def publish(receipt):
-        dispatch("publish", {**request, "receipt":receipt})
+        payload = {**request, "receipt": receipt}
+        if attempt > 0:
+            payload["attempt"] = attempt
+        dispatch("publish", payload)
         return {"state":"completed", "receipt":receipt}
 
     with connection.transaction():
@@ -281,7 +289,17 @@ async def sweep_abandoned_permits(client, every_s=300, grace_s=3600, connect=Non
 
 
 @activity.defn(name="TeleharnessSubscriptionModelV1")
-async def subscription_model(step_id: str) -> dict:
+async def subscription_model(arg: Any) -> dict:
+    if isinstance(arg, str) and arg:
+        step_id, attempt = arg, 0
+    elif isinstance(arg, dict) and isinstance(arg.get("stepId"), str) and arg["stepId"]:
+        step_id = arg["stepId"]
+        raw_attempt = arg.get("attempt", 0)
+        if type(raw_attempt) is not int or not 0 <= raw_attempt <= 10:
+            raise ApplicationError("Invalid model rework attempt", type="InvalidModelAttempt", non_retryable=True)
+        attempt = raw_attempt
+    else:
+        raise ApplicationError("Invalid model step argument", type="InvalidModelStep", non_retryable=True)
     if (os.environ.get("TELEHARNESS_TEMPORAL_LEDGER", "postgres") or "postgres").strip().lower() == "none":
         raise ApplicationError(
             "Model steps require the PostgreSQL ledger (TELEHARNESS_TEMPORAL_LEDGER=postgres)",
@@ -299,7 +317,7 @@ async def subscription_model(step_id: str) -> dict:
         return portal(action, request, deadline_ms)
     def execute():
         with psycopg.connect() as connection:
-            return perform(connection, dispatch, workflow_id, step_id)
+            return perform(connection, dispatch, workflow_id, step_id, attempt=attempt)
     task = asyncio.create_task(asyncio.to_thread(execute))
     try:
         while not task.done():
@@ -392,6 +410,58 @@ async def portal_step_command(step_id: str) -> dict:
         val = reply.get(key)
         if isinstance(val, str):
             out[key] = val[:300]
+    return out
+
+
+@activity.defn(name="TeleharnessPortalVerifyV1")
+async def portal_step_verify(step_id: str) -> dict:
+    """FEAT-22.1: cross-model adversarial verification step via the private portal Unix socket.
+
+    Does not require PostgreSQL. Sends heartbeats (<= 2s), supports cascading cancellation,
+    and returns only a compact verdict and counters (full report stays in portal artifacts).
+    """
+    info = activity.info()
+    if not isinstance(step_id, str) or not step_id:
+        raise ApplicationError("Invalid verify step id", type="InvalidPortalVerify", non_retryable=True)
+    deadline_ms = int((info.started_time + info.start_to_close_timeout).timestamp() * 1000)
+    hb_interval = min(2.0, info.heartbeat_timeout.total_seconds() / 3.0) if info.heartbeat_timeout else 2.0
+    hb_interval = max(0.2, hb_interval)
+    request = {"workflowId": info.workflow_id, "stepId": step_id}
+    cancel_signal = CancelSignal()
+    task = asyncio.create_task(asyncio.to_thread(portal, "step", request, deadline_ms, cancel_signal))
+    try:
+        while not task.done():
+            activity.heartbeat()
+            await asyncio.wait({task}, timeout=hb_interval)
+        reply = task.result()
+    except asyncio.CancelledError:
+        cancel_signal.cancel()
+        task.cancel()
+        raise
+    if not isinstance(reply, dict):
+        raise ApplicationError("Invalid portal verify reply", type="InvalidPortalVerify", non_retryable=True)
+    state = reply.get("state")
+    if state == "failed":
+        detail = str(reply.get("error") or reply.get("reason") or "Verification failed")[:500]
+        raise ApplicationError(detail, type="VerifyFailed", non_retryable=bool(reply.get("nonRetryable")))
+    if state == "quota_wait":
+        return {"state": "quota_wait", "reason": str(reply.get("reason") or "quota_wait")[:120]}
+    verdict = reply.get("verdict")
+    if state != "done" or verdict not in ("pass", "fail", "needs_human"):
+        raise ApplicationError("Invalid portal verify reply", type="InvalidPortalVerify", non_retryable=True)
+    out = {"state": "done", "verdict": verdict}
+    for key in ("summary", "engine", "model", "authorEngine", "openspecChange"):
+        val = reply.get(key)
+        if isinstance(val, str):
+            out[key] = val[:300]
+    for key in ("blockers", "warnings", "info", "proven", "unproven", "disputed", "durationMs"):
+        val = reply.get(key)
+        if isinstance(val, int) and not isinstance(val, bool) and val >= 0:
+            out[key] = val
+    for key in ("crossFamily", "parseFallback"):
+        val = reply.get(key)
+        if isinstance(val, bool):
+            out[key] = val
     return out
 
 

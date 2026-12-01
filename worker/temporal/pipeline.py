@@ -28,7 +28,9 @@ class Pipeline:
         self.pr = {}
         self.reworks = {}
         self.rework_events = {}
+        self.rework_runs = {}
         self.commands = {}
+        self.verifications = {}
         self.step_defs = {}
 
     @workflow.query
@@ -36,7 +38,8 @@ class Pipeline:
         return {"paused": self.paused, "pending": sorted(self.pending),
                 "generation": workflow.info().run_id, "steps": dict(self.steps), "waitReasons": dict(self.wait_reasons),
                 "conditions": dict(self.conditions), "files": dict(self.files), "pr": dict(self.pr),
-                "reworks": dict(self.reworks), "commands": dict(self.commands)}
+                "reworks": dict(self.reworks), "commands": dict(self.commands),
+                "verifications": dict(self.verifications)}
 
     @workflow.update
     def control(self, request: dict) -> dict:
@@ -77,7 +80,7 @@ class Pipeline:
             raise invalid("unknown_command")
         return self.state()
 
-    async def execute_step(self, step: dict):
+    async def execute_step(self, step: dict, *, rework_attempt: int = 0):
         key = step["id"]
         await workflow.wait_condition(lambda: not self.paused)
         self.steps[key] = "running"
@@ -85,11 +88,14 @@ class Pipeline:
             await workflow.sleep(step["seconds"])
         elif step["type"] == "model":
             wait_seconds = 30
+            activity_arg = key
+            if rework_attempt > 0 and workflow.patched("rework-operation-key-v1"):
+                activity_arg = {"stepId": key, "attempt": rework_attempt}
             while True:
                 await workflow.wait_condition(lambda: not self.paused)
                 self.steps[key] = "running"
                 outcome = await workflow.execute_activity(
-                    "TeleharnessSubscriptionModelV1", key,
+                    "TeleharnessSubscriptionModelV1", activity_arg,
                     start_to_close_timeout=timedelta(seconds=step["timeoutSeconds"]),
                     heartbeat_timeout=timedelta(seconds=min(10,step["timeoutSeconds"])),
                     retry_policy=RetryPolicy(maximum_attempts=step["maxAttempts"]),
@@ -128,9 +134,12 @@ class Pipeline:
                             raise invalid("approval_rejected")
                         break
                     seen_rework = self.rework_events[key]
-                    target_step = self.step_defs[step["reworkTarget"]]
+                    target_id = step["reworkTarget"]
+                    target_step = self.step_defs[target_id]
+                    attempt = self.rework_runs.get(target_id, 0) + 1
+                    self.rework_runs[target_id] = attempt
                     self.steps[key] = "waiting"
-                    await self.execute_step(target_step)
+                    await self.execute_step(target_step, rework_attempt=attempt)
             else:
                 self.pending[key] = True
                 await workflow.wait_condition(lambda: key in self.decisions)
@@ -208,6 +217,73 @@ class Pipeline:
                     await workflow.sleep(10)
                     continue
                 raise invalid("unknown_command_result")
+        elif step["type"] == "verify":
+            # FEAT-22.1: cross-model adversarial verification; onFail=approve
+            # moves step to pending (approve / rework -> re-run target step / reject).
+            if not workflow.patched("adversarial-verify-v1"):
+                raise invalid("runtime_unavailable")
+            wait_seconds = 30
+            while True:
+                await workflow.wait_condition(lambda: not self.paused)
+                self.steps[key] = "running"
+                outcome = await workflow.execute_activity(
+                    "TeleharnessPortalVerifyV1", key,
+                    start_to_close_timeout=timedelta(seconds=step["timeoutSeconds"]),
+                    heartbeat_timeout=timedelta(seconds=min(30, step["timeoutSeconds"])),
+                    retry_policy=RetryPolicy(maximum_attempts=step["maxAttempts"]),
+                )
+                state = outcome.get("state")
+                if state == "quota_wait":
+                    self.wait_reasons[key] = outcome.get("reason") or "quota_wait"
+                    self.steps[key] = "quota_wait"
+                    await workflow.sleep(wait_seconds)
+                    wait_seconds = min(wait_seconds * 2, 3600)
+                    continue
+                if state != "done":
+                    raise invalid("unknown_verify_result")
+                verdict = outcome.get("verdict")
+                if verdict not in ("pass", "fail", "needs_human"):
+                    raise invalid("unknown_verify_result")
+                meta = {"verdict": verdict}
+                for field in ("summary", "engine", "model", "authorEngine", "openspecChange"):
+                    val = outcome.get(field)
+                    if isinstance(val, str):
+                        meta[field] = val[:300]
+                for field in ("blockers", "warnings", "info", "proven", "unproven", "disputed", "durationMs"):
+                    val = outcome.get(field)
+                    if isinstance(val, int) and not isinstance(val, bool) and val >= 0:
+                        meta[field] = val
+                for field in ("crossFamily", "parseFallback"):
+                    val = outcome.get(field)
+                    if isinstance(val, bool):
+                        meta[field] = val
+                self.verifications[key] = meta
+                on_fail = step.get("onFail") or "approve"
+                if verdict == "pass" or on_fail == "report":
+                    break
+                if on_fail == "block":
+                    self.steps[key] = "failed"
+                    raise invalid("verification_failed")
+                # on_fail == "approve": wait for owner decision (approve / reject / rework)
+                seen_rework = self.reworks.get(key, 0)
+                self.wait_reasons.pop(key, None)
+                self.steps[key] = "running"
+                self.pending[key] = True
+                await workflow.wait_condition(
+                    lambda: key in self.decisions or self.rework_events.get(key, 0) > seen_rework
+                )
+                if key in self.decisions:
+                    if self.decisions[key] == "reject":
+                        self.steps[key] = "rejected"
+                        raise invalid("approval_rejected")
+                    break
+                target_id = step["reworkTarget"]
+                target_step = self.step_defs[target_id]
+                attempt = self.rework_runs.get(target_id, 0) + 1
+                self.rework_runs[target_id] = attempt
+                self.steps[key] = "waiting"
+                await self.execute_step(target_step, rework_attempt=attempt)
+                wait_seconds = 30
         self.wait_reasons.pop(key, None)
         self.steps[key] = "completed"
 
@@ -227,7 +303,7 @@ class Pipeline:
             key = step.get("id")
             if not isinstance(key, str) or key in remaining or not isinstance(step.get("dependsOn"), list):
                 raise invalid("invalid_plan")
-            if step.get("type") not in ("approval", "timer", "parallel", "model", "condition", "artifact", "pull_request", "command"):
+            if step.get("type") not in ("approval", "timer", "parallel", "model", "condition", "artifact", "pull_request", "command", "verify"):
                 raise invalid("runtime_unavailable")
             if step["type"] == "timer" and (type(step.get("seconds")) is not int or not 1 <= step["seconds"] <= 2592000):
                 raise invalid("invalid_duration")
@@ -239,6 +315,13 @@ class Pipeline:
                 for field, maximum in (("timeoutSeconds", 86400), ("maxAttempts", 10)):
                     if type(step.get(field)) is not int or not 1 <= step[field] <= maximum:
                         raise invalid("invalid_command_policy")
+            if step["type"] == "verify":
+                if type(step.get("timeoutSeconds")) is not int or not 30 <= step["timeoutSeconds"] <= 1800:
+                    raise invalid("invalid_verify_policy")
+                if type(step.get("maxAttempts")) is not int or not 1 <= step["maxAttempts"] <= 5:
+                    raise invalid("invalid_verify_policy")
+                if step.get("onFail") not in ("block", "approve", "report"):
+                    raise invalid("invalid_verify_policy")
             remaining[key] = step
             self.steps[key] = "waiting"
         # Reject the whole snapshot before any branch can trigger an effect.
@@ -250,7 +333,7 @@ class Pipeline:
                 raise invalid("invalid_dependencies")
             ordered.update(ready)
         for key, step in remaining.items():
-            if step["type"] == "approval" and step.get("reworkTarget") is not None:
+            if step["type"] in ("approval", "verify") and step.get("reworkTarget") is not None:
                 target = step.get("reworkTarget")
                 max_reworks = step.get("maxReworks", 3)
                 if (not isinstance(target, str) or target not in remaining or
@@ -276,7 +359,8 @@ class Pipeline:
             raw_pr = seed.get("pr", {})
             raw_reworks = seed.get("reworks", {})
             raw_commands = seed.get("commands", {})
-            if not all(isinstance(x, dict) for x in (raw_conds, raw_files, raw_pr, raw_reworks, raw_commands)):
+            raw_verifications = seed.get("verifications", {})
+            if not all(isinstance(x, dict) for x in (raw_conds, raw_files, raw_pr, raw_reworks, raw_commands, raw_verifications)):
                 raise invalid("invalid_seed")
             for key, value in raw_conds.items():
                 if key not in seeded_steps or remaining[key]["type"] != "condition" or not isinstance(value, bool):
@@ -296,13 +380,19 @@ class Pipeline:
                     raise invalid("invalid_seed")
                 self.pr[key] = dict(value)
             for key, value in raw_reworks.items():
-                if key not in seeded_steps or remaining[key]["type"] != "approval" or type(value) is not int or not 0 <= value <= 10:
+                if key not in seeded_steps or remaining[key]["type"] not in ("approval", "verify") or type(value) is not int or not 0 <= value <= 10:
                     raise invalid("invalid_seed")
                 self.reworks[key] = value
             for key, value in raw_commands.items():
                 if key not in seeded_steps or remaining[key]["type"] != "command" or not isinstance(value, dict):
                     raise invalid("invalid_seed")
                 self.commands[key] = dict(value)
+            for key, value in raw_verifications.items():
+                if key not in seeded_steps or remaining[key]["type"] != "verify" or not isinstance(value, dict):
+                    raise invalid("invalid_seed")
+                if value.get("verdict") not in ("pass", "fail", "needs_human"):
+                    raise invalid("invalid_seed")
+                self.verifications[key] = dict(value)
             for key, status in seeded_steps.items():
                 self.steps[key] = status
                 del remaining[key]

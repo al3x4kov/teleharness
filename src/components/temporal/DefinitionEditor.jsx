@@ -10,6 +10,7 @@ import { navigate, setLeaveGuard } from "../../lib/router.js";
 import { me } from "../../lib/store.js";
 import { projectDisplayName } from "../../lib/normalize.js";
 import { validateDefinition, sameDefinition } from "../../../shared/temporal-definition.js";
+import { isCrossFamily, recommendVerifier } from "../../../shared/verify-common.js";
 import { Banner, Sheet, STEP_TYPES_UI, errorText, hashQuery } from "./ui.jsx";
 import { unsupportedReasons } from "./readiness.js";
 import { CommandFormSheet } from "./CommandsList.jsx";
@@ -33,7 +34,7 @@ function stepSummary(step, steps, modelLabels = {}) {
   const label = STEP_TYPES_UI[step.type]?.label ?? step.type;
   const after = step.dependsOn?.length ? t("temporal.ed.after", { list: step.dependsOn.map((d) => t("temporal.quote", { text: steps.find((x) => x.id === d)?.name || d })).join(", ") }) : t("temporal.ed.atStart");
   if (step.type === "timer") { const u = unitOf(step.seconds || 1); return `${label} · ${t("temporal.ed.waitFor", { count: (step.seconds || 0) / u, unit: unitLabel(u) })} · ${after}`; }
-  if (step.type === "model") return `${label} · ${engineLabel(step.engine)} · ${modelLabels[step.model] ?? step.model} · ${after}`;
+  if (step.type === "model" || step.type === "verify") return `${label} · ${engineLabel(step.engine)} · ${modelLabels[step.model] ?? step.model} · ${after}`;
   return `${label} · ${after}`;
 }
 
@@ -83,13 +84,19 @@ function NumInput({ value, onNumber, class: cls = "t-input", ...rest }) {
   );
 }
 
-function StepCard({ step, index, steps, open, onToggle, onChange, onMove, onRemove, errors, engines, subscriptionModels, modelLabels = {}, inputs = [], codexTextOnly = false, commands = [], commandsLoading = false, commandsError = null, isAdmin = false, ledger = "postgres", onCreateCommand = null }) {
+function StepCard({ step, index, steps, open, onToggle, onChange, onMove, onRemove, errors, engines, subscriptionModels, modelLabels = {}, inputs = [], codexTextOnly = false, commands = [], commandsLoading = false, commandsError = null, isAdmin = false, ledger = "postgres", onCreateCommand = null, verifyAvailable, verifyModels }) {
   const ty = STEP_TYPES_UI[step.type] ?? { icon: "?", label: step.type };
-  const unsupported = unsupportedReasons({ inputs: [], steps: [step] }, subscriptionModels, { ledger, commands: commandsLoading ? undefined : commands });
+  const unsupported = unsupportedReasons({ inputs: [], steps: [step] }, subscriptionModels, { ledger, commands: commandsLoading ? undefined : commands, verifyAvailable, verifyModels });
   const selectedCmd = step.type === "command" ? commands.find((c) => c.id === step.command) ?? null : null;
   const bad = errors.length > 0;
   const earlier = steps.slice(0, index);
+  const outputSteps = earlier.filter((x) => x.type === "model" || x.type === "command");
+  const modelAncestors = earlier.filter((x) => x.type === "model");
+  const cmdAncestors = earlier.filter((x) => x.type === "command");
   const unit = unitOf(step.seconds || 60);
+  const effVerifyModels = verifyModels && Object.keys(verifyModels).length ? verifyModels : (subscriptionModels ?? {});
+  const targetStepObj = step.type === "verify" && step.targetStep ? modelAncestors.find((x) => x.id === step.targetStep) ?? null : null;
+  const verifyCross = targetStepObj ? isCrossFamily(targetStepObj.engine, step.engine) : null;
   return (
     <div class={"t-stepc" + (open ? " is-open" : "") + (bad ? " is-bad" : unsupported.length ? " is-warn" : "")}>
       <div class="t-row t-nowrap">
@@ -115,6 +122,102 @@ function StepCard({ step, index, steps, open, onToggle, onChange, onMove, onRemo
                 <select class="t-input t-auto" aria-label={t("temporal.ed.waitUnit")} value={unit} onChange={(e) => onChange({ seconds: Math.round((step.seconds || 0) / unit * Number(e.currentTarget.value)) })}>
                   {UNITS.map(([u]) => <option key={u} value={u}>{unitLabel(u)}</option>)}</select>
               </div><span class="t-help">{t("temporal.ed.waitHelp")}</span></div>
+          )}
+          {step.type === "verify" && (
+            <>
+              <div class="t-two">
+                <label class="t-field"><span>{t("temporal.verify.engine")}</span>
+                  <select class="t-input" aria-label={t("temporal.verify.engine")} value={step.engine} onChange={(e) => {
+                    const nextEng = e.currentTarget.value;
+                    onChange({ engine: nextEng, model: effVerifyModels?.[nextEng]?.[0] ?? step.model });
+                  }}>
+                    {[...new Set([...engines, step.engine].filter(Boolean))].map((x) => (
+                      <option key={x} value={x} disabled={!engines.includes(x)}>
+                        {engineLabel(x)}{targetStepObj ? (isCrossFamily(targetStepObj.engine, x) ? t("review.verify.optCross") : t("review.verify.optSame")) : ""}{engines.includes(x) ? "" : t("temporal.ed.unavailable")}
+                      </option>
+                    ))}
+                  </select></label>
+                <label class="t-field"><span>{t("temporal.verify.model")}</span>
+                  <select class="t-input" aria-label={t("temporal.verify.model")} value={step.model} onChange={(e) => onChange({ model: e.currentTarget.value })}>
+                    {[...new Set([...(effVerifyModels?.[step.engine] ?? []), step.model].filter(Boolean))].map((m) => (
+                      <option key={m} value={m} disabled={Boolean(effVerifyModels?.[step.engine]?.length) && !effVerifyModels?.[step.engine]?.includes(m)}>
+                        {modelLabels[m] ?? m}
+                      </option>
+                    ))}
+                  </select></label>
+              </div>
+              {verifyCross === true && (
+                <p class="t-ok-text t-small" data-testid="verify-cross-badge">{t("temporal.verify.crossBadge", { author: engineLabel(targetStepObj.engine), verifier: engineLabel(step.engine) })}</p>
+              )}
+              {verifyCross === false && (
+                <div class="t-verify-same" data-testid="verify-same-warning">
+                  <p class="t-warn-text">{t("temporal.verify.sameWarn", { name: targetStepObj.name || targetStepObj.id })}</p>
+                  <label class="t-check">
+                    <input type="checkbox" aria-label={t("temporal.verify.allowSameAria")} checked={Boolean(step.allowSameFamily)}
+                      onChange={(e) => onChange({ allowSameFamily: e.currentTarget.checked || undefined })} />
+                    <span>{t("temporal.verify.allowSame")}</span>
+                  </label>
+                </div>
+              )}
+              <div class="t-two">
+                <label class="t-field"><span>{t("temporal.verify.targetStep")}</span>
+                  <select class="t-input" aria-label={t("temporal.verify.targetStepAria")} value={step.targetStep ?? ""} onChange={(e) => {
+                    const v = e.currentTarget.value || undefined;
+                    const patch = { targetStep: v };
+                    if ((step.onFail ?? "approve") === "approve") {
+                      patch.reworkTarget = v;
+                      patch.maxReworks = v ? (step.maxReworks ?? 3) : undefined;
+                    }
+                    onChange(patch);
+                  }}>
+                    <option value="">{t("temporal.verify.targetWhole")}</option>
+                    {modelAncestors.map((x) => <option key={x.id} value={x.id}>{t("temporal.quote", { text: x.name || x.id })} ({engineLabel(x.engine)})</option>)}
+                  </select></label>
+                <label class="t-field"><span>{t("temporal.verify.testStep")} <span class="t-muted t-small">{t("temporal.sup.optional")}</span></span>
+                  <select class="t-input" aria-label={t("temporal.verify.testStep")} value={step.testStep ?? ""} onChange={(e) => onChange({ testStep: e.currentTarget.value || undefined })}>
+                    <option value="">{t("temporal.verify.testStepNone")}</option>
+                    {cmdAncestors.map((x) => <option key={x.id} value={x.id}>{t("temporal.quote", { text: x.name || x.id })}</option>)}
+                  </select></label>
+              </div>
+              <div class="t-two">
+                <label class="t-field"><span>{t("temporal.verify.onFail")}</span>
+                  <select class="t-input" aria-label={t("temporal.verify.onFailAria")} value={step.onFail ?? "approve"} onChange={(e) => {
+                    const pol = e.currentTarget.value;
+                    onChange({
+                      onFail: pol,
+                      ...(pol === "approve" && step.targetStep ? { reworkTarget: step.targetStep, maxReworks: step.maxReworks ?? 3 } : { reworkTarget: undefined }),
+                    });
+                  }}>
+                    <option value="approve">{t("temporal.verify.policy.approve")}</option>
+                    <option value="block">{t("temporal.verify.policy.block")}</option>
+                    <option value="report">{t("temporal.verify.policy.report")}</option>
+                  </select></label>
+                {(step.onFail ?? "approve") === "approve" && step.targetStep && (
+                  <label class="t-field"><span>{t("temporal.verify.maxReworks")}</span>
+                    <NumInput min="1" max="3" aria-label={t("temporal.verify.maxReworksAria")} value={step.maxReworks ?? 3}
+                      onNumber={(n) => onChange({ maxReworks: Math.min(3, Math.max(1, Math.round(n))) })} /></label>
+                )}
+              </div>
+              <label class="t-field"><span>{t("temporal.verify.openspec")} <span class="t-muted t-small">{t("temporal.sup.optional")}</span></span>
+                <input class="t-input t-mono" maxLength={120} aria-label={t("temporal.verify.openspec")} placeholder={t("temporal.verify.openspecPlaceholder")} value={step.openspecChange ?? ""}
+                  onInput={(e) => onChange({ openspecChange: e.currentTarget.value.trim() || undefined })} /></label>
+              <label class="t-field"><span>{t("temporal.verify.criteria")} <span class="t-muted t-small">{t("temporal.sup.optional")}</span></span>
+                <textarea class="t-input" rows="3" maxLength={4000} aria-label={t("temporal.verify.criteriaAria")} placeholder={t("temporal.verify.criteriaPlaceholder")} value={step.criteria ?? ""}
+                  onInput={(e) => onChange({ criteria: e.currentTarget.value })} /></label>
+              {(inputs.length > 0 || outputSteps.length > 0) && (
+                <div class="t-field"><span class="t-small">{t("temporal.verify.insertCriteria")}</span>
+                  <div class="t-tokens">
+                    {inputs.map((x) => <button key={x.name} type="button" class="t-token" onClick={() => onChange({ criteria: (step.criteria || "") + inputToken(x.name) })}>{t("temporal.ed.tokInput", { name: x.name })}</button>)}
+                    {outputSteps.map((x) => <button key={x.id} type="button" class="t-token" onClick={() => onChange({ criteria: (step.criteria || "") + stepToken(x.id) })}>{t(x.type === "command" ? "temporal.ed.cmd.tokOutput" : "temporal.ed.tokAnswer", { name: x.name || x.id })}</button>)}
+                  </div></div>)}
+              <p class="t-help">{t("temporal.verify.addHelp")}</p>
+              <div class="t-two">
+                <label class="t-field"><span>{t("temporal.ed.timeout")}</span>
+                  <NumInput min="1" max="30" aria-label={t("temporal.ed.timeoutAria")} value={Math.round((step.timeoutSeconds || 300) / 60)} onNumber={(n) => onChange({ timeoutSeconds: Math.round(n * 60) })} /></label>
+                <label class="t-field"><span>{t("temporal.ed.attempts")}</span>
+                  <NumInput min="1" max="5" aria-label={t("temporal.ed.attempts")} value={step.maxAttempts ?? 2} onNumber={(n) => onChange({ maxAttempts: Math.round(n) })} /></label>
+              </div>
+            </>
           )}
           {step.type === "command" && (
             <>
@@ -349,8 +452,15 @@ function StepCard({ step, index, steps, open, onToggle, onChange, onMove, onRemo
   );
 }
 
-function AddMenu({ onAdd, onClose, engines, subscriptionModels, ledger = "postgres" }) {
+function AddMenu({ onAdd, onClose, engines, subscriptionModels, ledger = "postgres", verifyAvailable, verifyModels }) {
   const noModels = ledger === "none" || !engines.some((e) => subscriptionModels?.[e]?.length);
+  const effVerifyModels = verifyModels && Object.keys(verifyModels).length ? verifyModels : (subscriptionModels ?? {});
+  const noVerify = verifyAvailable === false || (!engines.some((e) => effVerifyModels?.[e]?.length) && !engines.includes("opencode"));
+  const verifyHelp = verifyAvailable === false
+    ? t("temporal.verify.addUnavailable")
+    : noVerify
+      ? t("temporal.verify.addNoEngines")
+      : t("temporal.verify.addHelp");
   const opt = (type, text, disabled) => (
     <button key={type} type="button" class="t-tile" aria-disabled={disabled ? "true" : undefined} data-type={type}
       onClick={() => !disabled && onAdd(type)}>
@@ -366,6 +476,7 @@ function AddMenu({ onAdd, onClose, engines, subscriptionModels, ledger = "postgr
         {opt("approval", t("temporal.ed.add.approval"))}
         {opt("command", t("temporal.ed.add.command"))}
         {opt("model", ledger === "none" ? t("temporal.ed.add.modelNoLedger") : noModels ? t("temporal.ed.add.modelOff") : t("temporal.ed.add.model"), noModels)}
+        {opt("verify", verifyHelp, noVerify)}
         {opt("parallel", t("temporal.ed.add.parallel"))}
         {opt("condition", t("temporal.ed.add.condition"))}
         {opt("artifact", t("temporal.ed.add.artifact"))}
@@ -375,7 +486,7 @@ function AddMenu({ onAdd, onClose, engines, subscriptionModels, ledger = "postgr
   );
 }
 
-export default function DefinitionEditor({ record = null, engines = [], pipelineAvailable = false, schedulesAvailable = false, subscriptionModels, modelLabels = {}, codexTextOnly = false, ledger = "postgres" }) {
+export default function DefinitionEditor({ record = null, engines = [], pipelineAvailable = false, schedulesAvailable = false, subscriptionModels, modelLabels = {}, codexTextOnly = false, ledger = "postgres", verifyAvailable, verifyModels }) {
   const [saved, setSaved] = useState(record);
   const [draft, setDraft] = useState(() => structuredClone(record?.draft ?? fromTemplate(hashQuery().get("template"))));
   const [dirty, setDirty] = useState(!record && !!hashQuery().get("template"));
@@ -388,6 +499,7 @@ export default function DefinitionEditor({ record = null, engines = [], pipeline
   const latest = useRef({ draft, saved, dirty });
   latest.current = { draft, saved, dirty };
   const modelEngines = engines.filter((e) => subscriptionModels?.[e]?.length);
+  const effVerifyModels = verifyModels && Object.keys(verifyModels).length ? verifyModels : (subscriptionModels ?? {});
   const isAdmin = me.value?.role === "admin";
   const [cmdState, setCmdState] = useState({ items: null, allowedRoots: [], error: null });
   const [creatingCmdFor, setCreatingCmdFor] = useState(null);
@@ -456,9 +568,31 @@ export default function DefinitionEditor({ record = null, engines = [], pipeline
     const id = "step" + n;
     const last = draft.steps.at(-1);
     const lastOut = [...draft.steps].reverse().find((x) => x.type === "model" || x.type === "command")?.id ?? "";
+    const lastModel = [...draft.steps].reverse().find((x) => x.type === "model") ?? null;
+    const lastCmd = [...draft.steps].reverse().find((x) => x.type === "command") ?? null;
     const firstCmd = commands[0];
+    let verifyDefaults = {};
+    if (type === "verify") {
+      const candidates = engines
+        .map((eid) => ({ id: eid, models: effVerifyModels?.[eid] ?? [], defaultModel: effVerifyModels?.[eid]?.[0] ?? null }))
+        .filter((c) => c.models.length > 0 || c.id === "opencode");
+      const rec = recommendVerifier(lastModel?.engine ?? null, candidates);
+      const vEng = rec?.engine ?? candidates[0]?.id ?? engines[0] ?? "codex";
+      const vMod = rec?.model ?? effVerifyModels?.[vEng]?.[0] ?? "project-default";
+      verifyDefaults = {
+        engine: vEng,
+        model: vMod,
+        onFail: "approve",
+        criteria: "",
+        timeoutSeconds: 300,
+        maxAttempts: 2,
+        ...(lastModel ? { targetStep: lastModel.id, reworkTarget: lastModel.id, maxReworks: 3 } : {}),
+        ...(lastCmd ? { testStep: lastCmd.id } : {}),
+      };
+    }
     const step = { id, type, name: STEP_TYPES_UI[type].label, dependsOn: last ? (type === "parallel" ? draft.steps.map((s) => s.id).filter((x) => !draft.steps.some((o) => o.dependsOn.includes(x))) : [last.id]) : [],
       ...(type === "model" ? { engine: modelEngines[0] ?? "opencode", model: subscriptionModels?.[modelEngines[0]]?.[0] ?? "project-default", instruction: "", timeoutSeconds: 600, maxAttempts: 2 } : {}),
+      ...(type === "verify" ? verifyDefaults : {}),
       ...(type === "command" ? { command: firstCmd?.id ?? "", args: {}, timeoutSeconds: firstCmd?.timeoutSeconds ?? 300, maxAttempts: 1, successWhen: "exit0" } : {}),
       ...(type === "timer" ? { seconds: 60 } : {}), ...(type === "parallel" ? { join: "all-success" } : {}),
       ...(type === "condition" ? { check: { source: "step", ref: lastOut, op: "contains", value: "" } } : {}),
@@ -521,7 +655,7 @@ export default function DefinitionEditor({ record = null, engines = [], pipeline
   const validation = validateDefinition(draft, catalogOpt ? { tr: t, catalog: catalogOpt } : { tr: t });
   const stepErrors = (id) => validation.errors.filter((e) => e.field === id).map((e) => e.message);
   const general = validation.errors.filter((e) => !draft.steps.some((s) => s.id === e.field));
-  const reasons = unsupportedReasons(draft, subscriptionModels, { ledger, commands: catalogOpt });
+  const reasons = unsupportedReasons(draft, subscriptionModels, { ledger, commands: catalogOpt, verifyAvailable, verifyModels });
   const checks = { valid: validation.valid };
   const projects = useProjects(draft.directory, (d) => setDraft((x) => (x.directory ? x : { ...x, directory: d })));
   const versions = saved?.versions ?? [];
@@ -579,11 +713,12 @@ export default function DefinitionEditor({ record = null, engines = [], pipeline
                     onChange={(p) => patch(step.id, p)} onMove={(d) => move(i, d)} onRemove={() => remove(i)}
                     errors={showIssues ? stepErrors(step.id) : []} engines={engines} subscriptionModels={subscriptionModels} modelLabels={modelLabels}
                     inputs={draft.inputs} codexTextOnly={codexTextOnly} commands={commands} commandsLoading={commandsLoading}
-                    commandsError={cmdState.error} isAdmin={isAdmin} ledger={ledger} onCreateCommand={openQuickCreateCommand} />
+                    commandsError={cmdState.error} isAdmin={isAdmin} ledger={ledger} onCreateCommand={openQuickCreateCommand}
+                    verifyAvailable={verifyAvailable} verifyModels={verifyModels} />
                 </div>
               ))}
             </div>
-            {adding ? <AddMenu onAdd={addStep} onClose={() => setAdding(false)} engines={engines} subscriptionModels={subscriptionModels} ledger={ledger} />
+            {adding ? <AddMenu onAdd={addStep} onClose={() => setAdding(false)} engines={engines} subscriptionModels={subscriptionModels} ledger={ledger} verifyAvailable={verifyAvailable} verifyModels={verifyModels} />
               : <button type="button" class="t-btn t-block t-dashed" disabled={draft.steps.length >= 64} onClick={() => setAdding(true)}>{t("temporal.ed.addStep")}</button>}
           </section>
           <section class="t-card t-sec">
@@ -697,7 +832,7 @@ export default function DefinitionEditor({ record = null, engines = [], pipeline
               <h2>{t("temporal.ed.versions")}</h2>
               <ul class="t-versions">
                 {versions.slice().reverse().map((v) => {
-                  const why = unsupportedReasons(v.definition, subscriptionModels, { ledger, commands: catalogOpt });
+                  const why = unsupportedReasons(v.definition, subscriptionModels, { ledger, commands: catalogOpt, verifyAvailable, verifyModels });
                   return (
                     <li key={v.version}>
                       <b>{t("temporal.runs.version", { n: v.version })}</b> <span class="t-meta">{v.definition.steps.map((s) => s.name).join(" → ")}</span>

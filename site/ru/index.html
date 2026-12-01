@@ -45,13 +45,13 @@
         "applicationCategory": "DeveloperApplication",
         "applicationSubCategory": "Self-Hosted AI Coding Agent Web UI",
         "operatingSystem": "Linux, macOS, Windows, Docker",
-        "softwareVersion": "2.20.0",
-        "description": "Открытый self-hosted веб-интерфейс и опциональная мобильная PWA для локальных CLI-агентов (Claude Code, OpenAI Codex, Gemini/ACP и opencode) с OpenSpec Workbench, кросс-CLI панелью MCP, веб-терминалом PTY, Telegram-мостом, OS-песочницей, Доской внимания, ревью диффов, Git Worktrees, Relay между CLI и пайпами Temporal.",
+        "softwareVersion": "2.21.2",
+        "description": "Открытый self-hosted веб-интерфейс и опциональная мобильная PWA для локальных CLI-агентов (Claude Code, OpenAI Codex, Gemini/ACP и opencode) с перекрёстной верификацией моделей, OpenSpec Workbench, кросс-CLI панелью MCP, веб-терминалом PTY, Telegram-мостом, OS-песочницей, Доской внимания, ревью диффов, Git Worktrees, Relay между CLI и пайпами Temporal.",
         "url": "https://al3x4kov.github.io/teleharness/ru/",
         "codeRepository": "https://github.com/al3x4kov/teleharness",
         "downloadUrl": "https://www.npmjs.com/package/teleharness",
         "installUrl": "https://github.com/al3x4kov/teleharness/blob/main/README.ru.md",
-        "releaseNotes": "https://github.com/al3x4kov/teleharness/releases/tag/v2.20.0",
+        "releaseNotes": "https://github.com/al3x4kov/teleharness/releases/tag/v2.21.2",
         "license": "https://github.com/al3x4kov/teleharness/blob/main/LICENSE",
         "screenshot": "https://al3x4kov.github.io/teleharness/assets/ru/social-preview.png",
         "inLanguage": ["ru", "en"],
@@ -143,12 +143,12 @@
         <div class="hero-head">
           <div class="eyebrow">
             <span class="eyebrow-dot" aria-hidden="true"></span>
-            <span>MIT Open Source · v2.20.0 · Node ≥ 22 и Docker</span>
+            <span>MIT Open Source · v2.21.2 · Node ≥ 22 и Docker</span>
           </div>
           <h1>Teleharness — self-hosted веб-интерфейс для Claude Code, Codex, Gemini и opencode</h1>
           <p class="hero-lead">
             Запускайте локальные CLI-агенты в одной вкладке браузера на уже оплаченных подписках.
-            Управляйте OpenSpec и MCP-серверами между CLI, смотрите диффы в изолированных git worktrees, открывайте веб-терминал (PTY), подтверждайте действия в Telegram и собирайте пайпы на Temporal.
+            Проверяйте диффы независимым семейством моделей, управляйте OpenSpec и MCP-серверами в изолированных git worktrees, открывайте веб-терминал (PTY), подтверждайте действия в Telegram и собирайте пайпы на Temporal.
           </p>
 
           <div class="hero-cta">
@@ -384,7 +384,7 @@ docker compose --profile selfhosted up -d</code></pre>
             <p>Смонтируйте свои проекты в <code>/workspace</code>, пробросьте существующие креды <code>~/.claude</code> / <code>~/.codex</code> или войдите один раз в <code>/data/home</code> — авторизация переживает пересборку контейнера.</p>
             <div class="card-foot">
               <a href="https://github.com/al3x4kov/teleharness/blob/main/docs/docker.ru.md" rel="noopener">Полный гайд по Docker →</a>
-              <a href="https://github.com/al3x4kov/teleharness/releases/tag/v2.20.0" rel="noopener">Релиз v2.20.0 →</a>
+              <a href="https://github.com/al3x4kov/teleharness/releases/tag/v2.21.2" rel="noopener">Релиз v2.21.2 →</a>
             </div>
           </div>
         </div>
@@ -396,7 +396,7 @@ docker compose --profile selfhosted up -d</code></pre>
         <div class="section-head">
           <p class="section-kicker">Сравнение</p>
           <h2>Сравнение с альтернативами</h2>
-          <p class="section-lead">Teleharness запускает настоящие локальные CLI со всеми их скиллами, MCP-серверами и хуками — добавляя устойчивые пайпы Temporal, Авто-Relay между подписками и multi-tenant OS-песочницу без телеметрии.</p>
+          <p class="section-lead">Teleharness запускает настоящие локальные CLI со всеми их скиллами, MCP-серверами и хуками — добавляя перекрёстную верификацию моделей, устойчивые пайпы Temporal, Авто-Relay между подписками и multi-tenant OS-песочницу без телеметрии.</p>
         </div>
 
         <div class="table-wrap">
@@ -436,7 +436,7 @@ docker compose --profile selfhosted up -d</code></pre>
               </tr>
               <tr>
                 <td>Устойчивые пайпы, расписания и триггеры GitHub</td>
-                <td class="col-th">Да (Temporal + Доводчик)</td>
+                <td class="col-th">Да (Temporal + Верификация + Доводчик)</td>
                 <td>Нет</td>
                 <td>Нет</td>
                 <td>Нет</td>
@@ -446,7 +446,7 @@ docker compose --profile selfhosted up -d</code></pre>
               </tr>
               <tr>
                 <td>Доска внимания, ревью диффов и Git Worktrees</td>
-                <td class="col-th">Да (dry-run конфликтов)</td>
+                <td class="col-th">Да (Перекрёстная верификация + dry-run)</td>
                 <td>Треды + Worktrees</td>
                 <td>Split diff + Worktrees</td>
                 <td>Список сессий</td>
@@ -477,7 +477,7 @@ docker compose --profile selfhosted up -d</code></pre>
             </tbody>
           </table>
         </div>
-        <p class="section-lead" style="margin-top:16px;font-size:14px;"><strong>Честные компромиссы:</strong> у T3 Code, Paseo и Happy есть нативные iOS/Android-приложения (у Happy — E2E облачный relay); у AionUi есть каналы Lark/Feishu. <strong>Новое в v2.20.0:</strong> durable агент-доводчик Temporal-пайплайнов (автолечение и перезапуск упавших шагов), OpenSpec Workbench + Beads, Cross-CLI MCP Control Plane, Telegram-мост, мобильный Web-терминал (PTY), Systemd Lite UI и Shared Portal Security (egress-прокси, защита памяти, selftest 11/11 и аудит-журнал) — всё доступно прямо в браузерном Демо.</p>
+        <p class="section-lead" style="margin-top:16px;font-size:14px;"><strong>Честные компромиссы:</strong> у T3 Code, Paseo и Happy есть нативные iOS/Android-приложения (у Happy — E2E облачный relay); у AionUi есть каналы Lark/Feishu. <strong>Новое в v2.21.2:</strong> Adversarial Cross-Model Verification Gate в Ревью диффов, Доске внимания и пайпах Temporal (независимая read-only проверка другим семейством моделей, критерии OpenSpec, цикл доработки с идемпотентностью PG-журнала по попыткам), а также durable агент-доводчик, OpenSpec Workbench + Beads, Cross-CLI MCP Control Plane, Telegram-мост, Web-терминал (PTY), Systemd Lite UI и Shared Portal Security — всё доступно прямо в браузерном Демо.</p>
       </div>
     </section>
 
@@ -520,7 +520,7 @@ docker compose --profile selfhosted up -d</code></pre>
       </div>
       <div class="footer-links">
         <a href="../demo/?lang=ru">Живое демо</a>
-        <a href="https://github.com/al3x4kov/teleharness/releases/latest" rel="noopener">Релизы (v2.20.0)</a>
+        <a href="https://github.com/al3x4kov/teleharness/releases/latest" rel="noopener">Релизы (v2.21.2)</a>
         <a href="https://www.npmjs.com/package/teleharness" rel="noopener">npm</a>
         <a href="https://github.com/al3x4kov/teleharness/blob/main/docs/installation.ru.md" rel="noopener">Установка</a>
         <a href="https://github.com/al3x4kov/teleharness/blob/main/docs/docker.ru.md" rel="noopener">Docker</a>

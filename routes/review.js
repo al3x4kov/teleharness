@@ -16,17 +16,29 @@
 // 404 «Ревью недоступно» (без названия чата); admin пунктов тенантов не видит.
 import { ReviewError, isPlanId, isReviewId } from "../lib/review.js";
 import { GitError } from "../lib/git.js";
+import { VERIFY_LIMITS, listProjectOpenSpecChanges, loadOpenSpecCriteria } from "../lib/verify.js";
+import { ENGINE_FAMILIES } from "../shared/verify-common.js";
 
 const NOT_FOUND = { error: "Ревью недоступно", code: "not-found" };
 const SID_RE = /^[A-Za-z0-9_.-]{1,200}$/;
 
 // deps: sendJson, readJsonBody, reviews (ReviewService), untrusted(admin, dir) → bool,
-//   planRun({user, admin, plan, action, text, edited, comment}) → {ok, status, error, engine, model}.
+//   planRun({user, admin, plan, action, text, edited, comment}) → {ok, status, error, engine, model},
+//   verifier?: createVerifyRunner(...), dirAllowed?: (user, dir) => bool.
 export function reviewRoutes(deps) {
   const { sendJson, reviews } = deps;
+  const runningVerify = new Map();
   const fail = (res, err) => {
     if (err instanceof ReviewError) return sendJson(res, err.status, { error: err.message, code: err.code, ...err.extra });
     if (err instanceof GitError) return sendJson(res, err.status, { error: err.message });
+    if (Number.isInteger(err?.status) && err.status >= 400 && err.status <= 599) {
+      return sendJson(res, err.status, {
+        error: err.message || "Ошибка верификации",
+        code: err.code || "verify-failed",
+        ...(err.detail ? { detail: err.detail } : {}),
+        ...(err.failureKind ? { kind: err.failureKind } : {}),
+      });
+    }
     deps.errLog?.("review", err);
     return sendJson(res, 500, { error: "Ошибка сервера ревью" });
   };
@@ -35,6 +47,12 @@ export function reviewRoutes(deps) {
     return b && typeof b === "object" && !Array.isArray(b) ? b : null;
   };
   const untrustedOf = (user, admin, id) => deps.untrusted(admin, reviews.store.item(user.id, id)?.dir ?? null);
+  const projectDirOfItem = (user, id) => {
+    const it = reviews.store.item(user.id, id);
+    if (!it) return null;
+    const sum = reviews.summary(it);
+    return sum?.project?.dir || it.dir || null;
+  };
   const idRoute = (suffix, method, fn) => ({
     method,
     path: new RegExp(`^/teleharness/api/review/(rv_[A-Za-z0-9]{12})${suffix}$`),
@@ -91,6 +109,89 @@ export function reviewRoutes(deps) {
         return res.end(d.patch ?? "");
       }
       return sendJson(res, 200, d);
+    }),
+    // FEAT-22.1: доступные движки (с кросс-семейственной рекомендацией) и OpenSpec-изменения проекта
+    idRoute("/verify/options", "GET", async ({ res, user }, id) => {
+      const it = reviews.store.item(user.id, id);
+      const opts = deps.verifier
+        ? deps.verifier.listEnginesFor(user, it?.engine ?? null)
+        : { authorEngine: it?.engine ?? null, engines: [], recommended: null };
+      const projectDir = projectDirOfItem(user, id);
+      const allowedDir = projectDir && (!deps.dirAllowed || deps.dirAllowed(user, projectDir));
+      const openspecChanges = allowedDir ? await listProjectOpenSpecChanges(projectDir) : [];
+      return sendJson(res, 200, {
+        ...opts,
+        openspecChanges,
+        busy: runningVerify.has(`${user.id}:${id}`),
+      });
+    }),
+    // FEAT-22.1: запуск независимой кросс-модельной верификации текущей ревизии
+    idRoute("/verify", "POST", async ({ req, res, user, admin }, id) => {
+      if (!deps.verifier) return sendJson(res, 503, { error: "Верификатор не настроен на сервере", code: "verifier-unavailable" });
+      const b = (await body(req)) ?? {};
+      const it = reviews.store.item(user.id, id);
+      if (b.revision != null && Number(b.revision) !== it.revision) {
+        return sendJson(res, 409, { error: "Файлы изменились — обновите ревью перед проверкой", code: "stale-revision", revision: it.revision });
+      }
+      const runKey = `${user.id}:${id}`;
+      if (runningVerify.has(runKey)) {
+        return sendJson(res, 409, { error: "Проверка этого ревью уже выполняется", code: "verify-busy" });
+      }
+      const engine = typeof b.engine === "string" && b.engine.trim() ? b.engine.trim() : null;
+      if (engine && !Object.hasOwn(ENGINE_FAMILIES, engine)) {
+        return sendJson(res, 400, { error: `Неизвестный движок верификатора: ${engine}`, code: "bad-engine" });
+      }
+      const model = typeof b.model === "string" && b.model.trim() ? b.model.trim() : null;
+      const openspecChange = typeof b.openspecChange === "string" && b.openspecChange.trim() ? b.openspecChange.trim() : null;
+      const criteria = typeof b.criteria === "string" ? b.criteria.slice(0, VERIFY_LIMITS.criteriaMax) : "";
+      const lang = b.lang === "en" ? "en" : "ru";
+
+      const projectDir = projectDirOfItem(user, id);
+      let specText = "";
+      if (openspecChange) {
+        if (!projectDir || (deps.dirAllowed && !deps.dirAllowed(user, projectDir))) {
+          return sendJson(res, 403, { error: "Нет доступа к каталогу проекта", code: "dir-forbidden" });
+        }
+        const loaded = await loadOpenSpecCriteria(projectDir, openspecChange);
+        if (!loaded.ok) {
+          const status = loaded.error === "bad-change-id" ? 400 : loaded.error === "symlink_escape" ? 403 : 404;
+          return sendJson(res, status, { error: loaded.message, code: loaded.error });
+        }
+        specText = loaded.text;
+      }
+
+      runningVerify.set(runKey, Date.now());
+      try {
+        const diffData = await reviews.collectDiffText(user.id, id, { untrusted: untrustedOf(user, admin, id) });
+        const verdict = await deps.verifier.run({
+          user,
+          admin,
+          sid: it.source?.sid ?? null,
+          authorEngine: diffData.authorEngine,
+          engine,
+          model,
+          diff: diffData.diff,
+          files: diffData.files,
+          specText,
+          criteria,
+          openspecChange,
+          revision: diffData.revision,
+          truncated: diffData.truncated,
+          lang,
+        });
+        const saved = await reviews.recordVerification(user.id, id, verdict);
+        return sendJson(res, 200, saved);
+      } finally {
+        runningVerify.delete(runKey);
+      }
+    }),
+    // FEAT-22.1: идемпотентный перенос находок верификатора в черновики комментариев ревью
+    idRoute("/verify/drafts", "POST", async ({ req, res, user }, id) => {
+      const b = (await body(req)) ?? {};
+      const verificationId = typeof b.verificationId === "string" && b.verificationId.trim() ? b.verificationId.trim() : null;
+      const findingIds = Array.isArray(b.findingIds) ? b.findingIds.filter((x) => typeof x === "string").slice(0, 50) : null;
+      const severities = Array.isArray(b.severities) ? b.severities.filter((x) => ["blocker", "warning", "info"].includes(x)) : ["blocker", "warning"];
+      return sendJson(res, 200, await reviews.importVerificationDrafts(user.id, id, { verificationId, findingIds, severities }));
     }),
     idRoute("/preview", "POST", async ({ req, res, user }, id) => {
       const b = (await body(req)) ?? {};

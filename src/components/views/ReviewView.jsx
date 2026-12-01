@@ -11,14 +11,14 @@ import "../views.css";
 import "../board.css";
 import "../review.css";
 import {
-  MODE_REASON, STATUS, STATUS_LETTER, anchorRow, commentLabel, commentsWord, filesWord, hhmm, hunksOfPatch, lineRows,
+  MODE_REASON, STATUS, STATUS_LETTER, anchorRow, commentLabel, commentsWord, engineTitle, filesWord, hhmm, hunksOfPatch, lineRows,
   localDrafts, newCommentId, newKey, plural, reviewApi, reviewTick, saveLocalDraft, selectLines, selectionComment,
-  selectionLabel, shortModel, turnsWord,
+  selectionLabel, shortModel, turnsWord, verifyBadgeOf,
 } from "../../lib/review-client.js";
 import { giveReviewSelection } from "../../lib/git-client.js";
 import { me, setNotice } from "../../lib/store.js";
 import { navigate } from "../../lib/router.js";
-import { t } from "../../lib/i18n.js";
+import { lang, t } from "../../lib/i18n.js";
 import { MenuButton } from "../Menu.jsx";
 import { useModalFocus } from "../Pickers.jsx";
 
@@ -470,6 +470,20 @@ export default function ReviewView({ id }) {
   const facts = `${t("review.rev", { n: d.revision })} · ${turnsWord(d.turns)} · ${filesWord(d.files)}${d.model ? " · " + shortModel(d.model) : ""}`;
   const fileComments = (path) => (d.comments ?? []).filter((c) => c.file === path && c.side !== "general" && c.revision <= d.revision);
 
+  async function importVerifyDrafts(payload) {
+    setBusyAct(true);
+    try {
+      const r = await reviewApi.verifyDrafts(id, payload);
+      if (r.added > 0) flash(t("review.verify.imported", { n: r.added }));
+      else flash(t("review.verify.alreadyImported"));
+      await load({ quiet: true });
+    } catch (e) {
+      setNotice(e.message, 8000);
+    } finally {
+      setBusyAct(false);
+    }
+  }
+
   const list = (
     <section class="rv-files" aria-label={t("review.filesAria")}>
       <div class="rv-summary">
@@ -477,7 +491,24 @@ export default function ReviewView({ id }) {
         <span class="rv-facts">{facts}</span>
         <span>{t("review.viewed", { viewed, total: files.length })}</span>
         <span>{commentsWord(drafts.length)}</span>
+        {!closed && (
+          <button type="button" class="bd-btn rv-verify-btn" data-action="open-verify" disabled={busyAct} onClick={() => setSheet({ kind: "verify" })}>
+            🛡 {d.latestVerification ? t("review.verify.btnAgain") : t("review.verify.btn")}
+          </button>
+        )}
       </div>
+      {d.latestVerification && (
+        <VerificationCard
+          v={d.latestVerification}
+          item={d}
+          closed={closed}
+          busy={busyAct}
+          fileSet={new Set(files.map((f) => f.path))}
+          onOpenFile={(p) => { setOpen(p); setFull(false); }}
+          onRerun={() => setSheet({ kind: "verify" })}
+          onImport={importVerifyDrafts}
+        />
+      )}
       {d.sinceRevision != null && d.mode === "snapshot" && (
         <div class="rv-seg" role="group" aria-label={t("review.showGroupAria")}>
           <button type="button" aria-pressed={since ? "true" : "false"} onClick={() => setSince(true)}>{t("review.sinceLast", { count: d.sinceFiles?.length ?? 0 })}</button>
@@ -608,7 +639,294 @@ export default function ReviewView({ id }) {
           </div>
         </Sheet>
       )}
+      {sheet?.kind === "verify" && (
+        <VerifySheet
+          item={d}
+          onClose={() => setSheet(null)}
+          onVerified={(res) => {
+            setSheet(null);
+            const b = verifyBadgeOf(res?.verification, d.revision);
+            flash(b ? t("review.verify.doneWith", { icon: b.icon, word: b.word }) : t("review.verify.done"));
+            load();
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+function sevMetaOf(sev) {
+  if (sev === "blocker") return { label: t("review.verify.sev.blocker"), icon: "✕", cls: "is-blocker" };
+  if (sev === "warning") return { label: t("review.verify.sev.warning"), icon: "⚠", cls: "is-warning" };
+  return { label: t("review.verify.sev.info"), icon: "ℹ", cls: "is-info" };
+}
+
+function critMetaOf(status) {
+  if (status === "proven") return { label: t("review.verify.crit.proven"), icon: "✓", cls: "is-proven" };
+  if (status === "disputed") return { label: t("review.verify.crit.disputed"), icon: "✕", cls: "is-disputed" };
+  return { label: t("review.verify.crit.unproven"), icon: "○", cls: "is-unproven" };
+}
+
+function fmtVerifyDur(ms) {
+  if (!Number.isFinite(ms) || ms <= 0) return "";
+  const s = Math.round(ms / 1000);
+  if (s < 60) return t("review.verify.durSec", { s });
+  return t("review.verify.durMin", { m: Math.floor(s / 60), s: s % 60 });
+}
+
+// FEAT-22.1: карточка последнего кросс-модельного вердикта на экране ревью.
+function VerificationCard({ v, item, closed, busy, fileSet, onOpenFile, onRerun, onImport }) {
+  const badge = verifyBadgeOf(v, item.revision);
+  const findings = Array.isArray(v.findings) ? v.findings : [];
+  const criteria = Array.isArray(v.criteria) ? v.criteria : [];
+  const blockersCount = findings.filter((f) => f.severity === "blocker").length;
+  const actionables = findings.filter((f) => f.severity === "blocker" || f.severity === "warning");
+  const pair = `${engineTitle(v.authorEngine ?? item.engine)} → ${engineTitle(v.verifierEngine)}${v.verifierModel ? " · " + shortModel(v.verifierModel) : ""}`;
+  return (
+    <section class={"rv-vcard " + (badge?.cls ?? "")} aria-label={t("review.verify.ariaCard")} data-req="FEAT-22.1" data-testid="review-verification-card">
+      <div class="rv-vcard-head">
+        {badge && (
+          <span class={"rv-vbadge " + badge.cls} data-verdict={v.verdict}>
+            <span aria-hidden="true">{badge.icon}</span> {badge.word}
+          </span>
+        )}
+        <span class="rv-vpair">{pair}</span>
+        {v.crossFamily != null && (
+          <span class={"rv-vtag " + (v.crossFamily ? "is-cross" : "is-same")}>
+            {v.crossFamily ? t("review.verify.crossFamily") : t("review.verify.sameFamily")}
+          </span>
+        )}
+        {v.durationMs > 0 && <span class="rv-vmeta">{fmtVerifyDur(v.durationMs)}</span>}
+        {v.openspecChange && <span class="rv-vmeta">OpenSpec: {v.openspecChange}</span>}
+      </div>
+      {badge?.stale && (
+        <p class="rv-warn" role="status">
+          ↻ {t("review.verify.staleBanner", { vrev: v.revision, cur: item.revision })}{" "}
+          {!closed && <button type="button" class="rv-link" onClick={onRerun}>{t("review.verify.refresh")}</button>}
+        </p>
+      )}
+      {v.truncated && <p class="rv-hint">{t("review.verify.truncated")}</p>}
+      {v.summary && <p class="rv-vsummary">{v.summary}</p>}
+      {criteria.length > 0 && (
+        <ul class="rv-vcrit" aria-label={t("review.verify.ariaCriteria")}>
+          {criteria.map((c, idx) => {
+            const m = critMetaOf(c.status);
+            return (
+              <li key={idx} class={"rv-vcrit-item " + m.cls}>
+                <span class="rv-vcrit-ic" aria-label={m.label}>{m.icon}</span>
+                <span class="rv-vcrit-body">
+                  <b>{c.text}</b>
+                  {c.evidence && <span class="rv-vcrit-ev">{c.evidence}</span>}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {findings.length > 0 && (
+        <div class="rv-vfindings">
+          <div class="rv-vfindings-head">
+            <b>{t("review.verify.findingsCount", { n: findings.length })}</b>
+            {!closed && actionables.length > 0 && (
+              <button
+                type="button"
+                class="bd-btn rv-vbulk"
+                data-action="import-all-findings"
+                disabled={busy}
+                onClick={() => onImport({
+                  verificationId: v.id,
+                  severities: blockersCount > 0 ? ["blocker"] : ["blocker", "warning"],
+                })}
+              >
+                {blockersCount > 0 ? t("review.verify.importBlockers", { n: blockersCount }) : t("review.verify.importFindings", { n: actionables.length })}
+              </button>
+            )}
+          </div>
+          <ul class="rv-vfind-list">
+            {findings.map((f, idx) => {
+              const sm = sevMetaOf(f.severity);
+              const loc = f.file ? `${f.file}${f.line ? ":" + f.line : ""}` : "";
+              const clickableFile = Boolean(f.file && fileSet?.has(f.file));
+              return (
+                <li key={f.id ?? idx} class={"rv-vfind " + sm.cls} data-finding-id={f.id ?? idx}>
+                  <div class="rv-vfind-top">
+                    <span class={"rv-vsev " + sm.cls}><span aria-hidden="true">{sm.icon}</span> {sm.label}</span>
+                    <b>{f.title}</b>
+                    {loc && (
+                      clickableFile
+                        ? <button type="button" class="rv-link rv-vfile" onClick={() => onOpenFile(f.file)}>{loc}</button>
+                        : <span class="rv-vfile-plain">{loc}</span>
+                    )}
+                  </div>
+                  {f.detail && <p class="rv-vfind-detail">{f.detail}</p>}
+                  {!closed && (
+                    <div class="rv-vfind-actions">
+                      <button
+                        type="button"
+                        class="rv-link"
+                        data-action="import-finding"
+                        disabled={busy}
+                        onClick={() => onImport({ verificationId: v.id, findingIds: [f.id] })}
+                      >
+                        {t("review.verify.importOne")}
+                      </button>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      {v.parseFallback && v.rawExcerpt && (
+        <details class="rv-vraw">
+          <summary>{t("review.verify.rawSummary")}</summary>
+          <pre class="rv-quote">{v.rawExcerpt}</pre>
+        </details>
+      )}
+    </section>
+  );
+}
+
+// FEAT-22.1: лист запуска независимой кросс-модельной верификации.
+function VerifySheet({ item, onClose, onVerified }) {
+  const [opts, setOpts] = useState(null);
+  const [loadErr, setLoadErr] = useState(null);
+  const [engine, setEngine] = useState("");
+  const [model, setModel] = useState("");
+  const [change, setChange] = useState("");
+  const [criteria, setCriteria] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [runErr, setRunErr] = useState(null);
+
+  useEffect(() => {
+    let alive = true;
+    reviewApi.verifyOptions(item.id).then(
+      (r) => {
+        if (!alive) return;
+        setOpts(r);
+        const recEngine = r.recommended?.engine ?? r.engines?.[0]?.id ?? "";
+        const engObj = (r.engines ?? []).find((e) => e.id === recEngine) ?? r.engines?.[0] ?? null;
+        setEngine(engObj?.id ?? "");
+        setModel(r.recommended?.model ?? engObj?.defaultModel ?? engObj?.models?.[0] ?? "");
+        if (Array.isArray(r.openspecChanges) && r.openspecChanges.length === 1) {
+          setChange(r.openspecChanges[0].id);
+        }
+      },
+      (e) => { if (alive) setLoadErr(e.message || t("review.verify.loadError")); },
+    );
+    return () => { alive = false; };
+  }, [item.id]);
+
+  const engList = opts?.engines ?? [];
+  const chosen = engList.find((e) => e.id === engine) ?? null;
+  const changes = opts?.openspecChanges ?? [];
+
+  async function run() {
+    if (!engine) return;
+    setBusy(true);
+    setRunErr(null);
+    try {
+      const res = await reviewApi.verify(item.id, {
+        engine,
+        ...(model ? { model } : {}),
+        ...(change ? { openspecChange: change } : {}),
+        ...(criteria.trim() ? { criteria: criteria.trim() } : {}),
+        revision: item.revision,
+        lang: lang.value === "ru" ? "ru" : "en",
+      });
+      onVerified(res);
+    } catch (e) {
+      setRunErr(!e.status ? t("review.verify.offline") : (e.body?.error || e.message));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Sheet title={t("review.verify.sheetTitle")} onClose={() => !busy && onClose()} wide>
+      <p class="rv-hint">
+        {t("review.verify.sheetHint")}
+        {item.engine ? t("review.verify.sheetAuthor", { engine: engineTitle(item.engine) }) : ""}
+      </p>
+      {loadErr && <p class="rv-error" role="alert">{loadErr}</p>}
+      {!opts && !loadErr && <div class="bd-skeleton" role="status" aria-label={t("review.verify.loadingAria")}><div class="sk bd-sk-row" /></div>}
+      {opts && engList.length === 0 && (
+        <p class="rv-error" role="alert">{t("review.verify.noEngines")}</p>
+      )}
+      {opts && engList.length > 0 && (
+        <div class="rv-vform">
+          {opts.busy && <p class="rv-warn" role="status">{t("review.verify.busyHint")}</p>}
+          <label class="rv-vfield">
+            <span>{t("review.verify.engineLabel")}</span>
+            <select
+              class="bd-select"
+              aria-label={t("review.verify.engineLabel")}
+              disabled={busy}
+              value={engine}
+              onChange={(e) => {
+                const nextId = e.currentTarget.value;
+                const nextObj = engList.find((x) => x.id === nextId);
+                setEngine(nextId);
+                setModel(nextObj?.defaultModel ?? nextObj?.models?.[0] ?? "");
+              }}
+            >
+              {engList.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.label}{e.crossFamily ? t("review.verify.optCross") : e.sameFamily ? t("review.verify.optSame") : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          {chosen?.models?.length > 0 && (
+            <label class="rv-vfield">
+              <span>{t("review.verify.modelLabel")}</span>
+              <select class="bd-select" aria-label={t("review.verify.modelLabel")} disabled={busy} value={model} onChange={(e) => setModel(e.currentTarget.value)}>
+                {chosen.models.map((m) => <option key={m} value={m}>{shortModel(m)}</option>)}
+              </select>
+            </label>
+          )}
+          {chosen?.sameFamily && (
+            <p class="rv-warn" role="status">{t("review.verify.sameWarn")}</p>
+          )}
+          {changes.length > 0 && (
+            <label class="rv-vfield">
+              <span>{t("review.verify.openspecLabel")}</span>
+              <select class="bd-select" aria-label={t("review.verify.openspecAria")} disabled={busy} value={change} onChange={(e) => setChange(e.currentTarget.value)}>
+                <option value="">{t("review.verify.openspecNone")}</option>
+                {changes.map((c) => <option key={c.id} value={c.id}>{c.id}{c.title ? ` — ${c.title}` : ""}</option>)}
+              </select>
+            </label>
+          )}
+          <label class="rv-vfield">
+            <span>{t("review.verify.criteriaLabel")} <small class="rv-hint">{t("review.verify.optional")}</small></span>
+            <textarea
+              class="rv-textarea"
+              rows={3}
+              maxLength={4000}
+              disabled={busy}
+              aria-label={t("review.verify.criteriaAria")}
+              placeholder={t("review.verify.criteriaPlaceholder")}
+              value={criteria}
+              onInput={(e) => setCriteria(e.currentTarget.value)}
+            />
+          </label>
+        </div>
+      )}
+      {runErr && <p class="rv-error" role="alert">{runErr}</p>}
+      <div class="bd-dialog-actions">
+        <button type="button" class="bd-btn" disabled={busy} onClick={onClose}>{t("review.verify.cancel")}</button>
+        <button
+          type="button"
+          class="bd-btn bd-primary"
+          data-action="run-verify"
+          disabled={!opts || engList.length === 0 || !engine || busy || opts.busy}
+          onClick={run}
+        >
+          {busy ? t("review.verify.running") : runErr ? t("review.verify.retry") : t("review.verify.run")}
+        </button>
+      </div>
+    </Sheet>
   );
 }
 
