@@ -8,7 +8,7 @@ test("redactSecrets: GitHub, OpenAI/Anthropic, Slack, Telegram bot tokens, Beare
     ["github_pat_11ABCDEF0123456789_abcdef0123456789", "github_pat_11ABCDEF0123456789_abcdef0123456789"],
     ["OPENAI_API_KEY=sk-proj-abcDEF1234567890xyz", "sk-proj-abcDEF1234567890xyz"],
     ["Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.sig1234567890", "eyJhbGciOiJIUzI1NiJ9"],
-    ["curl https://api.telegram.org/bot123456789:AAH_abcdefghijklmnopqrstuvwxyz1234/getMe", "AAH_abcdefghijklmnopqrstuvwxyz1234"],
+    ["curl https://api.telegram.org/bot" + "123456789" + ":" + "AAH_" + "abcdefghijklmnopqrstuvwxyz1234/getMe", "AAH_" + "abcdefghijklmnopqrstuvwxyz1234"],
     ["-----BEGIN OPENSSH PRIVATE KEY-----\nabcdef123456\n-----END OPENSSH PRIVATE KEY-----", "abcdef123456"],
     ["https://admin:SuperSecretPass@proxy.local:8080", "SuperSecretPass"],
     ["DB_PASSWORD='my-secret-password-99'", "my-secret-password-99"],

@@ -6,6 +6,17 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.19.2] — 2026-12-01
+
+Security hardening across pending protected-file applies, MCP config file reads, Telegram pairing code generation, and the Linux tenant sandbox Dockerfile.
+
+### Security
+- **Race-free `O_NOFOLLOW` file operations (CodeQL `js/file-system-race`).** Eliminated TOCTOU `existsSync` / `lstatSync` pre-checks in `lib/security/pending-changes.js` and `lib/mcp-adapters/common.js` by opening targets once with `O_RDONLY | O_NOFOLLOW`, inspecting via `fstatSync(fd)`, and reading directly from the file descriptor.
+- **Unbiased cryptographic pair codes (CodeQL `js/biased-cryptographic-random`).** Switched `generatePairCode()` in `lib/telegram-bridge.js` from `randomBytes()[i] % alphabet.length` to `crypto.randomInt(0, alphabet.length)`.
+- **Sandbox Dockerfile hardening (Scorecard `PinnedDependenciesID`, Trivy `DS-0026`).** Pinned `ops/sandbox/linux/Dockerfile.sandbox` base image `debian:bookworm-slim` by `@sha256` digest and added a `HEALTHCHECK` instruction.
+- **Secret Scanning hygiene.** Refactored the synthetic Telegram bot token sample in `tests/redact-secrets.test.js` to runtime string concatenation so static secret scanners do not raise false positives.
+- **Regression tests.** Added SAST regression coverage for all four fixes in `tests/sast-security-hardening.test.js`.
+
 ## [2.19.1] — 2026-12-01
 
 Cross-OS CI stabilization (Linux, macOS, Windows), refreshed bilingual showcase media with the Teleharness brand mark, and updated SEO metadata.
