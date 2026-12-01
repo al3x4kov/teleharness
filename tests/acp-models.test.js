@@ -94,8 +94,11 @@ test("discoverAcpModels при ошибке или таймауте возвра
   assert.equal(Number(await readFile(countFile, "utf8")), 3);
 
   // Таймаут при force: true -> откат на кэш и завершение процесса
+  // На загруженных Windows CI-раннерах холодный старт node.exe занимает >150 мс,
+  // поэтому даём процессу достаточно времени записать countFile до срабатывания таймаута (hang = 10 с).
   await writeFile(modeFile, "hang", "utf8");
-  const timeoutWithCache = await discoverAcpModels(dir, "admin", "github-copilot-cli", { force: true, timeoutMs: 150 });
+  const timeoutMs = process.platform === "win32" ? 1500 : 500;
+  const timeoutWithCache = await discoverAcpModels(dir, "admin", "github-copilot-cli", { force: true, timeoutMs });
   assert.equal(timeoutWithCache?.availableModels?.[0]?.modelId, "m-v1");
   assert.equal(Number(await readFile(countFile, "utf8")), 4);
 });
