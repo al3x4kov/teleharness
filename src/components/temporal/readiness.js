@@ -18,5 +18,10 @@ export function unsupportedReasons(definition, subscriptionModels, opts = {}) {
     else if (s.type === "command" && !s.command) out.push(t("temporal.ready.noCommand", { name }));
     else if (s.type === "command" && Array.isArray(commands) && !commands.some((c) => c.id === s.command)) out.push(t("temporal.ready.missingCommand", { name, id: s.command }));
   }
+  const sup = definition?.supervisor;
+  if (sup?.enabled) {
+    if (ledger === "none") out.push(t("temporal.ready.supNoLedger"));
+    else if (subscriptionModels && !subscriptionModels[sup.engine]?.includes(sup.model)) out.push(t("temporal.ready.supNoModel"));
+  }
   return out;
 }

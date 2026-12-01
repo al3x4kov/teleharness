@@ -5,7 +5,7 @@ import { api } from "../../lib/api.js";
 import { t, locale } from "../../lib/i18n.js";
 import { navigate } from "../../lib/router.js";
 import { me } from "../../lib/store.js";
-import { Banner, Empty, KINDS, RunStatus, Skeleton, errorText, prNumber, prOutcome, sourceText, usePoll, useNow, when, duration } from "./ui.jsx";
+import { Banner, Empty, KINDS, RunStatus, Skeleton, SUPERVISOR_STATUS_UI, errorText, prNumber, prOutcome, sourceText, usePoll, useNow, when, duration } from "./ui.jsx";
 
 const RUNNING = ["run", "quota", "slot", "paused", "queued", "github"];
 const ACTIVE = new Set(["wait", ...RUNNING]);
@@ -49,6 +49,12 @@ export function RunRow({ run, now }) {
       </span>
       <span class="t-runside">
         <RunStatus kind={kind} stepError={run.stepError} />
+        {run.supervisor && SUPERVISOR_STATUS_UI[run.supervisor.status] && (
+          <span class={"t-pill " + SUPERVISOR_STATUS_UI[run.supervisor.status].cls} data-testid="run-supervisor-badge">
+            {SUPERVISOR_STATUS_UI[run.supervisor.status].icon} {SUPERVISOR_STATUS_UI[run.supervisor.status].label}
+            {run.supervisor.attempt > 0 ? ` · ${run.supervisor.attempt}/${run.supervisor.maxAttempts}` : ""}
+          </span>
+        )}
         {(step || s.startTime) && <span class="t-meta">{step}{step && s.startTime ? " · " : ""}{s.startTime ? duration(s.startTime, s.closeTime, now) : ""}</span>}
       </span>
     </>

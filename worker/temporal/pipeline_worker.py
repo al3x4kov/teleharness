@@ -7,8 +7,19 @@ from temporalio import activity
 from temporalio.client import Client
 from temporalio.worker import Worker
 
-from model_activity import portal, portal_step, portal_step_command, portal_step_pr, subscription_model, sweep_abandoned_permits
+from model_activity import (
+    portal,
+    portal_step,
+    portal_step_command,
+    portal_step_pr,
+    subscription_model,
+    supervisor_heal,
+    supervisor_inspect,
+    supervisor_notify,
+    sweep_abandoned_permits,
+)
 from pipeline import Pipeline
+from supervisor import PipelineSupervisor
 
 
 @activity.defn(name="prepare_run")
@@ -38,7 +49,17 @@ async def serve():
         # Cap Temporal SDK heartbeat throttling at 3s for fast cascading cancellation of command steps.
         await Worker(
             client, task_queue=os.environ.get("TELEHARNESS_TEMPORAL_QUEUE", "teleharness-stage-pipeline-v1"),
-            workflows=[Pipeline], activities=[prepare_run, subscription_model, portal_step, portal_step_pr, portal_step_command],
+            workflows=[Pipeline, PipelineSupervisor],
+            activities=[
+                prepare_run,
+                subscription_model,
+                portal_step,
+                portal_step_pr,
+                portal_step_command,
+                supervisor_inspect,
+                supervisor_heal,
+                supervisor_notify,
+            ],
             max_heartbeat_throttle_interval=timedelta(seconds=3),
             default_heartbeat_throttle_interval=timedelta(seconds=3),
         ).run()

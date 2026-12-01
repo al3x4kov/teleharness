@@ -6,6 +6,19 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.20.0] — 2026-12-01
+
+Durable Temporal Pipeline Supervisor Agent (self-healing agent for failed pipeline steps) and macOS CI test stabilization.
+
+### Added
+- **Durable Temporal Pipeline Supervisor Agent (`TeleharnessPipelineSupervisorV1`).** Optional per-pipeline detached child workflow (`ParentClosePolicy.ABANDON`) that monitors a running pipeline with zero LLM quota usage on healthy runs. When a step fails or times out, it launches a scoped healing agent chat on the portal, diagnoses and fixes the root cause, and automatically resumes the pipeline from the failed step (up to 1–5 configurable attempts) with recursion guards, idempotent attempt keys, and a one-click Stop button.
+- **Supervisor UI & bilingual i18n (EN/RU).** Added Section 4 (*Supervisor agent*) to `DefinitionEditor`, `SupervisorCard` with per-attempt chat/continuation links and Stop action in `RunDetail`, and live status badges in `RunsList`.
+- **Escalation & completion alerts.** Dispatches supervisor completion and escalation summaries (with secret redaction) to the Attention Board, Telegram Attention Bridge (`notifyTemporalSupervisor`), and Web Push.
+- **Test coverage.** Added unit, route, component, and Python Temporal worker test suites (`tests/temporal-supervisor.test.js`, `tests/components/temporal-supervisor.test.js`, `tests/temporal-worker/pipeline_supervisor_unit.py`).
+
+### Fixed
+- **macOS CI flakiness in `JournalTab` & `CodexTab` component tests.** Replaced fixed `flush()` waits with deterministic `waitFor()` assertions in `tests/components/security-section.test.js` for two-stage async `SecuritySection` tab renders.
+
 ## [2.19.2] — 2026-12-01
 
 Security hardening across pending protected-file applies, MCP config file reads, Telegram pairing code generation, and the Linux tenant sandbox Dockerfile.

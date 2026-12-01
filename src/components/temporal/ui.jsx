@@ -175,12 +175,25 @@ export function errorText(e) {
   return e?.body?.error || t("temporal.err.generic");
 }
 
+export const SUPERVISOR_STATUS_UI = {
+  watching: { icon: "🛡", cls: "t-run", get label() { return t("temporal.sup.status.watching"); } },
+  healing: { icon: "🛠", cls: "t-wait", get label() { return t("temporal.sup.status.healing"); } },
+  completed: { icon: "✓", cls: "t-ok", get label() { return t("temporal.sup.status.completed"); } },
+  escalated: { icon: "⚠", cls: "t-err", get label() { return t("temporal.sup.status.escalated"); } },
+  stopped: { icon: "⏹", cls: "t-off", get label() { return t("temporal.sup.status.stopped"); } },
+};
+
 export function sourceText(run) {
   if (run.source === "github") {
     const attempt = Number.isSafeInteger(run.attempt) && run.attempt > 0
       ? t("temporal.gh.attempt", { n: run.attempt, max: CI_ATTEMPTS_MAX })
       : "";
     return `GitHub · ${run.eventRef ?? t("temporal.gh.event")}${attempt}`;
+  }
+  if (run.source === "supervisor") {
+    return Number.isSafeInteger(run.attempt) && run.attempt > 0
+      ? t("temporal.source.supervisorAttempt", { n: run.attempt })
+      : t("temporal.source.supervisor");
   }
   if (run.source === "schedule") return t("temporal.source.schedule");
   return t("temporal.source.manual");

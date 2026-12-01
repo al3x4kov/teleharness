@@ -22,6 +22,7 @@ export function temporalRoutes(deps) {
   const parseJson=(text)=>{if(typeof text!=="string"||!text)return null;try{return JSON.parse(text);}catch{return null;}};
   async function visibleRuns(user){
     const entries=await deps.listRuns(user.id);
+    const supMap=deps.supervisorStatusMap?.(user.id)??null;
     const visible=[];
     for (const entry of entries) {
       try {
@@ -30,7 +31,8 @@ export function temporalRoutes(deps) {
         if (!version) continue;
         access(user,version.definition,{engines:true});
         const {inputs,stepError,resumeSeed,...rest}=entry;
-        visible.push({...rest,stepError:parseJson(stepError),accepted:Boolean(entry.accepted),name:version.definition.name,source:source(entry.workflowId,entry.source),steps:stepShape(version.definition),...(record.deletedAt?{pipeDeleted:true}:{})});
+        const sup=supMap?.get(entry.workflowId)??null;
+        visible.push({...rest,stepError:parseJson(stepError),accepted:Boolean(entry.accepted),name:version.definition.name,source:source(entry.workflowId,entry.source),steps:stepShape(version.definition),...(sup?{supervisor:sup}:{}),...(record.deletedAt?{pipeDeleted:true}:{})});
       } catch (error) {
         if (!(error instanceof DefinitionError && [403,404].includes(error.status))) throw error;
       }
@@ -47,7 +49,10 @@ export function temporalRoutes(deps) {
     if (!validDraftShape(draft)) throw new DefinitionError(400,"Некорректная структура черновика");
     if (typeof draft?.directory!=="string" || !path.isAbsolute(draft.directory)) throw new DefinitionError(400,"Укажите абсолютный путь проекта");
     if (!deps.dirAllowed(user,draft.directory)) throw new DefinitionError(403,"outside your scope");
-    if (engines) for(const step of draft.steps??[]) if(step?.type==="model" && (!allowedEngine(user,step.engine) || !pipeEngineAllowed(deps.engineAllowed,user,step.engine))) throw new DefinitionError(403,"Движок шага недоступен");
+    if (engines) {
+      for(const step of draft.steps??[]) if(step?.type==="model" && (!allowedEngine(user,step.engine) || !pipeEngineAllowed(deps.engineAllowed,user,step.engine))) throw new DefinitionError(403,"Движок шага недоступен");
+      if(draft.supervisor?.enabled && (!allowedEngine(user,draft.supervisor.engine) || !pipeEngineAllowed(deps.engineAllowed,user,draft.supervisor.engine))) throw new DefinitionError(403,"Движок агента-доводчика недоступен");
+    }
   }
   function assertCommandsAllowed(user,definition) {
     for (const s of definition?.steps ?? []) {
@@ -151,14 +156,23 @@ export function temporalRoutes(deps) {
           return [k,{...m,files:m.files.map(f=>f&&!f.allowed?{...f,path:path.basename(String(f.path||""))||"файл"}:f)}];
         }),
       );
+      const supervisor=deps.lookupSupervisor?.(user.id,match[1])??null;
       deps.sendJson(res,200,{...detail,resultSteps:deps.results?.steps(match[1])??[],name:version.definition.name,version:row.version,
         latestVersion:latestPublished?.version??row.version,
         resumedFrom:row.resumedFrom??null,resumeFromStep:row.resumeFromStep??null,resumedSteps,
         ...(resumeOptions?{resumeOptions}:{}),
+        ...(supervisor?{supervisor}:{}),
         definitionId:row.definitionId,directory:version.definition.directory,source:source(match[1],row.source),triggerId:row.triggerId??null,eventRef:row.eventRef??null,
         eventUrl:row.eventUrl??null,attempt:Number.isSafeInteger(row.attempt)&&row.attempt>0?row.attempt:null,stepError:parseJson(row.stepError),steps,summary:summarizeRun(detail,steps),
         workspace,runFolder:folder?"runs/"+folder:null,files:folder?listRunFiles(workspace,"runs/"+folder):[],
         chats:deps.results?.chats?.(match[1])??{},commandMeta,inputs,...(record.deletedAt?{pipeDeleted:true}:{})});
+    }),
+    route("POST", /^\/teleharness\/api\/temporal\/runs\/([a-zA-Z0-9_:.+-]{1,150})\/supervisor\/stop$/, async ({res,user,match}) => {
+      if (!deps.stopSupervisor) throw new DefinitionError(503, "Управление агентом-доводчиком не подключено");
+      const row = await deps.lookupRun?.(user.id, match[1]);
+      if (!row) throw new DefinitionError(404, "Запуск не найден");
+      const result = await deps.stopSupervisor(user.id, match[1]);
+      deps.sendJson(res, 200, result);
     }),
     route("GET", /^\/teleharness\/api\/temporal\/runs\/([a-zA-Z0-9_:.+-]{1,150})\/results\/([a-zA-Z][a-zA-Z0-9_-]{0,63})$/,async({res,user,match})=>{
       const row=await deps.lookupRun?.(user.id,match[1]);

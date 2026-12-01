@@ -4,6 +4,10 @@ from datetime import timedelta
 
 from temporalio import workflow
 from temporalio.common import RetryPolicy
+try:
+    from temporalio.common import WorkflowIDReusePolicy
+except ImportError:  # minimal unit test mocks
+    WorkflowIDReusePolicy = None
 from temporalio.exceptions import ApplicationError
 
 
@@ -302,6 +306,26 @@ class Pipeline:
             for key, status in seeded_steps.items():
                 self.steps[key] = status
                 del remaining[key]
+        # Durable detached supervisor workflow (ParentClosePolicy.ABANDON).
+        sup = projection.get("supervisor")
+        if isinstance(sup, dict) and sup.get("enabled") and workflow.patched("pipeline-supervisor-v1"):
+            wf_info = workflow.info()
+            root_id = getattr(wf_info, "workflow_id", None) or request["launchRef"]
+            sup_args = {
+                "rootWorkflowId": root_id,
+                "maxAttempts": sup.get("maxAttempts", 3),
+                "timeoutSeconds": sup.get("timeoutSeconds", 1800),
+            }
+            child_kw = {"id": f"sup-{root_id}"}
+            if hasattr(workflow, "ParentClosePolicy"):
+                child_kw["parent_close_policy"] = workflow.ParentClosePolicy.ABANDON
+            if WorkflowIDReusePolicy is not None:
+                child_kw["id_reuse_policy"] = WorkflowIDReusePolicy.REJECT_DUPLICATE
+            try:
+                await workflow.start_child_workflow("TeleharnessPipelineSupervisorV1", sup_args, **child_kw)
+            except Exception:
+                # Idempotent: already running supervisor for this root_id must not break the pipeline.
+                pass
         running = {}
         try:
             while remaining or running:

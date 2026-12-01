@@ -393,3 +393,92 @@ async def portal_step_command(step_id: str) -> dict:
         if isinstance(val, str):
             out[key] = val[:300]
     return out
+
+
+@activity.defn(name="TeleharnessSupervisorInspectV1")
+async def supervisor_inspect(arg: dict) -> dict:
+    """Inspect active pipeline run status via the portal Unix socket."""
+    if not isinstance(arg, dict) or not isinstance(arg.get("rootWorkflowId"), str) or not isinstance(arg.get("workflowId"), str):
+        raise ApplicationError("Invalid supervisor inspect request", type="InvalidSupervisorRequest", non_retryable=True)
+    info = activity.info()
+    deadline_ms = int((info.started_time + info.start_to_close_timeout).timestamp() * 1000)
+    payload = {
+        "op": "inspect",
+        "rootWorkflowId": arg["rootWorkflowId"],
+        "workflowId": arg["workflowId"],
+        "attempt": int(arg.get("attempt", 0)),
+        "maxAttempts": int(arg.get("maxAttempts", 3)),
+    }
+    reply = await asyncio.to_thread(portal, "supervisor", payload, deadline_ms)
+    if not isinstance(reply, dict) or not isinstance(reply.get("status"), str):
+        raise ApplicationError("Invalid supervisor inspect reply", type="InvalidSupervisorReply", non_retryable=True)
+    return {
+        "status": reply["status"],
+        "rejected": bool(reply.get("rejected")),
+        "failedStepId": reply.get("failedStepId") if isinstance(reply.get("failedStepId"), str) else None,
+        "activeWorkflowId": reply.get("activeWorkflowId") if isinstance(reply.get("activeWorkflowId"), str) else arg["workflowId"],
+    }
+
+
+@activity.defn(name="TeleharnessSupervisorHealV1")
+async def supervisor_heal(arg: dict) -> dict:
+    """Run an agentic healing turn in the portal and resume the pipeline if resolved."""
+    if not isinstance(arg, dict) or not isinstance(arg.get("rootWorkflowId"), str) or not isinstance(arg.get("workflowId"), str):
+        raise ApplicationError("Invalid supervisor heal request", type="InvalidSupervisorRequest", non_retryable=True)
+    info = activity.info()
+    deadline_ms = int((info.started_time + info.start_to_close_timeout).timestamp() * 1000)
+    hb_interval = min(2.0, info.heartbeat_timeout.total_seconds() / 3.0) if info.heartbeat_timeout else 2.0
+    hb_interval = max(0.2, hb_interval)
+    payload = {
+        "op": "heal",
+        "rootWorkflowId": arg["rootWorkflowId"],
+        "workflowId": arg["workflowId"],
+        "attempt": int(arg.get("attempt", 1)),
+        "maxAttempts": int(arg.get("maxAttempts", 3)),
+    }
+    cancel_signal = CancelSignal()
+    task = asyncio.create_task(asyncio.to_thread(portal, "supervisor", payload, deadline_ms, cancel_signal))
+    try:
+        while not task.done():
+            activity.heartbeat()
+            await asyncio.wait({task}, timeout=hb_interval)
+        reply = task.result()
+    except asyncio.CancelledError:
+        cancel_signal.cancel()
+        task.cancel()
+        raise
+    if not isinstance(reply, dict) or reply.get("action") not in ("resume", "escalate", "done", "quota_wait"):
+        raise ApplicationError("Invalid supervisor heal reply", type="InvalidSupervisorReply", non_retryable=True)
+    out = {"action": reply["action"]}
+    if isinstance(reply.get("nextWorkflowId"), str):
+        out["nextWorkflowId"] = reply["nextWorkflowId"][:150]
+    if isinstance(reply.get("fromStepId"), str):
+        out["fromStepId"] = reply["fromStepId"][:64]
+    if isinstance(reply.get("summary"), str):
+        out["summary"] = reply["summary"][:400]
+    if isinstance(reply.get("sessionId"), str):
+        out["sessionId"] = reply["sessionId"][:160]
+    return out
+
+
+@activity.defn(name="TeleharnessSupervisorNotifyV1")
+async def supervisor_notify(arg: dict) -> dict:
+    """Persist supervisor final status and dispatch owner notifications."""
+    if not isinstance(arg, dict) or not isinstance(arg.get("rootWorkflowId"), str) or not isinstance(arg.get("workflowId"), str):
+        raise ApplicationError("Invalid supervisor notify request", type="InvalidSupervisorRequest", non_retryable=True)
+    info = activity.info()
+    deadline_ms = int((info.started_time + info.start_to_close_timeout).timestamp() * 1000)
+    payload = {
+        "op": "notify",
+        "rootWorkflowId": arg["rootWorkflowId"],
+        "workflowId": arg["workflowId"],
+        "outcome": str(arg.get("outcome") or "escalated")[:32],
+        "attempt": int(arg.get("attempt", 0)),
+        "maxAttempts": int(arg.get("maxAttempts", 3)),
+        "summary": str(arg.get("summary") or "")[:400],
+    }
+    if isinstance(arg.get("sessionId"), str) and arg["sessionId"]:
+        payload["sessionId"] = arg["sessionId"][:160]
+    reply = await asyncio.to_thread(portal, "supervisor", payload, deadline_ms)
+    return reply if isinstance(reply, dict) else {"ok": True}
+

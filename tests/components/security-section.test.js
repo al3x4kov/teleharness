@@ -314,7 +314,7 @@ test("CodexTab отображает ranAt из codex-check API (и «не про
     { method: "GET", path: "/teleharness/api/admin/security/overview", reply: () => ov },
   ]);
   const { root } = t$.mount(ui.SecuritySection, { sub: "codex" });
-  await t$.flush();
+  await t$.waitFor(() => /0\.169\.0/.test(root.textContent));
   const txt = root.textContent;
   assert.match(txt, /0\.169\.0/);
   assert.match(txt, /не пройдена/);
@@ -338,7 +338,7 @@ test("JournalTab отображает audit.at, codex_gate по-русски и 
     },
   ]);
   const { root } = t$.mount(ui.SecuritySection, { sub: "journal" });
-  await t$.flush();
+  await t$.waitFor(() => $$(root, ".sec-item").length === 2);
   const txt = root.textContent;
   assert.match(txt, /Ворота Codex/);
   assert.match(txt, /Разрешено/);

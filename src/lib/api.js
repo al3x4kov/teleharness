@@ -134,6 +134,7 @@ export const api = {
   temporalStart: body => json("POST", "/temporal/runs", body),
   temporalRunAction: (id,body) => json("POST", "/temporal/runs/" + workflowPath(id) + "/actions", body),
   temporalResume: (id,body) => json("POST", "/temporal/runs/" + workflowPath(id) + "/resume", body),
+  temporalStopSupervisor: (id) => json("POST", "/temporal/runs/" + workflowPath(id) + "/supervisor/stop", {}),
   temporalSchedules: () => json("GET","/temporal/schedules"),
   temporalCreateSchedule: body => json("POST","/temporal/schedules",body),
   temporalScheduleAction: (id,action) => json("POST","/temporal/schedules/"+idPath(id)+"/"+idPath(action),{}),

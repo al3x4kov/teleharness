@@ -21,7 +21,17 @@ function resolveCatalogEntry(catalog, id) {
 // remain renderable. Publication performs the separate semantic validation.
 export function validDraftShape(value) {
   const string = (v,max=160) => typeof v === "string" && v.length <= max;
-  if (!object(value) || !text(value.name,160) || !text(value.directory,2048) || Object.keys(value).some(k=>!["name","directory","inputs","steps"].includes(k))) return false;
+  if (!object(value) || !text(value.name,160) || !text(value.directory,2048) || Object.keys(value).some(k=>!["name","directory","inputs","steps","supervisor"].includes(k))) return false;
+  if (value.supervisor !== undefined) {
+    const sup = value.supervisor;
+    if (!object(sup) || Object.keys(sup).some(k=>!["enabled","engine","model","maxAttempts","timeoutSeconds","instruction"].includes(k))) return false;
+    if (typeof sup.enabled !== "boolean") return false;
+    if (sup.engine !== undefined && !string(sup.engine, 64)) return false;
+    if (sup.model !== undefined && !string(sup.model, 160)) return false;
+    if (sup.maxAttempts !== undefined && !Number.isFinite(sup.maxAttempts)) return false;
+    if (sup.timeoutSeconds !== undefined && !Number.isFinite(sup.timeoutSeconds)) return false;
+    if (sup.instruction !== undefined && !string(sup.instruction, 4000)) return false;
+  }
   if (!Array.isArray(value.inputs) || value.inputs.length>32 || !Array.isArray(value.steps) || value.steps.length>64) return false;
   if (value.inputs.some(i=>!object(i) || !string(i.name,64) || !["string","number","boolean","array"].includes(i.type) || typeof i.required!=="boolean")) return false;
   const ids=new Set();
@@ -54,8 +64,25 @@ export function validateDefinition(value, options = {}) {
   if (!object(value)) return {valid:false,errors:[{field:"definition",message:"Ожидается определение пайпа"}]};
   if (!text(value.name,160)) error("name","Название: от 1 до 160 символов");
   if (!text(value.directory,2048)) error("directory","Укажите папку проекта");
-  const allowed = new Set(["name","directory","inputs","steps"]);
+  const allowed = new Set(["name","directory","inputs","steps","supervisor"]);
   if (Object.keys(value).some(k=>!allowed.has(k))) error("definition","Неизвестные поля определения");
+  if (value.supervisor !== undefined) {
+    const sup = value.supervisor;
+    const supKeys = new Set(["enabled","engine","model","maxAttempts","timeoutSeconds","instruction"]);
+    if (!object(sup) || Object.keys(sup).some(k=>!supKeys.has(k)) || typeof sup.enabled !== "boolean") {
+      error("supervisor","Некорректные настройки агента-доводчика");
+    } else {
+      if (sup.instruction !== undefined && (typeof sup.instruction !== "string" || sup.instruction.length > 4000)) {
+        error("supervisor","Указания доводчику: до 4000 символов");
+      }
+      if (sup.enabled) {
+        if (!["opencode","claude","codex","acp"].includes(sup.engine)) error("supervisor","Доводчик: выберите движок");
+        if (!text(sup.model,160)) error("supervisor","Доводчик: выберите модель подписки");
+        if (sup.maxAttempts !== undefined && !integer(sup.maxAttempts,1,5)) error("supervisor","Доводчик: лимит попыток от 1 до 5");
+        if (sup.timeoutSeconds !== undefined && !integer(sup.timeoutSeconds,60,2400)) error("supervisor","Доводчик: время на попытку от 60 до 2400 секунд");
+      }
+    }
+  }
   const inputs = Array.isArray(value.inputs) ? value.inputs : [];
   if (!Array.isArray(value.inputs) || inputs.length > 32) error("inputs","Допускается до 32 входов");
   const inputNames=new Set();

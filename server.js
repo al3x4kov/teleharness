@@ -2212,6 +2212,43 @@ if (process.env.TELEHARNESS_TEMPORAL_PIPELINES === "1") {
     onPushed:({repo,branch,sha})=>github?.store?.recordAgentBranchPush?.(repo,branch,sha),
     log:(m)=>console.log(m),
   });
+  options.notifySupervisor = async ({ owner, rootWorkflowId, workflowId, pipeName, outcome, attempt, maxAttempts, summary, sessionId }) => {
+    const isEsc = outcome !== "completed";
+    const title = isEsc
+      ? `Доводчик эскалировал «${pipeName}» (${attempt}/${maxAttempts})`
+      : `Доводчик довёл «${pipeName}» до успеха`;
+    const body = summary || (isEsc ? "Требуется участие владельца" : `Успешно завершён после ${attempt} попыток`);
+    try {
+      attention.addEvent([owner], {
+        kind: isEsc ? "failed" : "done",
+        key: `run:${workflowId}`,
+        text: `${title}: ${attentionClip(body, 200)}`,
+      });
+      attentionPing([owner], "supervisor");
+    } catch (err) {
+      errLog("temporal.supervisor.attention", err);
+    }
+    try {
+      if (telegramBridge && getUser(owner)?.role === "admin") {
+        await telegramBridge.notifyTemporalSupervisor({ workflowId, rootWorkflowId, pipeName, outcome, attempt, maxAttempts, summary: body, sessionId });
+      }
+    } catch (err) {
+      errLog("temporal.supervisor.telegram", err);
+    }
+    try {
+      if (webPush?.notifier) {
+        await webPush.notifier.deliver(owner, isEsc ? "error" : "done", {
+          title,
+          body: attentionClip(body, 180),
+          url: `/teleharness/#/temporal/run/${encodeURIComponent(workflowId)}`,
+          tag: `teleharness-supervisor-${rootWorkflowId}`,
+          kind: isEsc ? "error" : "done",
+        });
+      }
+    } catch (err) {
+      errLog("temporal.supervisor.push", err);
+    }
+  };
   if (temporalDeps.socketPathError) {
     errLog("temporal.socket", new Error(temporalDeps.socketPathError));
   } else {

@@ -8,7 +8,7 @@ import { t } from "../../lib/i18n.js";
 import { navigate } from "../../lib/router.js";
 import { me } from "../../lib/store.js";
 import { useSeenOnOpen } from "../../lib/attention.js"; // FEAT-20.2
-import { Banner, Empty, RunStatus, Sheet, Skeleton, STEP_TYPES_UI, errorText, ghWait, prOutcome, sourceText, stepErrorTitle, usePoll, useNow, when, duration } from "./ui.jsx";
+import { Banner, Empty, RunStatus, Sheet, Skeleton, STEP_TYPES_UI, SUPERVISOR_STATUS_UI, errorText, ghWait, prOutcome, sourceText, stepErrorTitle, usePoll, useNow, when, duration } from "./ui.jsx";
 import { CI_ATTEMPTS_MAX } from "../../../shared/temporal-templates.js";
 import { previewResumeSelection } from "../../../shared/temporal-resume.js";
 import Markdown from "../chat/Markdown.jsx";
@@ -133,6 +133,71 @@ function CommandStepBox({ workflowId, step, meta, workerCmd, hasResult, onOpenFi
   );
 }
 
+const ATTEMPT_STATUS_KEYS = new Set(["running", "resumed", "done", "escalated", "quota_wait", "error"]);
+
+function SupervisorCard({ supervisor, workflowId, busy, onStop }) {
+  if (!supervisor) return null;
+  const ui = SUPERVISOR_STATUS_UI[supervisor.status] ?? SUPERVISOR_STATUS_UI.watching;
+  const active = supervisor.status === "watching" || supervisor.status === "healing";
+  const attempts = Array.isArray(supervisor.attempts) ? supervisor.attempts : [];
+  return (
+    <section class="t-card" data-testid="supervisor-card" aria-labelledby="t-sup-h">
+      <div class="t-row t-between" style="align-items:center;gap:8px;flex-wrap:wrap">
+        <div class="t-row" style="align-items:center;gap:8px;flex-wrap:wrap">
+          <h2 id="t-sup-h" style="margin:0">{t("temporal.sup.title")}</h2>
+          <span class={"t-pill " + ui.cls} data-testid="supervisor-status">
+            {ui.icon} {ui.label}
+            {supervisor.attempt > 0 ? ` · ${t("temporal.sup.attemptOf", { n: supervisor.attempt, max: supervisor.maxAttempts })}` : ""}
+          </span>
+        </div>
+        {active && (
+          <button type="button" class="t-btn t-tight t-danger" data-action="stop-supervisor" disabled={busy} onClick={onStop}>
+            {t("temporal.sup.stop")}
+          </button>
+        )}
+      </div>
+      {supervisor.lastSummary && <p class="t-small" style="margin:8px 0 0">{supervisor.lastSummary}</p>}
+      {attempts.length === 0 && (
+        <p class="t-muted t-small" style="margin:6px 0 0">
+          {supervisor.status === "completed"
+            ? t("temporal.sup.emptyCompleted")
+            : supervisor.status === "stopped"
+              ? t("temporal.sup.emptyStopped")
+              : t("temporal.sup.emptyWatching")}
+        </p>
+      )}
+      {attempts.length > 0 && (
+        <ul style="list-style:none;padding:0;margin:10px 0 0;display:flex;flex-direction:column;gap:8px">
+          {attempts.map((a) => (
+            <li key={`${a.attempt}-${a.targetWorkflowId}`} style="padding:8px 10px;border:1px solid var(--border);border-radius:10px">
+              <div class="t-row t-between" style="gap:8px;flex-wrap:wrap">
+                <b>{t("temporal.sup.attemptTitle", { n: a.attempt, max: supervisor.maxAttempts })}{a.failedStepId ? t("temporal.sup.attemptStep", { step: a.failedStepId }) : ""}</b>
+                <span class="t-meta">{ATTEMPT_STATUS_KEYS.has(a.status) ? t("temporal.sup.attemptStatus." + a.status) : a.status}</span>
+              </div>
+              {a.summary && <p class="t-small" style="margin:4px 0 0">{a.summary}</p>}
+              <div class="t-row" style="margin-top:6px;gap:6px;flex-wrap:wrap">
+                {a.sessionId && (
+                  <a class="t-btn t-tight" href={"#/chat/" + encodeURIComponent(a.sessionId)}>{t("temporal.sup.openChat")}</a>
+                )}
+                {a.nextWorkflowId && a.nextWorkflowId !== workflowId && (
+                  <a class="t-btn t-tight" href={"#/temporal/run/" + encodeURIComponent(a.nextWorkflowId)}>{t("temporal.sup.openResume")}</a>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {supervisor.activeWorkflowId && supervisor.activeWorkflowId !== workflowId && (
+        <div class="t-row" style="margin-top:8px">
+          <a class="t-btn t-primary t-tight" href={"#/temporal/run/" + encodeURIComponent(supervisor.activeWorkflowId)}>
+            {t("temporal.sup.openActiveResume")}
+          </a>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function RunDetail({ workflowId, modelLabels = {} }) {
   const [run, setRun] = useState(null), [error, setError] = useState(null), [gone, setGone] = useState(false);
   const [busy, setBusy] = useState(false), [toast, setToast] = useState(""), [sheet, setSheet] = useState(null);
@@ -147,8 +212,22 @@ export default function RunDetail({ workflowId, modelLabels = {} }) {
   }
   useEffect(() => { load(); }, [workflowId]);
   const kind = run?.summary?.kind;
-  usePoll(load, 5000, ACTIVE.has(kind) && !sheet);
+  const supActive = run?.supervisor?.status === "watching" || run?.supervisor?.status === "healing";
+  usePoll(load, 5000, (ACTIVE.has(kind) || supActive) && !sheet);
   useEffect(() => { if (!toast) return undefined; const timer = setTimeout(() => setToast(""), 6000); return () => clearTimeout(timer); }, [toast]);
+
+  async function stopSupervisor() {
+    setBusy(true);
+    try {
+      await api.temporalStopSupervisor(workflowId);
+      setToast(t("temporal.sup.stoppedToast"));
+      await load();
+    } catch (e) {
+      setToast(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function act(action, extra = {}) {
     const body = { action, runId: run.runId, ...extra };
@@ -277,6 +356,7 @@ export default function RunDetail({ workflowId, modelLabels = {} }) {
       {lastAttempt && <Banner tone="warn" icon="✋" title={t("temporal.rd.lastAttemptTitle", { max: CI_ATTEMPTS_MAX })} action={githubLink}>{t("temporal.rd.lastAttemptText")}</Banner>}
       <div class="t-grid2">
         <div>
+          <SupervisorCard supervisor={run.supervisor} workflowId={workflowId} busy={busy} onStop={stopSupervisor} />
           {running && decide.map((step) => {
             const prev = before(step.id), after = next(step.id);
             const reworkTarget = step.type === "approval" ? step.reworkTarget : null;

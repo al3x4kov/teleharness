@@ -603,6 +603,82 @@ export default function DefinitionEditor({ record = null, engines = [], pipeline
             <button class="t-btn" type="button" disabled={draft.inputs.length >= 32} onClick={() => { let n = draft.inputs.length + 1; while (draft.inputs.some((x) => x.name === "input" + n)) n++; update({ inputs: [...draft.inputs, { name: n === 1 ? "task" : "input" + n, type: "string", required: true }] }); }}>{t("temporal.ed.addInput")}</button>
             {draft.inputs.length > 0 && <p class="t-help">{t("temporal.ed.inputHelpPre")}<span class="t-mono">{t("temporal.ed.inputToken")}</span>{t("temporal.ed.inputHelpPost")}</p>}
           </section>
+          <section class="t-card t-sec" data-testid="supervisor-section">
+            <h2><span class="t-n">4</span>{t("temporal.sup.title")} <span class="t-muted t-small">{t("temporal.sup.subtitle")}</span></h2>
+            <p class="t-help" style="margin-top:0">{t("temporal.sup.help")}</p>
+            {(() => {
+              const sup = draft.supervisor ?? { enabled: false };
+              const defaultEngine = engines.find((e) => subscriptionModels?.[e]?.length) ?? engines[0] ?? "acp";
+              const currentEngine = sup.engine || defaultEngine;
+              const currentModel = sup.model || subscriptionModels?.[currentEngine]?.[0] || "";
+              const patchSup = (patch) => {
+                const next = {
+                  enabled: Boolean(sup.enabled),
+                  engine: currentEngine,
+                  model: currentModel,
+                  maxAttempts: sup.maxAttempts ?? 3,
+                  timeoutSeconds: sup.timeoutSeconds ?? 1800,
+                  ...(sup.instruction ? { instruction: sup.instruction } : {}),
+                  ...patch,
+                };
+                if (!next.instruction) delete next.instruction;
+                update({ supervisor: next });
+              };
+              const supErrors = showIssues ? validation.errors.filter((e) => e.field === "supervisor") : [];
+              return (
+                <>
+                  <label class="t-check" style="min-height:40px;cursor:pointer;font-weight:500">
+                    <input type="checkbox" aria-label={t("temporal.sup.enable")} checked={Boolean(sup.enabled)}
+                      onChange={(e) => patchSup({ enabled: e.currentTarget.checked })} />
+                    <span>{t("temporal.sup.enable")}</span>
+                  </label>
+                  {!sup.enabled ? (
+                    <p class="t-muted t-small">{t("temporal.sup.disabledHint")}</p>
+                  ) : (
+                    <>
+                      <div class="t-two">
+                        <label class="t-field"><span>{t("temporal.sup.engine")}</span>
+                          <select class="t-input" aria-label={t("temporal.sup.engine")} value={currentEngine}
+                            onChange={(e) => {
+                              const eng = e.currentTarget.value;
+                              patchSup({ engine: eng, model: subscriptionModels?.[eng]?.[0] ?? "" });
+                            }}>
+                            {[...new Set([...engines, currentEngine])].map((x) => (
+                              <option key={x} value={x} disabled={!engines.includes(x)}>
+                                {engineLabel(x)}{engines.includes(x) ? "" : t("temporal.sup.engineUnavailable")}
+                              </option>
+                            ))}
+                          </select></label>
+                        <label class="t-field"><span>{t("temporal.sup.model")}</span>
+                          <select class="t-input" aria-label={t("temporal.sup.model")} value={currentModel}
+                            onChange={(e) => patchSup({ model: e.currentTarget.value })}>
+                            {[...new Set([...(subscriptionModels?.[currentEngine] ?? []), currentModel].filter(Boolean))].map((m) => (
+                              <option key={m} value={m} disabled={!subscriptionModels?.[currentEngine]?.includes(m)}>
+                                {modelLabels[m] ?? m}
+                              </option>
+                            ))}
+                          </select></label>
+                      </div>
+                      <div class="t-two">
+                        <label class="t-field"><span>{t("temporal.sup.maxAttempts")}</span>
+                          <NumInput min="1" max="5" aria-label={t("temporal.sup.maxAttempts")} value={sup.maxAttempts ?? 3}
+                            onNumber={(n) => patchSup({ maxAttempts: Math.min(5, Math.max(1, Math.round(n))) })} /></label>
+                        <label class="t-field"><span>{t("temporal.sup.timeoutMin")}</span>
+                          <NumInput min="1" max="40" aria-label={t("temporal.sup.timeoutMin")} value={Math.round((sup.timeoutSeconds ?? 1800) / 60)}
+                            onNumber={(n) => patchSup({ timeoutSeconds: Math.min(2400, Math.max(60, Math.round(n * 60))) })} /></label>
+                      </div>
+                      <label class="t-field"><span>{t("temporal.sup.instruction")} <span class="t-muted t-small">{t("temporal.sup.optional")}</span></span>
+                        <textarea class="t-input" rows="3" maxLength={4000} aria-label={t("temporal.sup.instructionAria")}
+                          placeholder={t("temporal.sup.instructionPlaceholder")}
+                          value={sup.instruction ?? ""}
+                          onInput={(e) => patchSup({ instruction: e.currentTarget.value })} /></label>
+                      {supErrors.map((e, i) => <p key={i} class="t-err-text">✕ {e.message}</p>)}
+                    </>
+                  )}
+                </>
+              );
+            })()}
+          </section>
         </div>
         <aside class="t-side">
           <section class="t-card t-ready" aria-live="polite">

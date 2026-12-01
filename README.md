@@ -128,7 +128,7 @@ Checks Node, stores state in `~/.teleharness`, serves the prebuilt UI bundle (or
 <summary><b>macOS / Linux</b></summary>
 
 ```bash
-git clone --branch v2.19.2 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.20.0 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci && npm run build
 
@@ -146,7 +146,7 @@ claude setup-token                 # put token into .env as CLAUDE_CODE_OAUTH_TO
 <summary><b>Windows (PowerShell)</b></summary>
 
 ```powershell
-git clone --branch v2.19.2 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.20.0 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci; npm run build
 
@@ -167,7 +167,7 @@ node server.js                     # → http://127.0.0.1:4170/teleharness/
 <summary><b>Docker (full self-hosted stack)</b></summary>
 
 ```bash
-git clone --branch v2.19.2 https://github.com/al3x4kov/teleharness.git && cd teleharness
+git clone --branch v2.20.0 https://github.com/al3x4kov/teleharness.git && cd teleharness
 docker compose --profile selfhosted up -d --build
 docker compose --profile selfhosted logs teleharness | grep -i "admin token"
 # → http://127.0.0.1:4170/teleharness/  (Temporal UI: http://127.0.0.1:8233)
