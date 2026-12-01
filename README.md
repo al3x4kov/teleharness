@@ -4,9 +4,9 @@
 
 # Teleharness — Self-Hosted Web UI for Claude Code, Codex, Gemini (ACP), and opencode
 
-**Run your local coding CLIs from one browser tab using the subscriptions you already pay for. Manage MCP servers, OpenSpec tasks, diff review in isolated git worktrees, Web Terminal (PTY), Telegram approvals, OS sandboxing, Cross-CLI quota relay, and Temporal pipelines.**
+**Run your local coding CLIs from one browser tab using the subscriptions you already pay for. Manage MCP servers, OpenSpec tasks, diff review in isolated git worktrees, Web Terminal (PTY), Telegram approvals, OS sandboxing, Cross-CLI quota relay, and self-healing Temporal pipelines.**
 
-**Multi-CLI Chat** · **OpenSpec & MCP Control Plane** · **Attention Board & Worktrees** · **Web Terminal & Telegram** · **OS Sandbox** · **Temporal Pipelines**
+**Multi-CLI Chat** · **OpenSpec & MCP Control Plane** · **Attention Board & Worktrees** · **Web Terminal & Telegram** · **OS Sandbox** · **Self-Healing Temporal Pipelines**
 
 [![npm](https://img.shields.io/npm/v/teleharness?style=flat-square&color=cb3837)](https://www.npmjs.com/package/teleharness)
 [![Docker](https://img.shields.io/badge/docker-al3x4kov%2Fteleharness-2496ed?style=flat-square&logo=docker&logoColor=white)](https://hub.docker.com/r/al3x4kov/teleharness)
@@ -71,12 +71,12 @@ Teleharness launches the **real local CLIs** installed on your machine (keeping 
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | Uses existing CLI subscriptions | **Yes** (4 families) | Yes | Yes (+40 ACP) | Yes (+ACP) | Yes | Yes (20+ CLI) | OpenCode + Claude |
 | Cross-CLI handoff on quota limit | **Manual & Auto-Relay** | Switch in thread | No | No | No | No | Multi-run compare |
-| Durable pipelines & schedules | **Yes (Temporal + GitHub)** | No | No | No | No | No | No |
+| Durable pipelines & schedules | **Yes (Temporal + Self-Healing Supervisor + GitHub)** | No | No | No | No | No | No |
 | Attention Board, Diff Review & Worktrees | **Yes** (dry-run conflict check) | Threads + Worktrees | Split diff + Worktrees | Session list | Git + editor | Chat + channels | Guided diff |
 | Multi-tenant OS sandbox & privacy | **MIT, 0 telemetry, OS sandbox + Egress Proxy + 11/11 selftest + Audit, SAST** | MIT, telemetry on | Custom, 0 telemetry | MIT, E2E relay | AGPL-3.0 | Apache-2.0 | MIT |
 | Clients & instant tryout | **Web/PWA, Web Terminal (PTY), Telegram Bridge, 0-click Demo, Docker Hub/GHCR** | Web, Desktop, iOS/Android | Web, Desktop, iOS/Android | Web, Desktop, iOS/Android | Web + PTY terminal | Desktop, Web, Telegram/Lark | Web/PWA, Desktop, VS Code |
 
-**Honest trade-offs:** `T3 Code`, `Paseo`, and `Happy` ship native iOS/Android apps (and `Happy` offers an E2E cloud relay); `AionUi` also supports Lark/Feishu channels. Teleharness's edge is **durable Temporal pipelines & schedules**, **Auto-Relay across CLI subscriptions**, **OpenSpec Workbench + Cross-CLI MCP Control Plane**, **Web Terminal (PTY) + Telegram approval bridge + Systemd UI**, **multi-tenant OS sandbox with egress proxy, memory guard, 11/11 selftest & SAST CI**, and **0-click browser demo + multi-arch Docker**.
+**Honest trade-offs:** `T3 Code`, `Paseo`, and `Happy` ship native iOS/Android apps (and `Happy` offers an E2E cloud relay); `AionUi` also supports Lark/Feishu channels. Teleharness's edge is **durable Temporal pipelines with a self-healing Supervisor Agent & schedules**, **Auto-Relay across CLI subscriptions**, **OpenSpec Workbench + Cross-CLI MCP Control Plane**, **Web Terminal (PTY) + Telegram approval bridge + Systemd UI**, **multi-tenant OS sandbox with egress proxy, memory guard, 11/11 selftest & SAST CI**, and **0-click browser demo + multi-arch Docker**.
 
 ---
 
@@ -89,7 +89,7 @@ Teleharness launches the **real local CLIs** installed on your machine (keeping 
 - **OpenSpec Workbench + Beads & Cross-CLI MCP Control Plane:** track OpenSpec changes, canonical specs, drift, and toggle `tasks.md` checklists from the UI; manage MCP servers across Claude Code, Codex, OpenCode, and ACP with drift diffing, live token budget meter, profiles, and snapshot rollbacks.
 - **Mobile Web Terminal (PTY), Telegram Bridge & Systemd Lite UI:** admin-only interactive browser shell (WebSocket + SSE fallback, mobile modifier bar), one-tap Telegram approval/question notifications with secret redaction & danger guard, and Linux systemd units/timers/journald inspection.
 - **Shared Portal Security:** fail-closed tenant OS sandbox (Linux Docker / macOS Seatbelt), host egress proxy with domain approval workflow, Memory Guard for protected instruction files, 11-probe sandbox selftest, Codex gate, and redacted audit journal.
-- **Temporal pipelines and GitHub background agents (optional):** chain Claude, Codex, Gemini (ACP), opencode, allowlisted shell commands, and human approval gates into workflows that survive restarts, resume from any step, and trigger from GitHub issues or failed CI. ([Details](docs/temporal.md))
+- **Temporal pipelines, Self-Healing Supervisor Agent & GitHub background agents (optional):** chain Claude, Codex, Gemini (ACP), opencode, allowlisted shell commands, and human approval gates into durable workflows that survive restarts, resume from any step, and trigger from GitHub issues or failed CI. An optional detached **Pipeline Supervisor Agent** (`TeleharnessPipelineSupervisorV1`) watches each run with zero LLM quota usage while healthy; on `FAILED`/`TIMED_OUT` it opens a scoped healing agent chat, diagnoses and fixes the root cause, and automatically resumes from the failed step (1–5 attempts, recursion-guarded, one-click Stop) or escalates to the Attention Board, Telegram, and Web Push. ([Details](docs/temporal.md))
 
 Full screen-by-screen walkthrough and feature table: **[Visual Tour (`docs/tour.md`)](docs/tour.md)**.
 

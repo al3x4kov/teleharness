@@ -21,6 +21,23 @@ Run inputs are asked in the start form and inserted into instructions as `{{inpu
 Versions are immutable: a run keeps the version it started with. Runs can be paused, resumed, cancelled or terminated
 (with a reason), and scheduled (hourly, daily, weekdays or cron, with a preview of the next runs).
 
+## Self-healing Pipeline Supervisor Agent (optional)
+
+Any pipe can enable an optional **Supervisor Agent** in Section 4 (*Supervisor agent*) of the pipeline editor (choosing
+the healing engine, subscription model, `maxAttempts` `1..5`, per-attempt timeout, and optional custom instructions).
+
+- **Zero quota on healthy runs:** when a run starts, the worker spawns a detached child workflow
+  `TeleharnessPipelineSupervisorV1` (`ParentClosePolicy.ABANDON`, workflow ID `sup-<rootId>`). While steps succeed, no
+  LLM is called.
+- **Automatic `diagnose → fix → resume` loop:** if a step finishes with `FAILED` or `TIMED_OUT`, the supervisor invokes
+  the portal over the private worker socket to open a live healing agent chat (`🛡 Supervisor · <pipe> (attempt N/M)`),
+  inspects the failure and run artifacts, applies a fix, and automatically resumes the pipeline from the failed step
+  with idempotent attempt keys and recursion guards (resumed child runs never spawn nested supervisors).
+- **Full observability & control:** the run detail screen renders `SupervisorCard` with live status, per-attempt links
+  to the healing chat and resumed continuation run, and a one-click **Stop supervisor** button.
+- **Escalation & alerts:** if the run reaches `COMPLETED` after healing, or exhausts attempts / escalates, a
+  secret-redacted summary is sent to the **Attention Board**, **Telegram Attention Bridge**, and **Web Push**.
+
 ## Try it first
 
 `npm run demo` shows the Temporal section with synthetic pipes, runs and schedules — no Temporal server needed.

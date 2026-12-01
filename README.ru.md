@@ -4,9 +4,9 @@
 
 # Teleharness — self-hosted веб-интерфейс для Claude Code, Codex, Gemini (ACP) и opencode
 
-**Запускайте локальные CLI-агенты в одной вкладке браузера на уже оплаченных подписках. Управляйте MCP-серверами, задачами OpenSpec, ревью диффов в изолированных git worktrees, Web-терминалом (PTY), одобрениями в Telegram, OS-песочницей, Relay между CLI и пайпами Temporal.**
+**Запускайте локальные CLI-агенты в одной вкладке браузера на уже оплаченных подписках. Управляйте MCP-серверами, задачами OpenSpec, ревью диффов в изолированных git worktrees, Web-терминалом (PTY), одобрениями в Telegram, OS-песочницей, Relay между CLI и самоисцеляющимися пайпами Temporal.**
 
-**Чат с 4 CLI** · **OpenSpec и MCP Control Plane** · **Доска внимания и Worktrees** · **Web-терминал и Telegram** · **OS-песочница** · **Пайпы Temporal**
+**Чат с 4 CLI** · **OpenSpec и MCP Control Plane** · **Доска внимания и Worktrees** · **Web-терминал и Telegram** · **OS-песочница** · **Пайпы Temporal + Доводчик**
 
 [![npm](https://img.shields.io/npm/v/teleharness?style=flat-square&color=cb3837)](https://www.npmjs.com/package/teleharness)
 [![Docker](https://img.shields.io/badge/docker-al3x4kov%2Fteleharness-2496ed?style=flat-square&logo=docker&logoColor=white)](https://hub.docker.com/r/al3x4kov/teleharness)
@@ -71,12 +71,12 @@ Teleharness запускает **настоящие локальные CLI** (с
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | Работа на оплаченных CLI-подписках | **Да** (4 семейства) | Да | Да (+40 ACP) | Да (+ACP) | Да | Да (20+ CLI) | OpenCode + Claude |
 | Передача другому CLI при лимите | **Ручной и Авто-Relay** | Смена в треде | Нет | Нет | Нет | Нет | Сравнение прогонов |
-| Устойчивые пайпы и расписания | **Да (Temporal + GitHub)** | Нет | Нет | Нет | Нет | Нет | Нет |
+| Устойчивые пайпы и расписания | **Да (Temporal + Агент-доводчик + GitHub)** | Нет | Нет | Нет | Нет | Нет | Нет |
 | Доска внимания, ревью диффов, Worktrees | **Да** (dry-run конфликтов) | Треды + Worktrees | Split diff + Worktrees | Список сессий | Git + редактор | Чаты + каналы | Guided diff |
 | Multi-tenant OS-песочница и приватность | **MIT, 0 телеметрии, OS-sandbox + Egress-прокси + 11/11 selftest + аудит, SAST** | MIT, телеметрия вкл. | Custom, 0 телеметрии | MIT, E2E-relay | AGPL-3.0 | Apache-2.0 | MIT |
 | Клиенты и быстрый запуск | **Web/PWA, Web-терминал (PTY), Telegram-мост, 0-click Демо, Docker Hub/GHCR** | Web, Desktop, iOS/Android | Web, Desktop, iOS/Android | Web, Desktop, iOS/Android | Web + PTY-терминал | Desktop, Web, Telegram/Lark | Web/PWA, Desktop, VS Code |
 
-**Честные компромиссы:** у `T3 Code`, `Paseo` и `Happy` есть нативные iOS/Android-приложения (а у `Happy` — E2E облачный relay); у `AionUi` дополнительно есть каналы Lark/Feishu. Сильные стороны Teleharness — **устойчивые пайпы и расписания на Temporal**, **Авто-Relay между подписками**, **OpenSpec Workbench + Cross-CLI MCP Control Plane**, **Web-терминал (PTY) + Telegram-мост + Systemd UI**, **multi-tenant OS-песочница с egress-прокси, защитой памяти, selftest 11/11 и SAST CI**, а также **живое демо в браузере в 0 кликов + multi-arch Docker**.
+**Честные компромиссы:** у `T3 Code`, `Paseo` и `Happy` есть нативные iOS/Android-приложения (а у `Happy` — E2E облачный relay); у `AionUi` дополнительно есть каналы Lark/Feishu. Сильные стороны Teleharness — **устойчивые пайпы на Temporal с самоисцеляющимся агентом-доводчиком и расписаниями**, **Авто-Relay между подписками**, **OpenSpec Workbench + Cross-CLI MCP Control Plane**, **Web-терминал (PTY) + Telegram-мост + Systemd UI**, **multi-tenant OS-песочница с egress-прокси, защитой памяти, selftest 11/11 и SAST CI**, а также **живое демо в браузере в 0 кликов + multi-arch Docker**.
 
 ---
 
@@ -89,7 +89,7 @@ Teleharness запускает **настоящие локальные CLI** (с
 - **OpenSpec Workbench + Beads и Cross-CLI MCP Control Plane:** ведение изменений OpenSpec, канонических спек, контроль дрейфа и кликабельные чеклисты `tasks.md` прямо в UI; единое управление MCP-серверами между Claude Code, Codex, OpenCode и ACP с подсчётом бюджета токенов, профилями и откатом снимков.
 - **Мобильный Web-терминал (PTY), Telegram-мост и Systemd Lite UI:** интерактивный shell в браузере (WebSocket + SSE-фоллбэк, мобильная панель Ctrl/Esc/Tab), уведомления и подтверждения в Telegram с маскировкой секретов и защитой от опасных команд, а также просмотр юнитов, таймеров и journald на Linux.
 - **Shared Portal Security:** fail-closed песочница команд (Linux Docker / macOS Seatbelt), egress-прокси с заявками на домены, Memory Guard для защищённых файлов, самопроверка песочницы 11/11, гейт Codex и аудит-журнал.
-- **Пайпы на Temporal и фоновые агенты GitHub (опционально):** цепочки из Claude, Codex, Gemini (ACP), opencode, allowlist-команд и ручных подтверждений, которые переживают рестарт, продолжаются с любого шага и запускаются по GitHub Issues или упавшему CI. ([Подробнее](docs/temporal.md))
+- **Пайпы на Temporal, самоисцеляющийся агент-доводчик и фоновые агенты GitHub (опционально):** цепочки из Claude, Codex, Gemini (ACP), opencode, allowlist-команд и ручных подтверждений, которые переживают рестарт, продолжаются с любого шага и запускаются по GitHub Issues или упавшему CI. Опциональный durable **агент-доводчик** (`TeleharnessPipelineSupervisorV1`) сопровождает запуск без расхода квоты моделей, пока всё идёт штатно; при `FAILED`/`TIMED_OUT` он сам открывает живую чат-сессию диагностики и починки и перезапускает пайп с упавшего шага (1–5 попыток, защита от рекурсии, кнопка остановки в 1 клик) либо эскалирует сводку в Доску внимания, Telegram и Web Push. ([Подробнее](docs/temporal.md))
 
 Все экраны, анимации и полная таблица возможностей: **[Визуальный тур (`docs/tour.ru.md`)](docs/tour.ru.md)**.
 

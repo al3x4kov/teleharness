@@ -285,8 +285,8 @@ docker compose --profile selfhosted up -d</code></pre>
               <img src="assets/desktop-light-temporal-runs.png" alt="Teleharness Temporal Pipelines run history and step status" width="1440" height="900" decoding="async">
             </div>
             <div class="feature-body">
-              <h3>Temporal Pipelines &amp; GitHub Triggers</h3>
-              <p>Chain implementation, automated code review, shell commands, and PR creation into durable <strong>Temporal</strong> workflows with cron schedules, GitHub triggers, and daily quota guards.</p>
+              <h3>Temporal Pipelines, Supervisor Agent &amp; GitHub Triggers</h3>
+              <p>Chain implementation, code review, shell commands, and PR creation into durable <strong>Temporal</strong> workflows with cron schedules, GitHub triggers, quota guards, and an optional <strong>self-healing Supervisor Agent</strong> that diagnoses failures and resumes from the failed step.</p>
             </div>
           </article>
 
@@ -436,7 +436,7 @@ docker compose --profile selfhosted up -d</code></pre>
               </tr>
               <tr>
                 <td>Durable pipelines, schedules &amp; GitHub triggers</td>
-                <td class="col-th">Yes (Temporal)</td>
+                <td class="col-th">Yes (Temporal + Supervisor)</td>
                 <td>No</td>
                 <td>No</td>
                 <td>No</td>
