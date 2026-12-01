@@ -418,3 +418,16 @@ test("Security CI (SAST, OSS, Gitleaks, Dependabot), SHA-pinned workflows, and D
   assert.ok(!renderDf.includes(":latest"), "Dockerfile.render must not use :latest tag");
   assert.ok(renderDf.includes("HEALTHCHECK "), "Dockerfile.render must define HEALTHCHECK");
 });
+
+test("EN and RU social-preview banners are 1280x640 and generator never embeds release versions", () => {
+  const gen = readFileSync(path.join(ROOT, "scripts/build-social-preview.mjs"), "utf8");
+  assert.doesNotMatch(gen, /\bv\d+\.\d+(?:\.\d+)?\b/, "build-social-preview.mjs must never embed a release version badge");
+  assert.doesNotMatch(gen, /package\.json|pkg\.version/, "build-social-preview.mjs must stay version-free");
+  for (const rel of ["docs/screenshots/social-preview.png", "docs/screenshots/ru/social-preview.png"]) {
+    const buf = readFileSync(path.join(ROOT, rel));
+    assert.ok(buf.length > 50_000 && buf.length < 2_000_000, `${rel} size unexpected: ${buf.length}`);
+    assert.equal(buf.readUInt32BE(16), 1280, `${rel} width must be 1280`);
+    assert.equal(buf.readUInt32BE(20), 640, `${rel} height must be 640`);
+  }
+});
+

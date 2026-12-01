@@ -42,7 +42,7 @@
 
 **1. Живое демо прямо в браузере (0 секунд, без установки):**
 
-👉 **[Открыть живое демо Teleharness](https://al3x4kov.github.io/teleharness/demo/?lang=ru)** — интерактивная песочница настоящего интерфейса v2.19.2 (чаты, Доска внимания, OpenSpec Workbench, MCP Control Plane, Telegram-мост, виртуальный Web-терминал PTY, Systemd UI, Security Sandbox 11/11, ревью диффов, Worktrees, расходы, пайпы Temporal).
+👉 **[Открыть живое демо Teleharness](https://al3x4kov.github.io/teleharness/demo/?lang=ru)** — интерактивная песочница настоящего интерфейса прямо в браузере (чаты, Доска внимания, OpenSpec Workbench, MCP Control Plane, Telegram-мост, виртуальный Web-терминал PTY, Systemd UI, Security Sandbox 11/11, ревью диффов, Worktrees, расходы, пайпы Temporal).
 
 **2. Node.js ≥ 22:**
 ```bash
