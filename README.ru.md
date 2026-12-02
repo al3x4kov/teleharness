@@ -4,9 +4,9 @@
 
 # Teleharness — self-hosted веб-интерфейс для Claude Code, Codex, Gemini (ACP) и opencode
 
-**Запускайте локальные CLI-агенты в одной вкладке браузера на уже оплаченных подписках. Мульти-репо и Rust-проекты, 11 языков с Arabic RTL (по умолчанию английский), Skill & MCP Firewall + Taint Mode, перекрёстная верификация моделей, OpenSpec и MCP Control Plane, Web-терминал (PTY), Telegram-одобрения, OS-песочница, Relay между CLI и самоисцеляющиеся пайпы Temporal.**
+**Запускайте локальные CLI-агенты в одной вкладке браузера на уже оплаченных подписках. Мульти-репо рабочие пространства для кода, 11 языков с Arabic RTL (по умолчанию английский), Skill & MCP Firewall + Taint Mode, перекрёстная верификация моделей, OpenSpec и MCP Control Plane, Web-терминал (PTY), Telegram-одобрения, OS-песочница, Relay между CLI и самоисцеляющиеся пайпы Temporal.**
 
-**Чат с 4 CLI** · **Мульти-репо + Rust** · **11 языков + RTL** · **Skill & MCP Firewall** · **Кросс-верификация** · **OpenSpec и MCP** · **PTY и Telegram** · **Пайпы Temporal**
+**Чат с 4 CLI** · **Мульти-репо проекты** · **11 языков + RTL** · **Skill & MCP Firewall** · **Кросс-верификация** · **OpenSpec и MCP** · **PTY и Telegram** · **Пайпы Temporal**
 
 [![npm](https://img.shields.io/npm/v/teleharness?style=flat-square&color=cb3837)](https://www.npmjs.com/package/teleharness)
 [![Docker](https://img.shields.io/badge/docker-al3x4kov%2Fteleharness-2496ed?style=flat-square&logo=docker&logoColor=white)](https://hub.docker.com/r/al3x4kov/teleharness)
@@ -30,7 +30,7 @@
 [Конфигурация](#конфигурация) •
 [English](README.md)
 
-<img src="docs/screenshots/ru/desktop-demo.gif" alt="Демо Teleharness на десктопе: чат с 4 CLI, мульти-репо проекты, радар Dev-сервисов и Rust, Skill & MCP Firewall, 11 языков + Arabic RTL, Доска внимания, OpenSpec Workbench, Cross-CLI MCP Control Plane, Web-терминал PTY, Telegram-мост и пайпы Temporal" width="880">
+<img src="docs/screenshots/ru/desktop-demo.gif" alt="Демо Teleharness на десктопе: чат с 4 CLI, мульти-репо рабочие пространства, радар Dev-сервисов, Skill & MCP Firewall, 11 языков + Arabic RTL, Доска внимания, OpenSpec Workbench, Cross-CLI MCP Control Plane, Web-терминал PTY, Telegram-мост и пайпы Temporal" width="880">
 
 </div>
 
@@ -42,7 +42,7 @@
 
 **1. Живое демо прямо в браузере (0 секунд, без установки):**
 
-👉 **[Открыть живое демо Teleharness](https://al3x4kov.github.io/teleharness/demo/?lang=ru)** — интерактивная песочница настоящего интерфейса прямо в браузере (чаты, мульти-репо проекты и радар Dev-сервисов Rust, Skill & MCP Security Firewall, 11 языков + Arabic RTL, Доска внимания, перекрёстная верификация, OpenSpec Workbench, MCP Control Plane, Telegram-мост, виртуальный Web-терминал PTY, Systemd UI, Security Sandbox 11/11, ревью диффов, Worktrees, расходы, пайпы Temporal).
+👉 **[Открыть живое демо Teleharness](https://al3x4kov.github.io/teleharness/demo/?lang=ru)** — интерактивная песочница настоящего интерфейса прямо в браузере (чаты, мульти-репо рабочие пространства и радар Dev-сервисов, Skill & MCP Security Firewall, 11 языков + Arabic RTL, Доска внимания, перекрёстная верификация, OpenSpec Workbench, MCP Control Plane, Telegram-мост, виртуальный Web-терминал PTY, Systemd UI, Security Sandbox 11/11, ревью диффов, Worktrees, расходы, пайпы Temporal).
 
 **2. Node.js ≥ 22:**
 ```bash
@@ -72,11 +72,11 @@ Teleharness запускает **настоящие локальные CLI** (с
 | Работа на оплаченных CLI-подписках | **Да** (4 семейства) | Да | Да (+40 ACP) | Да (+ACP) | Да | Да (20+ CLI) | OpenCode + Claude |
 | Передача другому CLI при лимите | **Ручной и Авто-Relay** | Смена в треде | Нет | Нет | Нет | Нет | Сравнение прогонов |
 | Устойчивые пайпы и расписания | **Да (Temporal + Гейт верификации + Агент-доводчик + GitHub Taint)** | Нет | Нет | Нет | Нет | Нет | Нет |
-| Проекты, Доска внимания, ревью диффов, Worktrees | **Да** (Мульти-репо + радар Rust, перекрёстная верификация, dry-run конфликтов) | Треды + Worktrees | Split diff + Worktrees | Список сессий | Git + редактор | Чаты + каналы | Guided diff |
+| Проекты, Доска внимания, ревью диффов, Worktrees | **Да** (Мульти-репо рабочие пространства + радар Dev-сервисов, перекрёстная верификация, dry-run конфликтов) | Треды + Worktrees | Split diff + Worktrees | Список сессий | Git + редактор | Чаты + каналы | Guided diff |
 | Multi-tenant OS-песочница, Firewall и приватность | **MIT, 0 телеметрии, OS-sandbox + Skill/MCP Firewall + Egress-прокси + 11/11 selftest, SAST** | MIT, телеметрия вкл. | Custom, 0 телеметрии | MIT, E2E-relay | AGPL-3.0 | Apache-2.0 | MIT |
 | Клиенты, локализация и быстрый запуск | **Web/PWA (11 языков + RTL), Web-терминал (PTY), Telegram-мост, 0-click Демо, Docker Hub/GHCR** | Web, Desktop, iOS/Android | Web, Desktop, iOS/Android | Web, Desktop, iOS/Android | Web + PTY-терминал | Desktop, Web, Telegram/Lark | Web/PWA, Desktop, VS Code |
 
-**Честные компромиссы:** у `T3 Code`, `Paseo` и `Happy` есть нативные iOS/Android-приложения (а у `Happy` — E2E облачный relay); у `AionUi` дополнительно есть каналы Lark/Feishu. Сильные стороны Teleharness — **устойчивые пайпы на Temporal с перекрёстной верификацией моделей и самоисцеляющимся агентом-доводчиком**, **Авто-Relay между подписками**, **мульти-репо и радар Dev-сервисов Rust**, **11 языков с Arabic RTL**, **OpenSpec Workbench + Cross-CLI MCP Control Plane**, **Web-терминал (PTY) + Telegram-мост + Systemd UI**, **multi-tenant OS-песочница со Skill/MCP Security Firewall, Taint Mode, egress-прокси, защитой памяти, selftest 11/11 и SAST CI**, а также **живое демо в браузере в 0 кликов + multi-arch Docker**.
+**Честные компромиссы:** у `T3 Code`, `Paseo` и `Happy` есть нативные iOS/Android-приложения (а у `Happy` — E2E облачный relay); у `AionUi` дополнительно есть каналы Lark/Feishu. Сильные стороны Teleharness — **устойчивые пайпы на Temporal с перекрёстной верификацией моделей и самоисцеляющимся агентом-доводчиком**, **Авто-Relay между подписками**, **мульти-репо рабочие пространства и радар Dev-сервисов**, **11 языков с Arabic RTL**, **OpenSpec Workbench + Cross-CLI MCP Control Plane**, **Web-терминал (PTY) + Telegram-мост + Systemd UI**, **multi-tenant OS-песочница со Skill/MCP Security Firewall, Taint Mode, egress-прокси, защитой памяти, selftest 11/11 и SAST CI**, а также **живое демо в браузере в 0 кликов + multi-arch Docker**.
 
 ---
 
@@ -202,9 +202,9 @@ docker compose --profile selfhosted logs teleharness | grep -i "admin token"
 
 ## Архитектура
 
-<p align="center"><img src="docs/architecture-components.ru.png" alt="Компоненты Teleharness: десктопный веб-интерфейс и мобильная PWA, портал на Node с SQLite FTS5/расходами/доской, мульти-репо и радар Rust, Skill & MCP Firewall, четыре семейства CLI, Obsidian, голос, песочница, GitHub и пайпы Temporal" width="880"></p>
+<p align="center"><img src="docs/architecture-components.ru.png" alt="Компоненты Teleharness: десктопный веб-интерфейс и мобильная PWA, портал на Node с SQLite FTS5/расходами/доской, мульти-репо рабочие пространства и радар Dev-сервисов, Skill & MCP Firewall, четыре семейства CLI, Obsidian, голос, песочница, GitHub и пайпы Temporal" width="880"></p>
 
-- **Бэкенд (`server.js`, `lib/`, `routes/`):** стандартная библиотека Node.js без сторонних веб-фреймворков (`node:http`, SSE с догонкой, встроенный `node:sqlite` FTS5, доска внимания, расходы, Multi-Repo Workspace Registry, радар Dev-сервисов и Rust, Skill & MCP Firewall, Git/Worktrees) и адаптер на каждое семейство движков (`lib/oc-client.js`, раннер `claude`, `codex-shim.mjs`, `lib/acp-chat.js`).
+- **Бэкенд (`server.js`, `lib/`, `routes/`):** стандартная библиотека Node.js без сторонних веб-фреймворков (`node:http`, SSE с догонкой, встроенный `node:sqlite` FTS5, доска внимания, расходы, Multi-Repo Workspace Registry, радар Dev-сервисов, Skill & MCP Firewall, Git/Worktrees) и адаптер на каждое семейство движков (`lib/oc-client.js`, раннер `claude`, `codex-shim.mjs`, `lib/acp-chat.js`).
 - **Фронтенд (`src/` → `public/`):** Preact + Signals со сборкой esbuild, светлая и тёмная темы, 11 языков интерфейса с Arabic RTL (по умолчанию английский, ленивая загрузка `public/locales/*.json`), опциональная мобильная PWA.
 - **Опциональные модули:** активный кэш Obsidian, локальный Python CPU-голос (Piper TTS / GigaAM STT), воркер пайпов Temporal ([`docs/temporal.md`](docs/temporal.md)).
 

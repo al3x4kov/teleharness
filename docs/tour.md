@@ -110,7 +110,7 @@ Everything needed to run spec-driven workflows, manage tools, operate a self-hos
 </p>
 <p align="center"><sub>Shared Portal Security: OS command sandbox, egress network allowlist, protected instruction edits and 11/11 security selftest.</sub></p>
 
-## Multi-Repo Workspaces, Rust Dev Services Radar, Skill & MCP Firewall & 11 Languages (RTL)
+## Multi-Repo Coding Workspaces, Dev Services Radar, Skill & MCP Firewall & 11 Languages (RTL)
 
 Designed for polyglot multi-repo teams, Rust/systems workflows, supply-chain hardening, and global teams:
 

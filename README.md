@@ -4,9 +4,9 @@
 
 # Teleharness — Self-Hosted Web UI for Claude Code, Codex, Gemini (ACP), and opencode
 
-**Run your local coding CLIs from one browser tab using the subscriptions you already pay for. Multi-repo & Rust workspaces, 11 UI languages with Arabic RTL (English default), Skill & MCP Firewall + Taint Mode, Adversarial Cross-Model Verification, OpenSpec & MCP Control Plane, Web Terminal (PTY), Telegram approvals, OS sandboxing, Cross-CLI relay, and self-healing Temporal pipelines.**
+**Run your local coding CLIs from one browser tab using the subscriptions you already pay for. Multi-repo coding workspaces, 11 UI languages with Arabic RTL (English default), Skill & MCP Firewall + Taint Mode, Adversarial Cross-Model Verification, OpenSpec & MCP Control Plane, Web Terminal (PTY), Telegram approvals, OS sandboxing, Cross-CLI relay, and self-healing Temporal pipelines.**
 
-**Multi-CLI Chat** · **Multi-Repo + Rust** · **11 Languages + RTL** · **Skill & MCP Firewall** · **Adversarial Verify** · **OpenSpec & MCP** · **PTY & Telegram** · **Temporal Pipelines**
+**Multi-CLI Chat** · **Coding Workspaces** · **11 Languages + RTL** · **Skill & MCP Firewall** · **Adversarial Verify** · **OpenSpec & MCP** · **PTY & Telegram** · **Temporal Pipelines**
 
 [![npm](https://img.shields.io/npm/v/teleharness?style=flat-square&color=cb3837)](https://www.npmjs.com/package/teleharness)
 [![Docker](https://img.shields.io/badge/docker-al3x4kov%2Fteleharness-2496ed?style=flat-square&logo=docker&logoColor=white)](https://hub.docker.com/r/al3x4kov/teleharness)
@@ -30,7 +30,7 @@
 [Configuration](#configuration) •
 [Русский](README.ru.md)
 
-<img src="docs/screenshots/desktop-demo.gif" alt="Teleharness desktop walkthrough: Multi-CLI Chat, Multi-Repo Workspaces, Dev Services & Rust Radar, Skill & MCP Firewall, 11 Languages + Arabic RTL, Attention Board, OpenSpec Workbench, Cross-CLI MCP Control Plane, Web Terminal PTY, Telegram Bridge, and Temporal Pipelines" width="880">
+<img src="docs/screenshots/desktop-demo.gif" alt="Teleharness desktop walkthrough: Multi-CLI Chat, Multi-Repo Coding Workspaces, Dev Services Radar, Skill & MCP Firewall, 11 Languages + Arabic RTL, Attention Board, OpenSpec Workbench, Cross-CLI MCP Control Plane, Web Terminal PTY, Telegram Bridge, and Temporal Pipelines" width="880">
 
 </div>
 
@@ -42,7 +42,7 @@ Runs on synthetic demo chats in a temporary directory. No agent CLIs, no API key
 
 **1. Instant browser demo (0 seconds, no install):**
 
-👉 **[Open Teleharness Live Demo](https://al3x4kov.github.io/teleharness/demo/?lang=en)** — interactive SPA sandbox right in your browser (chats, Multi-Repo Workspaces & Rust Dev Services Radar, Skill & MCP Security Firewall, 11 languages + Arabic RTL, Attention Board, Adversarial Verification, OpenSpec Workbench, MCP Control Plane, Telegram Bridge, Web Terminal PTY, Systemd UI, Security Sandbox 11/11, diff review, worktrees, costs, Temporal pipelines).
+👉 **[Open Teleharness Live Demo](https://al3x4kov.github.io/teleharness/demo/?lang=en)** — interactive SPA sandbox right in your browser (chats, Multi-Repo Coding Workspaces & Dev Services Radar, Skill & MCP Security Firewall, 11 languages + Arabic RTL, Attention Board, Adversarial Verification, OpenSpec Workbench, MCP Control Plane, Telegram Bridge, Web Terminal PTY, Systemd UI, Security Sandbox 11/11, diff review, worktrees, costs, Temporal pipelines).
 
 **2. Node.js ≥ 22:**
 ```bash
@@ -72,11 +72,11 @@ Teleharness launches the **real local CLIs** installed on your machine (keeping 
 | Uses existing CLI subscriptions | **Yes** (4 families) | Yes | Yes (+40 ACP) | Yes (+ACP) | Yes | Yes (20+ CLI) | OpenCode + Claude |
 | Cross-CLI handoff on quota limit | **Manual & Auto-Relay** | Switch in thread | No | No | No | No | Multi-run compare |
 | Durable pipelines & schedules | **Yes (Temporal + Verify Gate + Self-Healing Supervisor + GitHub Taint)** | No | No | No | No | No | No |
-| Workspaces, Attention Board, Diff Review & Worktrees | **Yes** (Multi-Repo + Rust Radar, Cross-Model Verify, dry-run conflicts) | Threads + Worktrees | Split diff + Worktrees | Session list | Git + editor | Chat + channels | Guided diff |
+| Workspaces, Attention Board, Diff Review & Worktrees | **Yes** (Multi-Repo Coding Workspaces + Dev Services Radar, Cross-Model Verify, dry-run conflicts) | Threads + Worktrees | Split diff + Worktrees | Session list | Git + editor | Chat + channels | Guided diff |
 | Multi-tenant OS sandbox, Firewall & privacy | **MIT, 0 telemetry, OS sandbox + Skill/MCP Firewall + Egress Proxy + 11/11 selftest, SAST** | MIT, telemetry on | Custom, 0 telemetry | MIT, E2E relay | AGPL-3.0 | Apache-2.0 | MIT |
 | Clients, localization & instant tryout | **Web/PWA (11 langs + RTL), Web Terminal (PTY), Telegram Bridge, 0-click Demo, Docker Hub/GHCR** | Web, Desktop, iOS/Android | Web, Desktop, iOS/Android | Web, Desktop, iOS/Android | Web + PTY terminal | Desktop, Web, Telegram/Lark | Web/PWA, Desktop, VS Code |
 
-**Honest trade-offs:** `T3 Code`, `Paseo`, and `Happy` ship native iOS/Android apps (and `Happy` offers an E2E cloud relay); `AionUi` also supports Lark/Feishu channels. Teleharness's edge is **durable Temporal pipelines with Adversarial Cross-Model Verification & a self-healing Supervisor Agent**, **Auto-Relay across CLI subscriptions**, **Multi-Repo + Rust Dev Services Radar**, **11-language UI with Arabic RTL**, **OpenSpec Workbench + Cross-CLI MCP Control Plane**, **Web Terminal (PTY) + Telegram approval bridge + Systemd UI**, **multi-tenant OS sandbox with Skill/MCP Security Firewall, Taint Mode, egress proxy, memory guard, 11/11 selftest & SAST CI**, and **0-click browser demo + multi-arch Docker**.
+**Honest trade-offs:** `T3 Code`, `Paseo`, and `Happy` ship native iOS/Android apps (and `Happy` offers an E2E cloud relay); `AionUi` also supports Lark/Feishu channels. Teleharness's edge is **durable Temporal pipelines with Adversarial Cross-Model Verification & a self-healing Supervisor Agent**, **Auto-Relay across CLI subscriptions**, **Multi-Repo Coding Workspaces & Dev Services Radar**, **11-language UI with Arabic RTL**, **OpenSpec Workbench + Cross-CLI MCP Control Plane**, **Web Terminal (PTY) + Telegram approval bridge + Systemd UI**, **multi-tenant OS sandbox with Skill/MCP Security Firewall, Taint Mode, egress proxy, memory guard, 11/11 selftest & SAST CI**, and **0-click browser demo + multi-arch Docker**.
 
 ---
 
@@ -202,9 +202,9 @@ Includes Claude Code CLI, Codex CLI, bundled OpenCode 2.x server, Git/Worktrees,
 
 ## Architecture
 
-<p align="center"><img src="docs/architecture-components.png" alt="Teleharness components: desktop web UI and optional mobile PWA, portal with SQLite FTS5/costs/board, Multi-Repo + Rust radar, Skill & MCP Firewall, four CLI engine families, Obsidian, voice, sandbox, GitHub and Temporal pipelines" width="880"></p>
+<p align="center"><img src="docs/architecture-components.png" alt="Teleharness components: desktop web UI and optional mobile PWA, portal with SQLite FTS5/costs/board, Multi-Repo Coding Workspaces & Dev Services Radar, Skill & MCP Firewall, four CLI engine families, Obsidian, voice, sandbox, GitHub and Temporal pipelines" width="880"></p>
 
-- **Backend (`server.js`, `lib/`, `routes/`):** zero-dependency Node.js stdlib (`node:http`, SSE with replay, built-in `node:sqlite` FTS5, attention board, costs, Multi-Repo Workspace Registry, Dev Services & Rust Radar, Skill & MCP Firewall, Git/Worktrees) and one adapter per engine family (`lib/oc-client.js`, `claude` CLI runner, `codex-shim.mjs`, `lib/acp-chat.js`).
+- **Backend (`server.js`, `lib/`, `routes/`):** zero-dependency Node.js stdlib (`node:http`, SSE with replay, built-in `node:sqlite` FTS5, attention board, costs, Multi-Repo Workspace Registry, Dev Services Radar, Skill & MCP Firewall, Git/Worktrees) and one adapter per engine family (`lib/oc-client.js`, `claude` CLI runner, `codex-shim.mjs`, `lib/acp-chat.js`).
 - **Frontend (`src/` → `public/`):** Preact + Signals bundled with esbuild, light/dark themes, 11 UI languages with Arabic RTL (English default, lazy-loaded `public/locales/*.json`), optional mobile PWA.
 - **Optional add-ons:** Obsidian vault cache, local Python CPU voice worker (Piper TTS / GigaAM STT), Temporal pipeline worker ([`docs/temporal.md`](docs/temporal.md)).
 

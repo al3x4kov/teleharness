@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="google-site-verification" content="l3WPHfrvuyT_YZiqairKB2M7sJEGxPHQZstT0MyvoI8">
   <title>Teleharness: self-hosted веб-пульт для Claude Code, Codex, Gemini и OpenCode</title>
-  <meta name="description" content="Teleharness (al3x4kov/teleharness) это открытый self-hosted веб-интерфейс и мобильная PWA для Claude Code, OpenAI Codex, Gemini ACP и OpenCode на текущих подписках. Включает 16-правильный файрвол скиллов и MCP, Rust-радар сервисов, пайпы Temporal, Web PTY и интерфейс на 11 языках с RTL.">
+  <meta name="description" content="Teleharness (al3x4kov/teleharness) это открытый self-hosted веб-интерфейс и мобильная PWA для Claude Code, OpenAI Codex, Gemini ACP и OpenCode на текущих подписках. Включает 16-правильный файрвол скиллов и MCP, мульти-репо рабочие пространства, радар Dev-сервисов, пайпы Temporal, Web PTY и интерфейс на 11 языках с RTL.">
   <meta name="keywords" content="teleharness, claude code веб интерфейс, codex web ui, opencode web ui, self-hosted агент, панель mcp, файрвол скиллов, openspec, веб терминал pty, telegram мост, git worktrees, ревью диффов, temporal пайпы, мобильная pwa">
   <meta name="theme-color" content="#ebe5e3" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#161413" media="(prefers-color-scheme: dark)">
@@ -21,7 +21,7 @@
   <meta property="og:locale" content="ru_RU">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:title" content="Teleharness: self-hosted веб-пульт для Claude Code, Codex, Gemini и OpenCode">
-  <meta property="og:description" content="Запускайте локальные CLI-агенты в одной вкладке браузера на уже оплаченных подписках. Файрвол скиллов и MCP, Rust-радар сервисов, пайпы Temporal и интерфейс на 11 языках.">
+  <meta property="og:description" content="Запускайте локальные CLI-агенты в одной вкладке браузера на уже оплаченных подписках. Файрвол скиллов и MCP, мульти-репо рабочие пространства, радар Dev-сервисов, пайпы Temporal и интерфейс на 11 языках.">
   <meta property="og:url" content="https://al3x4kov.github.io/teleharness/ru/">
   <meta property="og:image" content="https://al3x4kov.github.io/teleharness/assets/ru/social-preview.png">
   <meta property="og:image:width" content="1280">
@@ -30,7 +30,7 @@
 
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Teleharness: self-hosted веб-пульт для Claude Code, Codex, Gemini и OpenCode">
-  <meta name="twitter:description" content="Открытый self-hosted веб-пульт и мобильная PWA для Claude Code, Codex, Gemini ACP и OpenCode с файрволом скиллов, Rust-радаром и Temporal.">
+  <meta name="twitter:description" content="Открытый self-hosted веб-пульт и мобильная PWA для Claude Code, Codex, Gemini ACP и OpenCode с файрволом скиллов, мульти-репо проектами, радаром Dev-сервисов и Temporal.">
   <meta name="twitter:image" content="https://al3x4kov.github.io/teleharness/assets/ru/social-preview.png">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -63,7 +63,7 @@
         "applicationSubCategory": "Self-Hosted AI Coding Agent Web UI",
         "operatingSystem": "Linux, macOS, Windows, Docker",
         "softwareVersion": "2.24.3",
-        "description": "Открытый self-hosted веб-интерфейс и мобильная PWA для локальных CLI-агентов (Claude Code, OpenAI Codex, Gemini ACP и OpenCode) с кросс-модельной проверкой, авто-эстафетой Auto-Relay, 16-правильным файрволом скиллов и MCP, Rust-радаром сервисов, пайпами Temporal, OpenSpec Workbench, веб-терминалом PTY, Telegram-мостом и интерфейсом на 11 языках с поддержкой RTL.",
+        "description": "Открытый self-hosted веб-интерфейс и мобильная PWA для локальных CLI-агентов (Claude Code, OpenAI Codex, Gemini ACP и OpenCode) с кросс-модельной проверкой, авто-эстафетой Auto-Relay, 16-правильным файрволом скиллов и MCP, мульти-репо рабочими пространствами и радаром Dev-сервисов, пайпами Temporal, OpenSpec Workbench, веб-терминалом PTY, Telegram-мостом и интерфейсом на 11 языках с поддержкой RTL.",
         "url": "https://al3x4kov.github.io/teleharness/ru/",
         "codeRepository": "https://github.com/al3x4kov/teleharness",
         "downloadUrl": "https://www.npmjs.com/package/teleharness",
@@ -392,11 +392,11 @@
 
           <article class="stagger-cell media-first" data-reveal="scale" data-delay="1">
             <div class="stagger-copy">
-              <h3>Мульти-репо и Rust-радар</h3>
-              <p>Ведите сразу несколько репозиториев и изолированных git worktree, пока нативный Rust-демон отслеживает локальные dev-серверы, открытые порты и состояние процессов.</p>
+              <h3>Мульти-репо и радар сервисов</h3>
+              <p>Ведите несколько репозиториев и изолированных git worktree для Node, Python, Go, Rust и Docker, пока радар Dev-сервисов отслеживает открытые порты, локальные серверы и отладчики.</p>
             </div>
             <div class="stagger-media">
-              <img src="../assets/ru/desktop-light-dev-services.png" alt="Rust-радар локальных сервисов и открытых портов в Teleharness" width="1280" height="800" loading="lazy">
+              <img src="../assets/ru/desktop-light-dev-services.png" alt="Радар Dev-сервисов с открытыми локальными портами и процессами в Teleharness" width="1280" height="800" loading="lazy">
             </div>
           </article>
 
@@ -588,7 +588,7 @@
                 <td class="col-ext-md">Нет</td>
               </tr>
               <tr>
-                <th scope="row">Мульти-репо Rust-радар сервисов</th>
+                <th scope="row">Мульти-репо воркспейсы и радар Dev-сервисов</th>
                 <td class="col-th">Встроено</td>
                 <td>Нет</td>
                 <td class="col-ext-sm">Нет</td>
