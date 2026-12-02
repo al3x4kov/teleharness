@@ -23,7 +23,7 @@ function mkTmp(prefix) {
 
 afterEach(() => {
   while (tmpDirs.length) {
-    fs.rmSync(tmpDirs.pop(), { recursive: true, force: true });
+    fs.rmSync(tmpDirs.pop(), { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
 
@@ -169,36 +169,38 @@ test("command-step runner requires approval (tainted_run) when tainted and execu
   });
 
   const db = new DatabaseSync(path.join(dir, "test.db"));
-  t.after(() => db.close());
+  try {
+    const runner = createCommandStepRunner({
+      db,
+      catalog,
+      results: pipelineArtifacts(db, path.join(dir, "artifacts")),
+      artifactDirectory: path.join(dir, "artifacts"),
+      dirAllowed: () => true,
+      slotsLimit: 2,
+      tenantHome: path.join(dir, "tenants"),
+      platform: process.platform,
+      jailBin: "/nonexistent-jail-bin",
+    });
 
-  const runner = createCommandStepRunner({
-    db,
-    catalog,
-    results: pipelineArtifacts(db, path.join(dir, "artifacts")),
-    artifactDirectory: path.join(dir, "artifacts"),
-    dirAllowed: () => true,
-    slotsLimit: 2,
-    tenantHome: path.join(dir, "tenants"),
-    platform: process.platform,
-    jailBin: "/nonexistent-jail-bin",
-  });
+    const baseArgs = {
+      workflowId: "wf-taint-cmd",
+      stepId: "cmd1",
+      definition: { directory: dir },
+      step: { id: "cmd1", type: "command", name: "Hello", command: "hello" },
+      user: { id: "u-admin", role: "admin" },
+      inputs: {},
+    };
 
-  const baseArgs = {
-    workflowId: "wf-taint-cmd",
-    stepId: "cmd1",
-    definition: { directory: dir },
-    step: { id: "cmd1", type: "command", name: "Hello", command: "hello" },
-    user: { id: "u-admin", role: "admin" },
-    inputs: {},
-  };
+    const blocked = await runner.runStep({ ...baseArgs, tainted: true, approved: false });
+    assert.equal(blocked.state, "needs_approval");
+    assert.equal(blocked.reason, "tainted_run");
 
-  const blocked = await runner.runStep({ ...baseArgs, tainted: true, approved: false });
-  assert.equal(blocked.state, "needs_approval");
-  assert.equal(blocked.reason, "tainted_run");
-
-  const allowed = await runner.runStep({ ...baseArgs, tainted: true, approved: true });
-  assert.equal(allowed.state, "done");
-  assert.equal(allowed.exitCode, 0);
+    const allowed = await runner.runStep({ ...baseArgs, tainted: true, approved: true });
+    assert.equal(allowed.state, "done");
+    assert.equal(allowed.exitCode, 0);
+  } finally {
+    db.close();
+  }
 });
 
 test("buildBoard exposes tainted, taintReason, and taintFindingsCount on Attention Board runs", () => {
