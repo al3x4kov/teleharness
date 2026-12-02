@@ -108,6 +108,7 @@ test("CI and npm publish workflows exist with full docker E2E stack checks and n
   assert.match(ci, /\/teleharness\/api\/git\/status/);
   assert.match(ci, /\/teleharness\/api\/voice\/norm/);
   assert.match(ci, /\/teleharness\/api\/temporal\/runs/);
+  assert.match(ci, /cancel-in-progress:\s*\$\{\{\s*github\.ref\s*!=\s*'refs\/heads\/main'\s*\}\}/);
   assert.match(ci, /PORT=10000/);
 
   const pub = readFileSync(path.join(ROOT, ".github/workflows/publish-npm.yml"), "utf8");
@@ -372,6 +373,7 @@ test("Security CI (SAST, OSS, Gitleaks, Dependabot), SHA-pinned workflows, and D
     "gitleaks git --config .gitleaks.toml",
     "actions/dependency-review-action@",
     "ossf/scorecard-action@",
+    "cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}",
   ]) {
     assert.ok(secWf.includes(needle), `security.yml missing: ${needle}`);
   }
