@@ -169,6 +169,8 @@ class Pipeline:
                             self.pr[key][field] = outcome[field]
                     break
                 if state == "needs_approval":
+                    if outcome.get("reason"):
+                        self.wait_reasons[key] = outcome.get("reason")
                     self.pending[key] = True
                     await workflow.wait_condition(lambda: key in self.decisions)
                     if self.decisions[key] == "reject":
@@ -189,11 +191,14 @@ class Pipeline:
         elif step["type"] == "command":
             if not workflow.patched("command-step-v1"):
                 raise invalid("runtime_unavailable")
+            taint_approval_v1 = workflow.patched("taint-command-approval-v1")
+            approved = False
             while True:
                 await workflow.wait_condition(lambda: not self.paused)
                 self.steps[key] = "running"
+                cmd_arg = {"stepId": key, "approved": approved} if (taint_approval_v1 and approved) else key
                 outcome = await workflow.execute_activity(
-                    "TeleharnessPortalCommandV1", key,
+                    "TeleharnessPortalCommandV1", cmd_arg,
                     start_to_close_timeout=timedelta(seconds=step["timeoutSeconds"]),
                     heartbeat_timeout=timedelta(seconds=min(30, step["timeoutSeconds"])),
                     retry_policy=RetryPolicy(maximum_attempts=step["maxAttempts"]),
@@ -211,6 +216,15 @@ class Pipeline:
                             meta[field] = val[:300]
                     self.commands[key] = meta
                     break
+                if state == "needs_approval" and taint_approval_v1:
+                    self.wait_reasons[key] = outcome.get("reason") or "tainted_run"
+                    self.pending[key] = True
+                    await workflow.wait_condition(lambda: key in self.decisions)
+                    if self.decisions[key] == "reject":
+                        self.steps[key] = "rejected"
+                        raise invalid("approval_rejected")
+                    approved = True
+                    continue
                 if state == "slot_wait":
                     self.wait_reasons[key] = outcome.get("reason") or "command_slots_busy"
                     self.steps[key] = "slot_wait"

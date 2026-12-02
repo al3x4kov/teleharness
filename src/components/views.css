@@ -2755,3 +2755,87 @@
   border-radius: 4px;
   padding: 0 2px;
 }
+
+/* Settings -> Language list (11 locales) & LoginView compact language picker */
+.lang-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.lang-row {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.lang-row.is-active .row-title {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.lang-native {
+  display: inline-block;
+  unicode-bidi: isolate;
+}
+
+.lang-check {
+  flex: none;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--accent);
+  min-width: 22px;
+  text-align: center;
+}
+
+.lang-loading {
+  flex: none;
+  font-size: 14px;
+  color: var(--text-2);
+  min-width: 22px;
+  text-align: center;
+}
+
+.lang-hint {
+  margin: 10px 4px 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.lang-error {
+  margin: 10px 4px 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--danger, #c44134);
+}
+
+.login-lang-wrap {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.login-lang-select {
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md, 10px);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  max-width: 100%;
+}
+
+.login-lang-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

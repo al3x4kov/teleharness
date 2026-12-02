@@ -1,7 +1,7 @@
 // teleharness frontend bundler. Bundles src/main.jsx -> public/app.js with esbuild.
 // Tolerates a missing frontend (this scaffold ships before src/ exists).
 import { build } from "esbuild";
-import { copyFileSync, existsSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -41,6 +41,21 @@ const result = await build({
 });
 
 console.log(`[teleharness/build] wrote ${path.relative(root, path.join(outDir, "app.js")) || "app.js"}`);
+
+// Emit lazy-loaded locale dictionaries into <outDir>/locales/*.json minified so app.js stays lean.
+const localesSrc = path.join(root, "src", "lib", "i18n", "locales");
+if (existsSync(localesSrc)) {
+  const localesOut = path.join(outDir, "locales");
+  mkdirSync(localesOut, { recursive: true });
+  let count = 0;
+  for (const name of readdirSync(localesSrc)) {
+    if (!name.endsWith(".json")) continue;
+    const raw = JSON.parse(readFileSync(path.join(localesSrc, name), "utf8"));
+    writeFileSync(path.join(localesOut, name), JSON.stringify(raw), "utf8");
+    count++;
+  }
+  console.log(`[teleharness/build] wrote ${count} locale bundles → ${path.relative(root, localesOut) || "locales"}`);
+}
 
 // FEAT-07.20: the service worker is a hand-written static file in public/
 // (not bundled). A staging out dir (stand, tests) gets a copy so /teleharness/sw.js

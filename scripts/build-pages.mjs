@@ -81,6 +81,10 @@ async function main() {
   }
   cpSync(path.join(ROOT, "public", "fonts"), path.join(demoDir, "fonts"), { recursive: true });
   cpSync(path.join(ROOT, "public", "icons"), path.join(demoDir, "icons"), { recursive: true });
+  if (existsSync(path.join(ROOT, "public", "locales"))) {
+    cpSync(path.join(ROOT, "public", "locales"), path.join(outDir, "locales"), { recursive: true });
+    cpSync(path.join(ROOT, "public", "locales"), path.join(demoDir, "locales"), { recursive: true });
+  }
 
   // 4. Bundle site/demo/shim.js + virtual:demo-fixtures + lib/mock-249.js + lib/mock-temporal.js
   const fixtures = loadDemoFixtures();

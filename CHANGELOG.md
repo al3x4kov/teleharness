@@ -6,6 +6,41 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.24.1] — 2026-12-02
+
+Fixed false *"Temporal is not responding"* alerts for historical runs past Temporal's 14-day retention window.
+
+### Fixed
+- **Temporal 14-day retention `EXPIRED` handling (`lib/temporal/runtime.js`, `lib/temporal/run-summary.js`, `lib/attention.js`, `routes/temporal.js`, `src/components/temporal/RunsList.jsx`, `RunDetail.jsx`, `ui.jsx`).** Distinguished Temporal's `workflow not found` / `NOT_FOUND` (history purged after the 14-day retention window) from real Temporal outages (`503`). Runs past retention now map to status `EXPIRED` (`summary.kind = "expired"`), cache permanently in `runSummaryCache`, no longer trigger the red *"Temporal is not responding"* banner or inflate the *Errors* counter, show a calm *"Archived (>14d)"* badge and info notice in run details without dead resume buttons, return `409` on `POST /api/temporal/runs/:id/resume`, and are ignored by the Attention Board so `sources.temporal` stays healthy.
+
+## [2.24.0] — 2026-12-02
+
+Skill & MCP Security Firewall: supply-chain static scanning, SHA-256 lockfile rug-pull detection, MCP sync firewall gate, and external GitHub trigger taint-mode approval gates.
+
+### Added
+- **Skill & MCP Security Scanner (`lib/security/skill-mcp-scanner.js`).** Scans skills and MCP server definitions (including probed tool descriptions) across 15 security rules covering Unicode BiDi overrides, Tag characters, zero-width smuggling, hidden HTML directives, prompt-injection overrides, shell download-and-exec (`curl|sh`, base64 pipes), secret harvesting, and exfiltration sinks, with automatic secret redaction in snippets.
+- **SHA-256 Lockfile & Rug-Pull Detection (`lib/security/skill-mcp-firewall.js`, `routes/security.js`, `routes/mcp-control.js`).** Persists atomic `0600` lockfile digests in `<data>/skill-mcp-lockfile.json`, detects post-pin drift (`drifted`), gates `POST /api/mcp/control/apply` on critical/drifted servers unless explicitly acknowledged, and exposes admin-only `/api/security/firewall{,/scan,/pin,/taint}` endpoints.
+- **External Trigger Taint Mode (`lib/security/taint.js`, `lib/temporal/command-step.js`, `lib/temporal/pr-step.js`, `worker/temporal/pipeline.py`, `model_activity.py`).** Automatically marks runs started by external GitHub triggers as `tainted` (with payload scan findings and audit log records), requiring explicit human approval (`tainted_run`) before `command` or `pull_request` steps execute (replay-safe behind `workflow.patched("taint-command-approval-v1")`).
+- **Firewall UI (`src/components/settings/FirewallPanel.jsx`, `McpControlPlane.jsx`, `SecuritySection.jsx`, `BoardView.jsx`, `RunDetail.jsx`).** Added the *Skills & MCP* tab in Settings → Security (scan, pin clean, acknowledge critical, unpin, global taint toggle), firewall risk/integrity badges in MCP Control Plane, and taint badges + approval banners in Attention Board and Temporal run details.
+
+## [2.23.0] — 2026-12-02
+
+Full 11-language UI localization with Arabic RTL layout and per-user server language synchronization.
+
+### Added
+- **11-language localization (`shared/i18n-langs.js`, `src/lib/i18n.js`, `src/lib/i18n/locales/*.json`, `build.mjs`).** Expanded UI localization to 11 languages: English (`en`), Russian (`ru`), Simplified Chinese (`zh-CN`), Japanese (`ja`), Korean (`ko`), German (`de`), French (`fr`), Spanish (`es`), Portuguese (`pt`), Hindi (`hi`), and Arabic (`ar`). English and Russian remain synchronously bundled while the other 9 locales are emitted as minified JSON bundles under `public/locales/` and lazy-loaded on demand.
+- **Arabic RTL support (`src/app.css`).** Automatic `dir="rtl"` / `lang` synchronization on `<html>` with mirrored directional icons and drawer positioning while keeping code blocks, diffs, paths, and Web Terminal strictly LTR (`unicode-bidi: isolate`).
+- **Settings → Language, LoginView picker & cross-device sync (`lib/auth.js`, `routes/admin.js`, `SettingsView.jsx`, `LoginView.jsx`).** Dedicated Settings → App → Language screen, compact language selector on the sign-in screen, and per-user persistence via `GET`/`PUT /api/me/lang` synced across desktop and mobile devices.
+
+## [2.22.0] — 2026-12-02
+
+Multi-Repo Developer Workspace + Rust support: server-side Workspace Registry, multi-branch Git & cross-repo OpenSpec overview, and Dev Services & Debugger Radar.
+
+### Added
+- **Server-side Workspace Registry & Project Picker (`lib/workspace-registry.js`, `routes/workspaces.js`, `src/components/ProjectPicker.jsx`, `DirBrowser.jsx`, `WorkspacesSection.jsx`).** Auto-discovers Git/OpenSpec repositories under configured Workspace Roots (including Rust/Cargo, Node, Python, Go, Docker stack hints), disambiguates duplicate folder names by minimal parent path (`alpha / api` vs `beta / api`), supports per-user pinned projects, server-side directory browsing, and unified searchable `ProjectPicker` across Projects, Temporal pipes/triggers, Git, Specs, and Terminal.
+- **Multi-branch Git & Cross-repo OpenSpec (`lib/git.js`, `routes/git.js`, `routes/specs.js`, `GitView.jsx`, `SpecsView.jsx`).** Added safe local/remote branch listing, worktree awareness, `git fetch`, and branch switching/creation (`GET /api/git/branches`, `POST /api/git/fetch`, `POST /api/git/switch`, admin-only mutations) plus cross-repo OpenSpec search and filtering across active changes, canonical specs, and archives.
+- **Dev Services & Debugger Radar (`lib/dev-services.js`, `routes/dev-services.js`, `src/components/DevServicesCard.jsx`, `RightPanel.jsx`, `ProjectView.jsx`, `SettingsView.jsx`).** Admin-only radar detecting listening dev servers, Docker containers, Rust `target/debug` binaries, `tokio-console`, LLDB/GDB, Node Inspector, and `.teleharness/services.json` manifests, with one-click copyable SSH tunnels, IDE attach snippets, and agent-injectable runtime context.
+
 ## [2.21.2] — 2026-12-01
 
 Adversarial Cross-Model Verification Gate across Diff Review, Attention Board, and Temporal pipelines, plus rework PG-ledger idempotency and artifact cleanup fixes.

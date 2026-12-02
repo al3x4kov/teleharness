@@ -11,6 +11,7 @@ import { summarizeRun, runSummaryCache } from "../lib/temporal/run-summary.js";
 import { buildResumePlan } from "../lib/temporal/resume-plan.js";
 import { readVerifyDetails } from "../lib/temporal/verify-step.js";
 import { formatReworkNote } from "../lib/verify.js";
+import { disambiguateProjects } from "../lib/workspace-registry.js";
 
 export function temporalRoutes(deps) {
   const base="/teleharness/api/temporal";
@@ -41,9 +42,10 @@ export function temporalRoutes(deps) {
         const version=record.versions.find(v=>v.version===entry.version);
         if (!version) continue;
         access(user,version.definition,{engines:true});
-        const {inputs,stepError,resumeSeed,...rest}=entry;
+        const {inputs,stepError,resumeSeed,taintFindings,...rest}=entry;
         const sup=supMap?.get(entry.workflowId)??null;
-        visible.push({...rest,stepError:parseJson(stepError),accepted:Boolean(entry.accepted),name:version.definition.name,source:source(entry.workflowId,entry.source),steps:stepShape(version.definition),...(sup?{supervisor:sup}:{}),...(record.deletedAt?{pipeDeleted:true}:{})});
+        const parsedTaintFindings=parseJson(taintFindings);
+        visible.push({...rest,tainted:Boolean(entry.tainted),taintReason:entry.taintReason??null,taintFindings:Array.isArray(parsedTaintFindings)?parsedTaintFindings:[],stepError:parseJson(stepError),accepted:Boolean(entry.accepted),name:version.definition.name,source:source(entry.workflowId,entry.source),steps:stepShape(version.definition),...(sup?{supervisor:sup}:{}),...(record.deletedAt?{pipeDeleted:true}:{})});
       } catch (error) {
         if (!(error instanceof DefinitionError && [403,404].includes(error.status))) throw error;
       }
@@ -131,7 +133,7 @@ export function temporalRoutes(deps) {
       const latestPublished=!record.deletedAt && record.versions.length ? record.versions[record.versions.length-1] : null;
       const resumedSteps=Object.keys(parseJson(row.resumeSeed)?.steps??{});
       let resumeOptions=null;
-      if (!record.deletedAt && detail.status!=="RUNNING" && deps.resumePipeline) {
+      if (!record.deletedAt && detail.status!=="RUNNING" && detail.status!=="EXPIRED" && deps.resumePipeline) {
         const candidates=[];
         if (latestPublished && latestPublished.version!==row.version) candidates.push(latestPublished);
         candidates.push(version);
@@ -172,12 +174,14 @@ export function temporalRoutes(deps) {
       const verifyStepIds=steps.filter(s=>s.type==="verify").map(s=>s.id);
       const verifyDetails=folder && verifyStepIds.length ? await readVerifyDetails(workspace,folder,verifyStepIds) : {};
       const supervisor=deps.lookupSupervisor?.(user.id,match[1])??null;
+      const parsedTaintFindings=parseJson(row.taintFindings);
       deps.sendJson(res,200,{...detail,resultSteps:deps.results?.steps(match[1])??[],name:version.definition.name,version:row.version,
         latestVersion:latestPublished?.version??row.version,
         resumedFrom:row.resumedFrom??null,resumeFromStep:row.resumeFromStep??null,resumedSteps,
         ...(resumeOptions?{resumeOptions}:{}),
         ...(supervisor?{supervisor}:{}),
         definitionId:row.definitionId,directory:version.definition.directory,source:source(match[1],row.source),triggerId:row.triggerId??null,eventRef:row.eventRef??null,
+        tainted:Boolean(row.tainted),taintReason:row.taintReason??null,taintFindings:Array.isArray(parsedTaintFindings)?parsedTaintFindings:[],
         eventUrl:row.eventUrl??null,attempt:Number.isSafeInteger(row.attempt)&&row.attempt>0?row.attempt:null,stepError:parseJson(row.stepError),steps,summary:summarizeRun(detail,steps),
         workspace,runFolder:folder?"runs/"+folder:null,files:folder?listRunFiles(workspace,"runs/"+folder):[],
         chats:deps.results?.chats?.(match[1])??{},commandMeta,verifyDetails,inputs,...(record.deletedAt?{pipeDeleted:true}:{})});
@@ -279,6 +283,8 @@ export function temporalRoutes(deps) {
       const detail = await deps.describeRun(match[1]);
       if (detail.status === "RUNNING")
         throw new DefinitionError(409, "Активный запуск нельзя продолжить — сначала дождитесь завершения или отмените его");
+      if (detail.status === "EXPIRED")
+        throw new DefinitionError(409, "История запуска истекла в Temporal (хранится 14 дней) — продолжить его нельзя, запустите пайп заново");
       const sourceInputs = parseJson(row.inputs) ?? {};
       const declaredNames = new Set((published.definition.inputs ?? []).map(i => i.name));
       const carriedInputs = Object.fromEntries(Object.entries(sourceInputs).filter(([k]) => declaredNames.has(k)));
@@ -353,13 +359,27 @@ export function temporalRoutes(deps) {
       try{deps.ensureDir?.(workspaceOf(record.draft.directory,slugOf(record)));}catch(e){deps.errLog?.("temporal.workspace",e);}
       deps.sendJson(res,201,{...record,folder:"pipelines/"+slugOf(record)});
     }),
-    // BUG-251: projects the user may build pipes in + the one to preselect. No path is typed.
-    route("GET",base+"/projects",async({res,user})=>{
-      const list=(await deps.projectsFor?.(user)??[]).filter(d=>typeof d==="string"&&path.isAbsolute(d)&&!isPipelineFolder(d)&&deps.dirAllowed(user,d));
-      const recent=deps.store.list(user.id).filter(r=>deps.dirAllowed(user,r.directory)).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)))[0]?.directory;
+    // BUG-251 / FEAT-23.1: projects the user may build pipes in + disambiguated labels + metadata.
+    route("GET",base+"/projects",async({res,url,user,admin})=>{
+      const recent=deps.store.list(user.id).filter(r=>deps.dirAllowed(user,r.directory)).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)))[0]?.directory ?? null;
       const fallback=deps.defaultProject?.(user);
+      if (typeof deps.workspaceProjects === "function") {
+        const force = url?.searchParams?.get("refresh") === "1";
+        const data = await deps.workspaceProjects(user, { admin: Boolean(admin), recentDir: recent, fallbackDir: fallback, force });
+        const projects = (data?.projects ?? []).filter((p) => p?.directory && !isPipelineFolder(p.directory) && deps.dirAllowed(user, p.directory));
+        return deps.sendJson(res, 200, { projects, default: projects[0]?.directory ?? null });
+      }
+      const list=(await deps.projectsFor?.(user)??[]).filter(d=>typeof d==="string"&&path.isAbsolute(d)&&!isPipelineFolder(d)&&deps.dirAllowed(user,d));
       const dirs=[...new Set([recent,fallback,...list].filter(d=>d&&deps.dirAllowed(user,d)&&!isPipelineFolder(d)))];
-      deps.sendJson(res,200,{projects:dirs.map(d=>({directory:d,name:path.basename(d)||d})),default:dirs[0]??null});
+      const projects = disambiguateProjects(dirs.map((d) => ({ directory: d, pathHint: d }))).map((p) => ({
+        directory: p.directory,
+        name: p.name || path.basename(p.directory) || p.directory,
+        displayLabel: p.displayLabel,
+        parentHint: p.parentHint,
+        duplicateName: p.duplicateName,
+        pathHint: p.pathHint,
+      }));
+      deps.sendJson(res,200,{projects,default:projects[0]?.directory??null});
     }),
     route("GET",/^\/teleharness\/api\/temporal\/definitions\/([a-zA-Z0-9_-]+)$/,({res,user,match})=>{const r=own(user,match[1]);deps.sendJson(res,200,{...r,folder:"pipelines/"+slugOf(r)});}),
     route("PUT",/^\/teleharness\/api\/temporal\/definitions\/([a-zA-Z0-9_-]+)$/,async({req,res,user,match})=>{

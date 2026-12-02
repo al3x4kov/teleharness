@@ -2,6 +2,9 @@
 // about, pause/resume, cancel and terminate behind sheets with consequences.
 // Commands target the exact runId of the last read (FEAT-19.6) and keep their
 // actionId across a retry of the same command (idempotent on the server).
+// FEAT-20.3 (2.5): запуск от GitHub — источник ссылкой, шаг «Открыть PR» и его
+// итоги (PR открыт/обновлён, коммит в ветку PR, изменений нет, ждёт GitHub,
+// отказ), попытки «Починить CI» и хвост лога (T-14–T-17, D-4).
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../../lib/api.js";
 import { t } from "../../lib/i18n.js";
@@ -18,6 +21,7 @@ import { RunWorktree } from "../chat/Worktree.jsx"; // FEAT-20.7
 import { RunCost } from "./RunCost.jsx"; // FEAT-20.6
 
 const ACTIVE = new Set(["wait", "run", "quota", "slot", "paused", "github"]);
+// Длинный вход (тело задачи с GitHub — до 20 000 знаков) в «О запуске» свёрнут: столько знаков видно.
 const INPUT_PREVIEW = 240;
 const STEP_STATE = {
   completed: ["done", "✓"], running: ["cur", "↻"], quota_wait: ["wait", "⧗"], slot_wait: ["wait", "⧗"], rejected: ["fail", "✕"], failed: ["fail", "✕"], waiting: ["todo", ""], skipped: ["skip", "↷"], github_wait: ["wait", "⧗"],
@@ -390,15 +394,19 @@ export default function RunDetail({ workflowId, modelLabels = {} }) {
   // FEAT-19.16: «Итог» — the answer of the last completed model step (or the source of the last artifact).
   const decide = pending.map((id) => steps.find((x) => x.id === id) ?? { id, name: id, type: "approval" });
   const before = (id) => { const i = steps.findIndex((x) => x.id === id); return steps.slice(0, Math.max(0, i)).reverse().find((x) => results.has(x.id)); };
-  const lastAnswer = [...steps].reverse().find((x) => x.type === "model" && (run.resultSteps ?? []).includes(x.id)) ?? null;
+  const lastAnswer = [...steps].reverse().find((x) => (x.type === "model" || x.type === "command") && (run.resultSteps ?? []).includes(x.id)) ?? null;
   // The decision block already shows that answer — no second copy as an interim result.
   const finalStep = lastAnswer && !decide.some((d) => before(d.id)?.id === lastAnswer.id) ? lastAnswer : null;
   const next = (id) => { const i = steps.findIndex((x) => x.id === id); return steps[i + 1]; };
+  // FEAT-20.3 (2.5): шаг «Открыть PR» и его итоги (T-14–T-17, D-4).
   const prSteps = steps.filter((x) => x.type === "pull_request");
+  // Отказ шага PR записан в запуск: воркер падает неповторяемой ошибкой, в истории Temporal текста нет.
   const refusals = run.stepError && prSteps.some((x) => x.id === run.stepError.stepId) ? run.stepError : null;
+  // «Ждёт GitHub» дольше 24 ч — шаг прерван (кр. 14): коммит сохранён в рабочей копии.
   const waitCut = !running && ["FAILED", "TIMED_OUT"].includes(run.status) && prSteps.some((x) => stepState[x.id] === "github_wait");
   const lastAttempt = Number.isSafeInteger(run.attempt) && run.attempt >= CI_ATTEMPTS_MAX;
   const ciLog = typeof run.inputs?.ci_log === "string" ? run.inputs.ci_log.trim() : "";
+  // Лог CI показан своей карточкой — в списке входов ему не место (до 64 КБ).
   const shownInputs = Object.entries(run.inputs ?? {}).filter(([k]) => k !== "ci_log");
   const githubLink = run.eventUrl ? <a class="t-btn" href={run.eventUrl} target="_blank" rel="noreferrer">{t("temporal.gh.openGithub")}</a> : null;
   const toWorktree = () => {
@@ -433,12 +441,18 @@ export default function RunDetail({ workflowId, modelLabels = {} }) {
           <p class="t-facts"><span>{t("temporal.runs.version", { n: run.version })}</span><span>{run.eventUrl ? <a href={run.eventUrl} target="_blank" rel="noreferrer">{sourceText(run)} ↗</a> : sourceText(run)}</span>
             {run.startTime && <span>{t("temporal.rd.started", { when: when(run.startTime, now) })}</span>}
             {run.startTime && <span>{running ? t("temporal.rd.running") : t("temporal.rd.took")}{duration(run.startTime, run.closeTime, now)}</span>}
+            {run.tainted && (
+              <span class="t-pill t-wait" data-testid="run-taint-badge" title={run.taintReason || undefined}>
+                <i aria-hidden="true">🛡</i> {t("firewall.taintBadge")}
+              </span>
+            )}
             {run.resumedFrom && <span>{resumedSet.size ? t("temporal.rd.rs.fromTagN", { n: resumedSet.size }) : t("temporal.rd.rs.fromTag")}</span>}{ACTIVE.has(kind) && <span>{t("temporal.rd.autoRefresh")}</span>}{run.pipeDeleted && <span>{t("temporal.rd.pipeDeleted")}</span>}</p></div>
         <RunStatus kind={kind} stepError={run.stepError} />
       </div>
       {state.paused && running && <Banner icon="❚❚" title={t("temporal.rd.paused")}>{t("temporal.rd.pausedText")}</Banner>}
       {kind === "err" && !refusals && !waitCut && <Banner tone="err" icon="✕" title={t("temporal.rd.failed")}>{t("temporal.rd.failedText")}</Banner>}
       {kind === "unavailable" && <Banner tone="err" icon="?" title={t("temporal.view.down")}>{t("temporal.rd.downText")}</Banner>}
+      {kind === "expired" && <Banner tone="info" icon="◷" title={t("temporal.rd.expiredTitle")}>{t("temporal.rd.expiredText")}</Banner>}
       {waitCut && <Banner tone="err" icon="⧗" title={t("temporal.rd.waitCutTitle")} action={<button class="t-btn" type="button" data-action="to-worktree" onClick={toWorktree}>{t("temporal.rd.worktreeBtn")}</button>}>{t("temporal.rd.waitCutText")}</Banner>}
       {lastAttempt && <Banner tone="warn" icon="✋" title={t("temporal.rd.lastAttemptTitle", { max: CI_ATTEMPTS_MAX })} action={githubLink}>{t("temporal.rd.lastAttemptText")}</Banner>}
       <div class="t-grid2">
@@ -452,15 +466,34 @@ export default function RunDetail({ workflowId, modelLabels = {} }) {
             const canRework = Boolean(reworkTarget) && reworkCount < maxReworks;
             const vMeta = step.type === "verify" ? (state.verifications?.[step.id] ?? null) : null;
             const vDetail = step.type === "verify" ? (run.verifyDetails?.[step.id] ?? null) : null;
+            const isTaintWait = state.waitReasons?.[step.id] === "tainted_run" || (run.tainted && (step.type === "pull_request" || step.type === "command"));
+            const taintFindings = Array.isArray(run.taintFindings) ? run.taintFindings : [];
             return (
               <section class="t-decide" key={step.id} aria-labelledby={"t-d-" + step.id}>
                 <RunStatus kind="wait" />
                 <h2 id={"t-d-" + step.id}>{t("temporal.rd.decide", { name: step.name })}</h2>
+                {isTaintWait && (
+                  <Banner tone="warn" icon="🛡" title={t("firewall.taintApprovalTitle")}>
+                    <div data-testid="run-taint-banner">
+                      {t("firewall.taintApprovalText")}
+                      {taintFindings.length > 0 && (
+                        <span>
+                          {" "}
+                          {t("firewall.taintFindingsNote", {
+                            count: taintFindings.length,
+                            rules: taintFindings.slice(0, 3).map((f) => f.ruleId).join(", "),
+                          })}
+                        </span>
+                      )}
+                    </div>
+                  </Banner>
+                )}
                 {reworkTarget && (
                   <p class="t-muted t-small" data-req="FEAT-20.1 кр. 14">
                     {canRework ? t("temporal.rd.reworkCount", { n: reworkCount, max: maxReworks }) : t("temporal.rd.reworkLimit", { max: maxReworks })}
                   </p>
                 )}
+                {/* Решение о файлах CI (N-10), а не об ответе модели — копия ответа здесь ни к чему. */}
                 {step.type === "pull_request"
                   ? <p class="t-muted t-small">{t("temporal.rd.ciFilesNote")}</p>
                   : step.type === "verify"
@@ -483,8 +516,8 @@ export default function RunDetail({ workflowId, modelLabels = {} }) {
           {(finalStep || files.length > 0) && (
             <section class="t-card t-final" aria-labelledby="t-final-h">
               <h2 id="t-final-h">{run.status === "RUNNING" ? t("temporal.rd.interim") : t("temporal.rd.final")}</h2>
-              {finalStep && <><p class="t-muted t-small">{t("temporal.rd.answerOf", { name: finalStep.name })}{run.chats?.[finalStep.id] ? <> · <a href={"#/chat/" + encodeURIComponent(run.chats[finalStep.id])}>{t("temporal.rd.conversation")}</a></> : null}</p>
-                <Result key={finalStep.id} workflowId={workflowId} step={finalStep.id} open /></>}
+              {finalStep && <><p class="t-muted t-small">{finalStep.type === "command" ? t("temporal.rd.cmdResultOf", { name: finalStep.name }) : t("temporal.rd.answerOf", { name: finalStep.name })}{run.chats?.[finalStep.id] ? <> · <a href={"#/chat/" + encodeURIComponent(run.chats[finalStep.id])}>{t("temporal.rd.conversation")}</a></> : null}</p>
+                <Result key={finalStep.id} workflowId={workflowId} step={finalStep.id} open copyable={finalStep.type === "command"} /></>}
               {files.length > 0 && <>
                 <h3 class="t-files-h">{t("temporal.rd.files", { folder: run.runFolder })}</h3>
                 <div class="t-files">{files.map((f) => <FileCard key={f.path} name={f.name} onOpen={() => setViewer({ name: f.name, path: f.path, directory: run.workspace })} />)}</div>
@@ -498,6 +531,8 @@ export default function RunDetail({ workflowId, modelLabels = {} }) {
                 const refused = refusals?.stepId === step.id ? refusals : null;
                 const cmdErr = step.type === "command" && run.stepError?.stepId === step.id ? run.stepError : null;
                 const verifyErr = step.type === "verify" && run.stepError?.stepId === step.id ? run.stepError : null;
+                // Воркер не хранит «шаг упал»: упавший шаг остаётся «выполняется»/«ждёт» (в т. ч.
+                // «Ждёт GitHub» дольше 24 ч) — такой шаг показываем прерванным; отказ шага PR/команды/верификации — невыполненным.
                 const cut = !running && ["running", "quota_wait", "slot_wait", "github_wait"].includes(stepState[step.id]) && run.status !== "COMPLETED";
                 const st = (refused || cmdErr || verifyErr) ? "fail" : cut ? "stop" : pending.includes(step.id) ? "wait" : (STEP_STATE[stepState[step.id]]?.[0] ?? (run.status === "COMPLETED" ? "done" : "todo"));
                 const icon = st === "skip" ? "↷" : st === "stop" ? "■" : st === "wait" ? "◆" : st === "done" ? "✓" : st === "fail" ? "✕" : st === "cur" ? "↻" : String(i + 1);
@@ -510,16 +545,16 @@ export default function RunDetail({ workflowId, modelLabels = {} }) {
                 const pr = step.type === "pull_request" ? state.pr?.[step.id] ?? null : null;
                 const result = prOutcome(pr, step.mode);
                 const ghw = running && stepState[step.id] === "github_wait" && step.type === "pull_request" ? ghWait(state.waitReasons?.[step.id]) : null;
-                const cmdMeta = step.type === "command" ? run.commandMeta?.[step.id] ?? null : null;
-                const workerCmd = step.type === "command" ? state.commands?.[step.id] ?? null : null;
+                const cmdMeta = step.type === "command" ? (run.commandMeta?.[step.id] ?? null) : null;
+                const workerCmd = step.type === "command" ? (state.commands?.[step.id] ?? null) : null;
                 const verifyMeta = step.type === "verify" ? (state.verifications?.[step.id] ?? null) : null;
                 const verifyDetail = step.type === "verify" ? (run.verifyDetails?.[step.id] ?? null) : null;
                 const showResultInline = results.has(step.id) && !decide.some((d) => before(d.id)?.id === step.id || d.id === step.id) && step.id !== finalStep?.id;
                 const hasCmdBox = step.type === "command" && Boolean(cmdMeta || workerCmd);
                 const hasVerifyBox = step.type === "verify" && Boolean(verifyMeta || verifyDetail) && !decide.some((d) => d.id === step.id);
                 return (
-                  <li key={step.id} class={"t-tl t-tl-" + (quota || slotWait ? "wait" : st)}>
-                    <span class="t-node" aria-hidden="true">{quota || slotWait ? "⧗" : icon}</span>
+                  <li key={step.id} class={"t-tl t-tl-" + ((quota || slotWait) ? "wait" : st)}>
+                    <span class="t-node" aria-hidden="true">{(quota || slotWait) ? "⧗" : icon}</span>
                     <div class="t-tlbody">
                       <b>{step.name}</b>
                       <span class="t-meta">{ty.label}{(step.type === "model" || step.type === "verify") && step.model ? " · " + (step.engine === "codex" ? "Codex " : step.engine === "acp" ? "Gemini (ACP) · " : step.engine === "opencode" ? "OpenCode · " : "") + (modelLabels[step.model] ?? step.model) : ""}{step.type === "command" && (step.command ?? step.commandId) ? " · " + (step.command ?? step.commandId) : ""} · {quota ? t("temporal.rd.st.quota") : slotWait ? t("temporal.rd.st.slot") : note}{resumedSet.has(step.id) ? t("temporal.rd.rs.carriedTag") : ""}{step.type === "pull_request" && step.mode === "same-branch" ? t("temporal.rd.sameBranchTag") : ""}{step.type === "condition" && step.id in (state.conditions ?? {}) ? (state.conditions[step.id] ? t("temporal.rd.condYes") : t("temporal.rd.condNo")) : ""}</span>
@@ -581,6 +616,7 @@ export default function RunDetail({ workflowId, modelLabels = {} }) {
             </ol>
             {!steps.length && <p class="t-muted">{t("temporal.rd.noSteps")}</p>}
           </section>
+          {/* «Починить CI» (T-17, D-4): хвост лога упавшего запуска — то, что агент получал на вход. */}
           {ciLog && (
             <section class="t-card" aria-labelledby="t-cilog-h">
               <h2 id="t-cilog-h">{t("temporal.rd.ciLogTitle")}</h2>
@@ -681,7 +717,7 @@ export default function RunDetail({ workflowId, modelLabels = {} }) {
             </label>
           )}
           {!chosenResumeVer.available && (
-            <Banner tone="err" icon="✕" title={t("temporal.rd.rs.unavailTitle")}>{t("temporal.rd.rs.unavailText")}</Banner>
+            <Banner tone="err" icon="✕" title={t("temporal.rd.rs.unavailTitle")}>{chosenResumeVer.unavailableReason ?? t("temporal.rd.rs.unavailText")}</Banner>
           )}
           <label class="t-field"><span>{t("temporal.rd.rs.startFrom")}</span>
             <select class="t-input" aria-label={t("temporal.rd.rs.startFrom")} value={resumeFromStep || chosenResumeVer.defaultFromStepId || ""} onChange={(e) => { setResumeFromStep(e.currentTarget.value); setResumeError(""); resumeRetry.current = null; }}>
@@ -699,24 +735,24 @@ export default function RunDetail({ workflowId, modelLabels = {} }) {
               {run.runFolder && <div class="t-muted">{t("temporal.rd.rs.folderA")} <span class="t-mono">{run.runFolder}</span> {t("temporal.rd.rs.folderB")}</div>}
             </div>
           )}
-          <div class="t-row t-stretch"><button class="t-btn" type="button" onClick={() => setSheet(null)}>{t("temporal.back")}</button>
+          <div class="t-row t-stretch"><button class="t-btn" type="button" onClick={() => setSheet(null)}>{t("temporal.cancel")}</button>
             <button class="t-btn t-primary" type="button" data-action="confirm-resume" disabled={busy || !chosenResumeVer.available} onClick={submitResume}>{t("temporal.rd.rs.confirm")}</button></div>
         </Sheet>
       )}
       {sheet?.rework && (() => {
         const isVerify = sheet.rework.type === "verify";
         return (
-          <Sheet title={t("temporal.rd.reworkQ", { name: sheet.rework.name })} onClose={() => setSheet(null)}>
-            <ul class="t-consequences">
-              <li>{isVerify ? t("temporal.verify.reworkAuto") : t("temporal.rd.rework1")}</li>
-              <li>{t("temporal.rd.rework2", { n: state.reworks?.[sheet.rework.id] ?? 0, max: sheet.rework.maxReworks ?? 3 })}</li>
-            </ul>
-            <label class="t-field"><span>{isVerify ? <>{t("temporal.verify.reworkExtra")} <span class="t-muted">{t("temporal.rd.optionalTag")}</span></> : <>{t("temporal.rd.reworkNote")} <span class="t-muted">{t("temporal.rd.requiredTag")}</span></>}</span>
-              <textarea class="t-input" rows="4" aria-label={t("temporal.rd.reworkNote")} maxLength={8000} value={comment} onInput={(e) => setComment(e.currentTarget.value)} placeholder={isVerify ? t("temporal.verify.reworkExtraPlaceholder") : t("temporal.rd.reworkPh")} /></label>
-            <div class="t-row t-stretch"><button class="t-btn" type="button" onClick={() => setSheet(null)}>{t("temporal.back")}</button>
-              <button class="t-btn t-primary" type="button" data-action="confirm-rework" disabled={busy || (!isVerify && !comment.trim())}
-                onClick={() => act("rework", { stepId: sheet.rework.id, generation: state.generation, note: comment.trim() })}>{t("temporal.rd.reworkSend")}</button></div>
-          </Sheet>
+        <Sheet title={t("temporal.rd.reworkQ", { name: sheet.rework.name })} onClose={() => setSheet(null)}>
+          <ul class="t-consequences">
+            <li>{isVerify ? t("temporal.verify.reworkAuto") : t("temporal.rd.rework1")}</li>
+            <li>{t("temporal.rd.rework2", { n: state.reworks?.[sheet.rework.id] ?? 0, max: sheet.rework.maxReworks ?? 3 })}</li>
+          </ul>
+          <label class="t-field"><span>{isVerify ? <>{t("temporal.verify.reworkExtra")} <span class="t-muted">{t("temporal.rd.optionalTag")}</span></> : <>{t("temporal.rd.reworkNote")} <span class="t-muted">{t("temporal.rd.requiredTag")}</span></>}</span>
+            <textarea class="t-input" rows="4" aria-label={t("temporal.rd.reworkNote")} maxLength={8000} value={comment} onInput={(e) => setComment(e.currentTarget.value)} placeholder={isVerify ? t("temporal.verify.reworkExtraPlaceholder") : t("temporal.rd.reworkPh")} /></label>
+          <div class="t-row t-stretch"><button class="t-btn" type="button" onClick={() => setSheet(null)}>{t("temporal.back")}</button>
+            <button class="t-btn t-primary" type="button" data-action="confirm-rework" disabled={busy || (!isVerify && !comment.trim())}
+              onClick={() => act("rework", { stepId: sheet.rework.id, generation: state.generation, note: comment.trim() })}>{t("temporal.rd.reworkSend")}</button></div>
+        </Sheet>
         );
       })()}
     </div>

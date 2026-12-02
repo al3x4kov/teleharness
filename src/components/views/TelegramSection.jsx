@@ -3,38 +3,38 @@
 // фильтры Attention Board, защита опасных команд, тихие часы, Proxy URL, аварийный отзыв.
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../../lib/api.js";
-import { L, locale } from "../../lib/i18n.js";
+import { t, locale } from "../../lib/i18n.js";
 import "./telegram.css";
 
 function getStateView() {
   return {
-    connected: { label: L("Connected", "Подключён"), cls: "is-ok" },
-    connecting: { label: L("Connecting…", "Подключаемся…"), cls: "is-warn" },
-    stopped: { label: L("Stopped", "Остановлен"), cls: "" },
-    disabled_env: { label: L("Disabled in env", "Отключён на стенде"), cls: "is-warn" },
-    conflict_409: { label: L("Conflict 409: token in use", "Конфликт 409: токен занят"), cls: "is-err" },
-    error: { label: L("No connection to Telegram", "Нет связи с Telegram"), cls: "is-err" },
+    connected: { label: t("tg.state.connected"), cls: "is-ok" },
+    connecting: { label: t("tg.state.connecting"), cls: "is-warn" },
+    stopped: { label: t("tg.state.stopped"), cls: "" },
+    disabled_env: { label: t("tg.state.disabledEnv"), cls: "is-warn" },
+    conflict_409: { label: t("tg.state.conflict409"), cls: "is-err" },
+    error: { label: t("tg.state.error"), cls: "is-err" },
   };
 }
 
 function getFilterItems() {
   return [
-    ["permission", L("Permission requests", "Запросы разрешений"), L("Approve or deny agent actions directly from Telegram", "Подтверждение или отклонение действий агента прямо из Telegram")],
-    ["question", L("Questions and agent plan", "Вопросы и план агента"), L("Question card with answer choices", "Карточка вопроса с вариантами ответа")],
-    ["temporalGate", L("Temporal step approvals", "Одобрение шагов Temporal"), L("Approval for key pipeline steps", "Подтверждение ключевых шагов пайпов")],
-    ["turnError", L("Errors and crashes", "Ошибки и падения"), L("Turn failures, limits, nightly pipeline crashes", "Сбои ходов, лимиты, падения ночных пайпов")],
-    ["turnDone", L("Turn summaries", "Итоги ходов"), L("Brief summary after a long turn finishes", "Краткий итог после завершения длинного хода")],
+    ["permission", t("tg.filter.permission.label"), t("tg.filter.permission.hint")],
+    ["question", t("tg.filter.question.label"), t("tg.filter.question.hint")],
+    ["temporalGate", t("tg.filter.temporalGate.label"), t("tg.filter.temporalGate.hint")],
+    ["turnError", t("tg.filter.turnError.label"), t("tg.filter.turnError.hint")],
+    ["turnDone", t("tg.filter.turnDone.label"), t("tg.filter.turnDone.hint")],
   ];
 }
 
 function getCommands() {
   return [
-    ["/board", L("Attention Board summary", "Сводка Attention Board")],
-    ["/status", L("Active turns and server status", "Активные ходы и состояние сервера")],
-    [L("/new <project> <task>", "/new <проект> <задача>"), L("Create a chat and start a turn", "Создать чат и запустить ход")],
-    ["/stop <id>", L("Stop a turn with confirmation", "Остановить ход с подтверждением")],
-    ["/mute 1h", L("Pause notifications (/unmute to resume)", "Пауза уведомлений (/unmute — снять)")],
-    ["/help", L("Command reference", "Справка по командам")],
+    ["/board", t("tg.cmd.board")],
+    ["/status", t("tg.cmd.status")],
+    [t("tg.cmd.newCmd"), t("tg.cmd.newDesc")],
+    ["/stop <id>", t("tg.cmd.stop")],
+    ["/mute 1h", t("tg.cmd.mute")],
+    ["/help", t("tg.cmd.help")],
   ];
 }
 
@@ -66,7 +66,7 @@ export default function TelegramSection({ client = api } = {}) {
       setProxyInput(data.proxyUrl || "");
       setPortalInput(data.portalUrl || (typeof location !== "undefined" ? `${location.origin}/teleharness` : ""));
     } catch (err) {
-      setLoadErr(err?.message || L("Failed to load Telegram bridge status", "Не удалось загрузить статус Telegram-моста"));
+      setLoadErr(err?.message || t("tg.errLoad"));
     }
   }
 
@@ -76,8 +76,8 @@ export default function TelegramSection({ client = api } = {}) {
 
   useEffect(() => {
     if (!st?.pairCode?.expiresAt) return undefined;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
   }, [st?.pairCode?.expiresAt]);
 
   async function saveConfig(patch = {}) {
@@ -93,9 +93,9 @@ export default function TelegramSection({ client = api } = {}) {
       const next = await client.telegramUpdateConfig(payload);
       setSt(next);
       setTokenInput("");
-      setNotice({ ok: true, text: next.botUsername ? L(`Saved (${next.botUsername})`, `Сохранено (${next.botUsername})`) : L("Settings saved", "Настройки сохранены") });
+      setNotice({ ok: true, text: next.botUsername ? t("tg.savedBot", { bot: next.botUsername }) : t("tg.saved") });
     } catch (err) {
-      setNotice({ ok: false, text: err?.body?.error || err?.message || L("Failed to save settings", "Не удалось сохранить настройки") });
+      setNotice({ ok: false, text: err?.body?.error || err?.message || t("tg.errSave") });
     } finally {
       setSaving(false);
     }
@@ -109,7 +109,7 @@ export default function TelegramSection({ client = api } = {}) {
       setSt((prev) => (prev ? { ...prev, pairCode: res } : prev));
       setNow(Date.now());
     } catch (err) {
-      setNotice({ ok: false, text: err?.body?.error || err?.message || L("Failed to generate code", "Не удалось сгенерировать код") });
+      setNotice({ ok: false, text: err?.body?.error || err?.message || t("tg.errPairCode") });
     } finally {
       setPairBusy(false);
     }
@@ -120,9 +120,9 @@ export default function TelegramSection({ client = api } = {}) {
     const cmd = `/pair ${st.pairCode.code}`;
     try {
       await navigator.clipboard?.writeText(cmd);
-      setNotice({ ok: true, text: L(`Copied: ${cmd}`, `Скопировано: ${cmd}`) });
+      setNotice({ ok: true, text: t("tg.copied", { cmd }) });
     } catch {
-      setNotice({ ok: true, text: L(`Send to bot: ${cmd}`, `Отправьте боту: ${cmd}`) });
+      setNotice({ ok: true, text: t("tg.sendToBot", { cmd }) });
     }
   }
 
@@ -131,9 +131,9 @@ export default function TelegramSection({ client = api } = {}) {
     setNotice(null);
     try {
       const r = await client.telegramTest();
-      setNotice(r.ok ? { ok: true, text: L("Test message sent to Telegram", "Тестовое сообщение отправлено в Telegram") } : { ok: false, text: r.error || L("Send failed", "Ошибка отправки") });
+      setNotice(r.ok ? { ok: true, text: t("tg.testSent") } : { ok: false, text: r.error || t("tg.sendFailed") });
     } catch (err) {
-      setNotice({ ok: false, text: err?.body?.error || err?.message || L("Failed to send test", "Не удалось отправить тест") });
+      setNotice({ ok: false, text: err?.body?.error || err?.message || t("tg.errSendTest") });
     } finally {
       setTestBusy(false);
     }
@@ -144,9 +144,9 @@ export default function TelegramSection({ client = api } = {}) {
     try {
       const next = await client.telegramRemoveChat(chatId);
       setSt(next);
-      setNotice({ ok: true, text: L("Chat unlinked", "Чат отвязан") });
+      setNotice({ ok: true, text: t("tg.chatUnlinked") });
     } catch (err) {
-      setNotice({ ok: false, text: err?.body?.error || err?.message || L("Failed to unlink chat", "Не удалось отвязать чат") });
+      setNotice({ ok: false, text: err?.body?.error || err?.message || t("tg.errUnlink") });
     }
   }
 
@@ -156,9 +156,9 @@ export default function TelegramSection({ client = api } = {}) {
       const next = await client.telegramEmergencyRevoke();
       setSt(next);
       setConfirmRevoke(false);
-      setNotice({ ok: true, text: L("All chats unlinked, bot stopped, pending buttons invalidated", "Все чаты отвязаны, бот остановлен, ожидающие кнопки аннулированы") });
+      setNotice({ ok: true, text: t("tg.revokedAll") });
     } catch (err) {
-      setNotice({ ok: false, text: err?.body?.error || err?.message || L("Emergency revoke failed", "Ошибка аварийного отзыва") });
+      setNotice({ ok: false, text: err?.body?.error || err?.message || t("tg.errRevoke") });
     }
   }
 
@@ -166,14 +166,14 @@ export default function TelegramSection({ client = api } = {}) {
     return (
       <div class="tg-section" data-feat="FEAT-21.3">
         <div class="tg-banner is-err" role="alert">{loadErr}</div>
-        <button class="btn" type="button" onClick={refresh}>{L("Retry", "Повторить")}</button>
+        <button class="btn" type="button" onClick={refresh}>{t("tg.retry")}</button>
       </div>
     );
   }
 
   if (!st) {
     return (
-      <div class="sk-lines set-sk" role="status" aria-label={L("Loading Telegram bridge…", "Загрузка Telegram-моста…")}>
+      <div class="sk-lines set-sk" role="status" aria-label={t("tg.loading")}>
         <span class="sk sk-line" />
         <span class="sk sk-line sk-line-60" />
         <span class="sk sk-line sk-line-40" />
@@ -190,7 +190,7 @@ export default function TelegramSection({ client = api } = {}) {
       {/* Status card */}
       <section class="tg-card">
         <div class="tg-head">
-          <h2 class="tg-title">{L("Telegram bridge", "Telegram-мост")}</h2>
+          <h2 class="tg-title">{t("tg.title")}</h2>
           <span class={`tg-badge ${badge.cls}`} data-tg-state={st.state}>
             <span class="tg-dot" aria-hidden="true" />
             {badge.label}
@@ -198,7 +198,7 @@ export default function TelegramSection({ client = api } = {}) {
         </div>
         {st.envDisabled && (
           <div class="tg-banner" role="status">
-            {st.envDisabledMessage || L("Polling is disabled by environment policy.", "Polling отключён политикой окружения.")}
+            {st.envDisabledMessage || t("tg.envDisabledDefault")}
           </div>
         )}
         {st.lastError && (
@@ -211,9 +211,13 @@ export default function TelegramSection({ client = api } = {}) {
         )}
         <div class="tg-toggle-row">
           <div class="tg-toggle-label">
-            <span class="tg-toggle-title" id="tg-enabled-label">{L("Enable bridge", "Включить мост")}</span>
+            <span class="tg-toggle-title" id="tg-enabled-label">{t("tg.enableBridge")}</span>
             <span class="tg-hint">
-              {st.botUsername ? L(`Bot ${st.botUsername} (${st.tokenMask})`, `Бот ${st.botUsername} (${st.tokenMask})`) : st.hasToken ? L(`Token set (${st.tokenMask})`, `Токен задан (${st.tokenMask})`) : L("No token set", "Токен не задан")}
+              {st.botUsername
+                ? t("tg.botInfo", { bot: st.botUsername, mask: st.tokenMask })
+                : st.hasToken
+                  ? t("tg.tokenSet", { mask: st.tokenMask })
+                  : t("tg.noToken")}
             </span>
           </div>
           <button
@@ -227,31 +231,31 @@ export default function TelegramSection({ client = api } = {}) {
           />
         </div>
         <div class="tg-stats">
-          <span>{L("Sent:", "Отправлено:")} {st.stats?.sent ?? 0}</span>
-          <span>{L("Commands:", "Команд:")} {st.stats?.commands ?? 0}</span>
-          <span>{L("Approvals:", "Подтверждений:")} {st.stats?.callbacks ?? 0}</span>
-          <span>{L("Unauthorized rejected:", "Чужих отклонено:")} {st.stats?.rejectedUnauth ?? 0}</span>
+          <span>{t("tg.statSent")} {st.stats?.sent ?? 0}</span>
+          <span>{t("tg.statCommands")} {st.stats?.commands ?? 0}</span>
+          <span>{t("tg.statApprovals")} {st.stats?.callbacks ?? 0}</span>
+          <span>{t("tg.statRejected")} {st.stats?.rejectedUnauth ?? 0}</span>
         </div>
       </section>
 
       {/* Bot token + Proxy + Portal URL */}
       <section class="tg-card">
-        <h3 class="tg-title">{L("Bot connection (@BotFather)", "Подключение бота (@BotFather)")}</h3>
+        <h3 class="tg-title">{t("tg.botConnTitle")}</h3>
         <div class="tg-field">
-          <label htmlFor="tg-token-input">{L("Bot token (@BotFather)", "Токен бота (@BotFather)")}</label>
+          <label htmlFor="tg-token-input">{t("tg.botTokenLabel")}</label>
           <input
             id="tg-token-input"
             class="tg-input"
             type="password"
             autocomplete="off"
             value={tokenInput}
-            placeholder={st.hasToken ? L(`${st.tokenMask} saved (leave empty to keep)`, `${st.tokenMask} сохранено (оставьте пустым, чтобы не менять)`) : "123456789:AAH..."}
+            placeholder={st.hasToken ? t("tg.tokenSavedPh", { mask: st.tokenMask }) : "123456789:AAH..."}
             onInput={(e) => setTokenInput(e.currentTarget.value)}
           />
-          <p class="tg-hint">{L("Stored only in data/telegram.json (0600) and never sent back to the browser.", "Хранится только в data/telegram.json (0600) и никогда не возвращается в браузер.")}</p>
+          <p class="tg-hint">{t("tg.tokenHint")}</p>
         </div>
         <div class="tg-field">
-          <label htmlFor="tg-proxy-input">{L("HTTPS / HTTP proxy (optional)", "HTTPS / HTTP прокси (опционально)")}</label>
+          <label htmlFor="tg-proxy-input">{t("tg.proxyLabel")}</label>
           <input
             id="tg-proxy-input"
             class="tg-input"
@@ -260,10 +264,10 @@ export default function TelegramSection({ client = api } = {}) {
             placeholder="http://127.0.0.1:8080"
             onInput={(e) => setProxyInput(e.currentTarget.value)}
           />
-          <p class="tg-hint">{L("Specify if api.telegram.org is not directly reachable from the server.", "Укажите, если api.telegram.org недоступен напрямую с сервера.")}</p>
+          <p class="tg-hint">{t("tg.proxyHint")}</p>
         </div>
         <div class="tg-field">
-          <label htmlFor="tg-portal-input">{L("Portal URL for \"Open in portal\" buttons", "URL портала для кнопок «Открыть в портале»")}</label>
+          <label htmlFor="tg-portal-input">{t("tg.portalUrlLabel")}</label>
           <input
             id="tg-portal-input"
             class="tg-input"
@@ -275,11 +279,11 @@ export default function TelegramSection({ client = api } = {}) {
         </div>
         <div class="tg-actions">
           <button class="btn-primary" type="button" disabled={saving} onClick={() => saveConfig()}>
-            {saving ? L("Checking…", "Проверяем…") : L("Save and verify", "Сохранить и проверить")}
+            {saving ? t("tg.checking") : t("tg.saveVerify")}
           </button>
           {st.hasToken && (
             <button class="btn" type="button" disabled={saving} onClick={() => saveConfig({ verify: true })}>
-              {L("Test connection", "Проверить соединение")}
+              {t("tg.testConn")}
             </button>
           )}
         </div>
@@ -288,23 +292,23 @@ export default function TelegramSection({ client = api } = {}) {
       {/* Pairing & Allowed Chats */}
       <section class="tg-card">
         <div class="tg-head">
-          <h3 class="tg-title">{L("Linked chats", "Привязанные чаты")} ({st.allowedChats?.length ?? 0})</h3>
+          <h3 class="tg-title">{t("tg.linkedChats")} ({st.allowedChats?.length ?? 0})</h3>
           <button class="btn" type="button" disabled={pairBusy || !st.hasToken} onClick={genPairCode}>
-            {pairBusy ? L("Generating…", "Генерируем…") : L("Generate pairing code", "Сгенерировать код привязки")}
+            {pairBusy ? t("tg.generating") : t("tg.genPairCode")}
           </button>
         </div>
         {st.pairCooldownUntil && st.pairCooldownUntil > now && (
           <div class="tg-banner is-err" role="alert">
-            {L(`Pairing is temporarily locked after 5 failed /pair attempts (until ${new Date(st.pairCooldownUntil).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}).`, `Привязка временно заблокирована после 5 неверных попыток /pair (до ${new Date(st.pairCooldownUntil).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}).`)}
+            {t("tg.pairCooldown", { time: new Date(st.pairCooldownUntil).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) })}
           </div>
         )}
         {pairActive && (
           <div class="tg-pair-box" data-testid="tg-pair-box">
             <div>
               <div class="tg-pair-code">/pair {st.pairCode.code}</div>
-              <div class="tg-pair-ttl">{L("Send to the bot within", "Отправьте боту в течение")} {fmtCountdown(st.pairCode.expiresAt, now)}</div>
+              <div class="tg-pair-ttl">{t("tg.sendWithin")} {fmtCountdown(st.pairCode.expiresAt, now)}</div>
             </div>
-            <button class="btn" type="button" onClick={copyPair}>{L("Copy", "Скопировать")}</button>
+            <button class="btn" type="button" onClick={copyPair}>{t("tg.copy")}</button>
           </div>
         )}
         {st.allowedChats?.length ? (
@@ -312,20 +316,20 @@ export default function TelegramSection({ client = api } = {}) {
             {st.allowedChats.map((c) => (
               <li class="tg-chat-row" key={c.chatId}>
                 <div class="tg-chat-meta">
-                  <span class="tg-chat-name">{c.username || c.firstName || L("Telegram user", "Пользователь Telegram")}</span>
+                  <span class="tg-chat-name">{c.username || c.firstName || t("tg.telegramUser")}</span>
                   <span class="tg-chat-id">chat_id: {c.chatId}</span>
                 </div>
-                <button class="btn" type="button" onClick={() => removeChat(c.chatId)}>{L("Unlink", "Отвязать")}</button>
+                <button class="btn" type="button" onClick={() => removeChat(c.chatId)}>{t("tg.unlink")}</button>
               </li>
             ))}
           </ul>
         ) : (
-          <p class="tg-hint">{L("No linked chats yet. Save the token, click \"Generate pairing code\", and send the /pair command to the bot.", "Пока нет привязанных чатов. Сохраните токен, нажмите «Сгенерировать код привязки» и отправьте команду /pair боту.")}</p>
+          <p class="tg-hint">{t("tg.noChatsHint")}</p>
         )}
         {st.allowedChats?.length > 0 && (
           <div class="tg-actions">
             <button class="btn" type="button" disabled={testBusy} onClick={sendTest}>
-              {testBusy ? L("Sending…", "Отправляем…") : L("Send test", "Отправить тест")}
+              {testBusy ? t("tg.sending") : t("tg.sendTest")}
             </button>
           </div>
         )}
@@ -333,7 +337,7 @@ export default function TelegramSection({ client = api } = {}) {
 
       {/* Event filters, Dangerous commands, Quiet hours */}
       <section class="tg-card">
-        <h3 class="tg-title">{L("Events and security", "События и безопасность")}</h3>
+        <h3 class="tg-title">{t("tg.eventsTitle")}</h3>
         {getFilterItems().map(([key, label, hint]) => (
           <div class="tg-toggle-row" key={key}>
             <div class="tg-toggle-label">
@@ -353,8 +357,8 @@ export default function TelegramSection({ client = api } = {}) {
         ))}
         <div class="tg-toggle-row">
           <div class="tg-toggle-label">
-            <span class="tg-toggle-title" id="tg-danger-guard">{L("Guard against accidental approval of dangerous commands", "Защита от случайного подтверждения опасных команд")}</span>
-            <span class="tg-hint">{L("For rm -rf, sudo, git push --force, show only \"Deny\" and \"Open in portal\". Secrets are always masked as [REDACTED].", "Для rm -rf, sudo, git push --force показывать только «Отклонить» и «Открыть в портале». Секреты всегда маскируются в [REDACTED].")}</span>
+            <span class="tg-toggle-title" id="tg-danger-guard">{t("tg.dangerGuardTitle")}</span>
+            <span class="tg-hint">{t("tg.dangerGuardHint")}</span>
           </div>
           <button
             class="switch"
@@ -368,8 +372,8 @@ export default function TelegramSection({ client = api } = {}) {
         </div>
         <div class="tg-toggle-row">
           <div class="tg-toggle-label">
-            <span class="tg-toggle-title" id="tg-quiet-label">{L("Quiet hours", "Тихие часы")}</span>
-            <span class="tg-hint">{L("Suppress regular turn summaries; critical requests arrive immediately.", "Подавляют итоги обычных ходов; критические запросы приходят сразу.")}</span>
+            <span class="tg-toggle-title" id="tg-quiet-label">{t("tg.quietHoursTitle")}</span>
+            <span class="tg-hint">{t("tg.quietHoursHint")}</span>
           </div>
           <button
             class="switch"
@@ -391,13 +395,13 @@ export default function TelegramSection({ client = api } = {}) {
         </div>
         {st.quietHours?.enabled && (
           <div class="tg-quiet-times">
-            <span>{L("From", "С")}</span>
+            <span>{t("tg.from")}</span>
             <input
               type="time"
               value={st.quietHours.from || "23:00"}
               onChange={(e) => saveConfig({ quietHours: { ...st.quietHours, from: e.currentTarget.value } })}
             />
-            <span>{L("to", "до")}</span>
+            <span>{t("tg.to")}</span>
             <input
               type="time"
               value={st.quietHours.to || "08:00"}
@@ -409,7 +413,7 @@ export default function TelegramSection({ client = api } = {}) {
 
       {/* Commands reference */}
       <section class="tg-card">
-        <h3 class="tg-title">{L("Bot commands", "Команды бота")}</h3>
+        <h3 class="tg-title">{t("tg.commandsTitle")}</h3>
         <div class="tg-cmd-list">
           {getCommands().map(([cmd, desc]) => (
             <div class="tg-cmd-item" key={cmd}>
@@ -423,7 +427,7 @@ export default function TelegramSection({ client = api } = {}) {
       {/* Security alerts */}
       {st.securityAlerts?.length > 0 && (
         <section class="tg-card">
-          <h3 class="tg-title">{L("Security log", "Журнал безопасности")}</h3>
+          <h3 class="tg-title">{t("tg.securityLogTitle")}</h3>
           <ul class="tg-chat-list">
             {[...st.securityAlerts].reverse().slice(0, 5).map((a, i) => (
               <li class="tg-chat-row" key={`${a.at}-${i}`}>
@@ -439,16 +443,16 @@ export default function TelegramSection({ client = api } = {}) {
 
       {/* Emergency revoke */}
       <section class="tg-card tg-danger">
-        <h3 class="tg-title">{L("Emergency revoke", "Аварийный отзыв")}</h3>
-        <p class="tg-hint">{L("If your phone is lost, immediately unlinks all chats, stops the bot, and invalidates all pending buttons in chat.", "При потере телефона мгновенно отвязывает все чаты, останавливает бота и аннулирует все ожидающие кнопки в чате.")}</p>
+        <h3 class="tg-title">{t("tg.revokeTitle")}</h3>
+        <p class="tg-hint">{t("tg.revokeHint")}</p>
         {!confirmRevoke ? (
           <button class="btn-danger tg-danger-btn" type="button" onClick={() => setConfirmRevoke(true)}>
-            {L("Unlink all chats and stop bot", "Отвязать все чаты и остановить бота")}
+            {t("tg.revokeBtn")}
           </button>
         ) : (
           <div class="tg-actions">
-            <button class="btn-danger" type="button" onClick={emergencyRevoke}>{L("Yes, unlink and stop", "Да, отвязать и остановить")}</button>
-            <button class="btn" type="button" onClick={() => setConfirmRevoke(false)}>{L("Cancel", "Отмена")}</button>
+            <button class="btn-danger" type="button" onClick={emergencyRevoke}>{t("tg.revokeConfirm")}</button>
+            <button class="btn" type="button" onClick={() => setConfirmRevoke(false)}>{t("tg.cancel")}</button>
           </div>
         )}
       </section>

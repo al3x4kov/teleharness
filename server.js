@@ -15,7 +15,13 @@ import { TerminalManager } from "./lib/terminal.js";
 import { terminalRoutes, createTerminalUpgradeHandler } from "./routes/terminal.js";
 import { createSystemdManager } from "./lib/systemd.js";
 import { systemdRoutes } from "./routes/systemd.js";
+import { WorkspaceRegistry, normDirKey } from "./lib/workspace-registry.js";
+import { workspaceRoutes } from "./routes/workspaces.js";
+import { createDevServicesRadar } from "./lib/dev-services.js";
+import { devServicesRoutes } from "./routes/dev-services.js";
 import { createSecurityManager } from "./lib/security/index.js";
+import { createSkillMcpFirewall } from "./lib/security/skill-mcp-firewall.js";
+import { evaluateTriggerTaint } from "./lib/security/taint.js";
 import { securityRoutes, handleInternalEgress } from "./routes/security.js"; // FEAT-20.7
 import { worktreeRule } from "./shared/worktree.js"; // FEAT-20.7
 import { linuxJailLine } from "./lib/linux-jail.mjs"; // FEAT-20.7: тесты тенанта в песочнице
@@ -121,6 +127,8 @@ import {
   rotateOwnToken,
   getSystemPrompt,
   setSystemPrompt,
+  getUserLang,
+  setUserLang,
   cleanPins,
   getPins,
   setPins,
@@ -566,7 +574,7 @@ async function handlePairClaim(req, res) {
 // defaults/projects against these instead of sending a request the policy
 // will refuse with 403.
 async function meFace(user) {
-  const out = { id: user.id, name: user.name, role: user.role, engines: enginesOf(user) };
+  const out = { id: user.id, name: user.name, role: user.role, engines: enginesOf(user), lang: getUserLang(user.id) };
   if (!isAdmin(user)) {
     let agents = [];
     try {
@@ -1053,7 +1061,25 @@ const github = (() => {
     const inputs = cleanInputs(framed, Array.isArray(versionDef?.inputs) ? versionDef.inputs : []);
     const face = eventFace(ev);
     const eventRef = face.ref;
-    return temporalDeps.startPipeline({ owner: trigger.owner, definitionId: trigger.definitionId, version, requestId, inputs, source: "github", triggerId: trigger.id, eventRef, eventUrl: face.url, attempt: extra?.attempt ?? null });
+    const taintEnabled = typeof skillMcpFirewall !== "undefined" ? skillMcpFirewall.getTaintPolicy().enabled !== false : true;
+    const taint = evaluateTriggerTaint(ev, trigger, { enabled: taintEnabled, source: "github" });
+    if (taint.tainted) {
+      try {
+        securityManager?.audit?.record?.({
+          userId: trigger.owner,
+          userName: ownerUser?.name || trigger.owner,
+          kind: "firewall",
+          target: `taint:${eventRef}`,
+          result: taint.taintFindings.length > 0 ? "warn" : "ok",
+          reason: `Run marked tainted (${taint.taintReason}, findings: ${taint.taintFindings.length})`,
+        });
+      } catch {}
+    }
+    return temporalDeps.startPipeline({
+      owner: trigger.owner, definitionId: trigger.definitionId, version, requestId, inputs,
+      source: "github", triggerId: trigger.id, eventRef, eventUrl: face.url, attempt: extra?.attempt ?? null,
+      tainted: taint.tainted, taintReason: taint.taintReason, taintFindings: taint.taintFindings,
+    });
   };
   const permissions = createPermissionCache({ apiBase: config.TELEHARNESS_GITHUB_API || undefined, log: (m) => console.log(m) });
   const githubPermissionCheck = async (login, repo, trigger) => {
@@ -1236,6 +1262,19 @@ const securityManager = createSecurityManager({
   },
 });
 if (!MOCK && process.env.TELEHARNESS_SKIP_ORPHAN_CLEANUP !== "1") securityManager.startupOrphanCleanup().catch(() => {});
+
+const skillMcpFirewall = createSkillMcpFirewall({
+  dataDir: DATA_DIR,
+  appRoot: ROOT,
+  homeDir: config.TELEHARNESS_HOME || process.env.HOME || "",
+  mcpControlOpts: () => ({
+    dataDir: DATA_DIR,
+    home: config.TELEHARNESS_HOME || process.env.HOME || "",
+    claudeMcpConfig: config.TELEHARNESS_CLAUDE_MCP_CONFIG || "",
+  }),
+  audit: securityManager.audit,
+});
+
 const systemdManager = createSystemdManager();
 
 // ---- FEAT-20.6: журнал расхода по ценам API (<data>/usage-ledger.sqlite) -----------------
@@ -2063,6 +2102,34 @@ const verifyRunner = createVerifyRunner({
   tenantAgent: async () => defaultTenantAgent(await agentList(), config.TELEHARNESS_TENANT_AGENT),
   recordService: (x) => costRecorder.service(x),
 });
+const workspaceRegistry = new WorkspaceRegistry({
+  file: path.join(DATA_DIR, "workspace-registry.json"),
+  dirProblem,
+  log: (msg) => errLog("workspace-registry", msg),
+});
+const devServicesRadar = createDevServicesRadar();
+
+async function workspaceSessionExtras(user, admin, fallbackDir = null) {
+  const counts = new Map();
+  const dirs = [];
+  if (admin) {
+    const idx = await fetchSessionIndex().catch(() => new Map());
+    for (const d of idx.values()) {
+      if (typeof d !== "string" || !d) continue;
+      if (!projectCandidate(d, { tenantHome: config.TELEHARNESS_TENANT_HOME, problem: dirProblem, exists: (x) => { try { return statSync(x).isDirectory(); } catch { return false; } } })) continue;
+      const k = normDirKey(d);
+      counts.set(k, (counts.get(k) ?? 0) + 1);
+      if (counts.get(k) === 1) dirs.push(d);
+    }
+    if (fallbackDir && !dirProblem(fallbackDir)) dirs.push(fallbackDir);
+    if (ROOT && !dirProblem(ROOT)) dirs.push(ROOT);
+  } else if (Array.isArray(user?.directories)) {
+    dirs.push(...user.directories);
+  }
+  const recentDir = temporalDeps?.store?.list?.(user.id)?.filter((r) => dirAllowed(user, r.directory))?.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))[0]?.directory ?? null;
+  return { dirs, counts, recentDir };
+}
+
 const temporalDeps={sendJson,readJsonBody,dirAllowed,engineAllowed,getUser,errLog,
   verifyModels: verifyAvailableModels,
   // FEAT-19.30 / FEAT-19.31: читаемые названия моделей для UI Temporal (отдаются с фильтрацией по правам пользователя).
@@ -2074,7 +2141,7 @@ const temporalDeps={sendJson,readJsonBody,dirAllowed,engineAllowed,getUser,errLo
     for (const m of opencodeTemporalCatalog()) out[m.id] = m.name;
     return out;
   },
-  // BUG-251 / FEAT-19.16: pipe folders and the project picker (no typed paths).
+  // BUG-251 / FEAT-19.16: pipe folders and the project picker (WorkspaceRegistry + sessions).
   ensureDir:(d)=>mkdirSync(d,{recursive:true}),
   defaultProject:(user)=>defaultDir(user,CHAT_DIR),
   projectsFor:async(user)=>{
@@ -2084,6 +2151,17 @@ const temporalDeps={sendJson,readJsonBody,dirAllowed,engineAllowed,getUser,errLo
     return [...counts.entries()].sort((a,b)=>b[1]-a[1]).map(([d])=>d)
       .filter(d=>projectCandidate(d,{tenantHome:config.TELEHARNESS_TENANT_HOME,problem:dirProblem,exists:x=>{try{return statSync(x).isDirectory();}catch{return false;}}}))
       .slice(0,60); // BUG-253
+  },
+  workspaceProjects:async(user,{admin,recentDir,fallbackDir,force}={})=>{
+    const extra=await workspaceSessionExtras(user,admin,fallbackDir);
+    return workspaceRegistry.listForUser(user,{
+      admin:Boolean(admin),
+      dirAllowed,
+      extraDirs:extra.dirs,
+      recentDir:recentDir??extra.recentDir,
+      sessionCounts:extra.counts,
+      force:Boolean(force),
+    });
   },
   store:new DefinitionStore({file:path.join(DATA_DIR,"temporal-definitions.json")}),
   enabledTriggers:(user,definitionId)=>github.store.list(user.id).filter(t=>t.definitionId===definitionId&&t.enabled),
@@ -2413,6 +2491,7 @@ const API_ROUTES = validateTable([
     runEmptyChatGc, emptyChatGcInput, gcEmptyMin: config.TELEHARNESS_GC_EMPTY_MIN, pendingRemovals, ownerlessTenantDirs,
     lastGc: () => lastGc, gcRunning: () => gcRunning, gcSweep, rotateOwnToken, setAuthCookie, createSession, isHttps,
     getSystemPrompt, setSystemPrompt, cleanSystemPrompt, SYSTEM_PROMPT_MAX,
+    getUserLang, setUserLang,
     getPins, setPins, cleanPins, PINS_MAX, visibleIds: visiblePinIds,
     createPairCode, publicUrl: config.TELEHARNESS_PUBLIC_URL,
     getAutoRelay, setAutoRelay, cleanAutoRelay, readAutoRelay, AUTO_RELAY_ORDER_MAX, autoRelayModelOk, // FEAT-18.6
@@ -2470,6 +2549,12 @@ const API_ROUTES = validateTable([
       const dirs = chats.map((c) => c.dir).filter(Boolean);
       if (Array.isArray(user?.directories)) dirs.push(...user.directories);
       if (admin && ROOT) dirs.push(ROOT);
+      const ws = await workspaceRegistry.listForUser(user, { admin: Boolean(admin), dirAllowed }).catch(() => null);
+      if (ws?.projects?.length) {
+        for (const p of ws.projects) {
+          if (p.directory && (p.hasOpenspec || p.pinned)) dirs.push(p.directory);
+        }
+      }
       return dirs;
     },
     isDirBusy: (dir) => {
@@ -2484,10 +2569,37 @@ const API_ROUTES = validateTable([
       return false;
     },
   }),
+  ...workspaceRoutes({
+    sendJson,
+    readJsonBody,
+    errLog,
+    registry: workspaceRegistry,
+    dirAllowed,
+    dirProblem,
+    extraDirsFor: (user, admin) => workspaceSessionExtras(user, admin, defaultDir(user, CHAT_DIR)),
+    defaultBrowseDir: HOME_DIR,
+  }),
+  ...devServicesRoutes({
+    sendJson,
+    errLog,
+    radar: devServicesRadar,
+    projectsForAdmin: async (user) => {
+      const extra = await workspaceSessionExtras(user, true, defaultDir(user, CHAT_DIR));
+      const snap = await workspaceRegistry.listForUser(user, {
+        admin: true,
+        dirAllowed,
+        extraDirs: extra.dirs,
+        recentDir: extra.recentDir,
+        sessionCounts: extra.counts,
+      });
+      return snap?.projects ?? [];
+    },
+  }),
   ...mcpControlRoutes({
     sendJson,
     readJsonBody,
     errLog,
+    firewall: () => skillMcpFirewall,
     controlOpts: () => ({
       dataDir: DATA_DIR,
       home: config.TELEHARNESS_HOME || process.env.HOME || "",
@@ -2498,7 +2610,7 @@ const API_ROUTES = validateTable([
   ...telegramRoutes({ sendJson, readJsonBody, errLog, bridge: () => telegramBridge }),
   ...terminalRoutes({ sendJson, readJsonBody, manager: () => terminalManager }),
   ...systemdRoutes({ sendJson, errLog, manager: () => systemdManager }),
-  ...securityRoutes({ sendJson, readJsonBody, security: () => securityManager, getUser, setUserSecurity }),
+  ...securityRoutes({ sendJson, readJsonBody, security: () => securityManager, firewall: () => skillMcpFirewall, getUser, setUserSecurity }),
   ...pushRoutes({ sendJson, readJsonBody, push: () => webPush }),
   ...voiceRoutes({ sendJson, readBody, readJsonBody, voice: voiceService, quota: voiceQuota }),
   ...sessionRoutes({

@@ -11,8 +11,10 @@ import {
   toggleTaskCheckbox,
 } from "../lib/openspec.js";
 import { listBeads } from "../lib/beads.js";
+import { disambiguateProjects, normDirKey } from "../lib/workspace-registry.js";
 
 const OVERVIEW_CACHE_TTL_MS = 5000;
+const OVERVIEW_MAX_PROJECTS = 200;
 
 function safeDecode(raw) {
   try {
@@ -20,6 +22,56 @@ function safeDecode(raw) {
   } catch {
     return null;
   }
+}
+
+function filterOverviewPayload(base, url) {
+  const qRaw = (url.searchParams.get("q") ?? "").trim().toLowerCase();
+  const projectRaw = (url.searchParams.get("project") ?? "").trim();
+  const projectKey = projectRaw ? normDirKey(projectRaw) : "";
+  const status = (url.searchParams.get("status") ?? "").trim().toLowerCase();
+  const kind = (url.searchParams.get("kind") ?? "").trim().toLowerCase();
+
+  if (!qRaw && !projectKey && (!status || status === "all") && (!kind || kind === "all")) {
+    return base;
+  }
+
+  const matchProject = (it) => !projectKey || normDirKey(it.directory) === projectKey;
+  const matchQuery = (it) => {
+    if (!qRaw) return true;
+    return [it.id, it.slug, it.title, it.projectName, it.displayLabel]
+      .filter(Boolean)
+      .some((v) => String(v).toLowerCase().includes(qRaw));
+  };
+  const matchStatus = (c) => {
+    if (!status || status === "all") return true;
+    if (status === "errors") return (c.validation?.errorsCount ?? 0) > 0;
+    if (status === "ready") return Boolean(c.archiveReady);
+    if (status === "in-progress") return !c.archiveReady && (c.validation?.errorsCount ?? 0) === 0;
+    return true;
+  };
+
+  let changes = base.changes.filter((c) => matchProject(c) && matchQuery(c) && matchStatus(c));
+  let specs = base.specs.filter((s) => matchProject(s) && matchQuery(s));
+  let archived = base.archived.filter((a) => matchProject(a) && matchQuery(a));
+
+  if (kind === "changes") {
+    specs = [];
+    archived = [];
+  } else if (kind === "specs") {
+    changes = [];
+    archived = [];
+  } else if (kind === "archived" || kind === "archive") {
+    changes = [];
+    specs = [];
+  }
+
+  return {
+    ...base,
+    changes,
+    specs,
+    archived,
+    filtered: true,
+  };
 }
 
 export function specsRoutes(deps) {
@@ -68,7 +120,7 @@ export function specsRoutes(deps) {
           const force = url.searchParams.get("refresh") === "1";
           const cached = !force ? overviewCache.get(cacheKey) : null;
           if (cached && Date.now() - cached.at < OVERVIEW_CACHE_TTL_MS) {
-            return sendJson(res, 200, cached.payload);
+            return sendJson(res, 200, filterOverviewPayload(cached.payload, url));
           }
 
           const rawDirs = await projectDirs(user, admin);
@@ -84,17 +136,28 @@ export function specsRoutes(deps) {
           }
 
           const scanned = await Promise.all(
-            dirs.slice(0, 40).map((d) =>
+            dirs.slice(0, OVERVIEW_MAX_PROJECTS).map((d) =>
               scanProjectSpecs(d, { withDrift: false }).catch(() => null),
             ),
           );
 
+          const validScanned = scanned.filter((item) => item && (item.hasOpenspec || item.hasBeads));
+          const disambiguated = disambiguateProjects(
+            validScanned.map((item) => ({ directory: item.directory })),
+          );
+          const labelByDir = new Map(disambiguated.map((d) => [normDirKey(d.directory), d]));
+
           const projects = [];
           const changes = [];
+          const specs = [];
+          const archived = [];
           const summary = { projectsWithSpecs: 0, active: 0, specs: 0, archived: 0, errorChanges: 0, readyToArchive: 0, doneTasks: 0, totalTasks: 0 };
 
-          for (const item of scanned) {
-            if (!item || (!item.hasOpenspec && !item.hasBeads)) continue;
+          for (const item of validScanned) {
+            const meta = labelByDir.get(normDirKey(item.directory));
+            const displayLabel = meta?.displayLabel || item.projectName;
+            const parentHint = meta?.parentHint || "";
+            const duplicateName = Boolean(meta?.duplicateName);
             if (item.hasOpenspec) summary.projectsWithSpecs += 1;
             summary.active += item.summary.active;
             summary.specs += item.summary.specs;
@@ -106,16 +169,38 @@ export function specsRoutes(deps) {
             projects.push({
               directory: item.directory,
               projectName: item.projectName,
+              displayLabel,
+              parentHint,
+              duplicateName,
               hasOpenspec: item.hasOpenspec,
               hasBeads: item.hasBeads,
               isGit: item.isGit,
               summary: item.summary,
             });
-            for (const c of item.changes) {
+            for (const c of item.changes ?? []) {
               changes.push({
                 ...c,
                 directory: item.directory,
                 projectName: item.projectName,
+                displayLabel,
+                isGit: item.isGit,
+              });
+            }
+            for (const s of item.specs ?? []) {
+              specs.push({
+                ...s,
+                directory: item.directory,
+                projectName: item.projectName,
+                displayLabel,
+                isGit: item.isGit,
+              });
+            }
+            for (const a of item.archive ?? []) {
+              archived.push({
+                ...a,
+                directory: item.directory,
+                projectName: item.projectName,
+                displayLabel,
                 isGit: item.isGit,
               });
             }
@@ -127,16 +212,22 @@ export function specsRoutes(deps) {
             const openA = a.tasks.total - a.tasks.done;
             const openB = b.tasks.total - b.tasks.done;
             if (openB !== openA) return openB - openA;
-            return `${a.projectName}/${a.id}`.localeCompare(`${b.projectName}/${b.id}`);
+            return `${a.displayLabel}/${a.id}`.localeCompare(`${b.displayLabel}/${b.id}`);
+          });
+          specs.sort((a, b) => `${a.displayLabel}/${a.id}`.localeCompare(`${b.displayLabel}/${b.id}`));
+          archived.sort((a, b) => {
+            const cmp = String(b.date ?? b.id).localeCompare(String(a.date ?? a.id));
+            if (cmp !== 0) return cmp;
+            return `${a.displayLabel}/${a.id}`.localeCompare(`${b.displayLabel}/${b.id}`);
           });
 
-          const payload = { projects, changes, summary, cachedAt: Date.now() };
+          const payload = { projects, changes, specs, archived, summary, cachedAt: Date.now() };
           overviewCache.set(cacheKey, { at: Date.now(), payload });
           if (overviewCache.size > 32) {
             const oldest = overviewCache.keys().next().value;
             overviewCache.delete(oldest);
           }
-          sendJson(res, 200, payload);
+          sendJson(res, 200, filterOverviewPayload(payload, url));
         } catch (err) {
           errLog("specs.overview", err);
           sendJson(res, 500, { error: "Не удалось собрать сводку спецификаций." });

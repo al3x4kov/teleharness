@@ -6,6 +6,7 @@
 import "./app.css";
 import { render } from "preact";
 import { applyStoredTheme } from "./lib/theme.js";
+import { initLang } from "./lib/i18n.js";
 import AppShell from "./components/AppShell.jsx";
 import { listenServiceWorker, pushSupport, registerServiceWorker, startPresence } from "./lib/push.js";
 // FEAT-09.20: слой стиля приложения Claude — ПОСЛЕДНИМ, чтобы перекрыть
@@ -16,6 +17,7 @@ import "./claude-look.css";
 // already covers pre-paint; this keeps the attribute authoritative for the
 // SPA lifetime no matter which route the tab boots on.
 applyStoredTheme();
+void initLang();
 
 render(
   <AppShell />,

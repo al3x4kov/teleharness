@@ -149,7 +149,7 @@ test('PR-шаг в мосту — поля из закреплённой вер�
   assert.deepEqual(await bridge('step',{workflowId,stepId:'pr'}),{state:'done',url:'https://gh/pull/1'});
   assert.deepEqual(seen[0],{user:{id:'a',role:'admin'},workflowId,stepId:'pr',project:'/p',workspace:path.join('/p','pipelines','zadacha'),
     pipeName:'Задача',pipeSlug:'zadacha',inputs:{repo:'octo/hello'},description:'описание PR',
-    branch:'teleharness/fix',base:'main',title:'Фикс',mode:'same-branch',approved:false,sourceEngine:'claude',signal:undefined});
+    branch:'teleharness/fix',base:'main',title:'Фикс',mode:'same-branch',approved:false,tainted:false,sourceEngine:'claude',signal:undefined});
   assert.deepEqual(await bridge('step',{workflowId,stepId:'pr',approved:true}),{state:'done',url:'https://gh/pull/1'});
   assert.equal(seen[1].approved,true);
   const strict=mk(async()=>{throw new Error('не должен вызываться');});

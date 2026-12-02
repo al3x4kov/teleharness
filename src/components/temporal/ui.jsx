@@ -4,21 +4,22 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import { t, locale } from "../../lib/i18n.js";
-import { CI_ATTEMPTS_MAX } from "../../../shared/temporal-templates.js";
+import { CI_ATTEMPTS_MAX } from "../../../shared/temporal-templates.js"; // FEAT-20.3
 
 export const KINDS = {
   wait: { cls: "t-wait", icon: "◆", get text() { return t("temporal.kind.wait"); } },
   run: { cls: "t-run", icon: "↻", get text() { return t("temporal.kind.run"); } },
   quota: { cls: "t-quota", icon: "⧗", get text() { return t("temporal.kind.quota"); } },
-  slot: { cls: "t-quota", icon: "⧗", get text() { return t("temporal.kind.slot"); } },
+  slot: { cls: "t-quota", icon: "⧗", get text() { return t("temporal.kind.slot"); } }, // FEAT-19.36
   paused: { cls: "t-off", icon: "❚❚", get text() { return t("temporal.kind.paused"); } },
-  github: { cls: "t-wait", icon: "⧗", get text() { return t("temporal.kind.github"); } },
+  github: { cls: "t-wait", icon: "⧗", get text() { return t("temporal.kind.github"); } }, // FEAT-20.3 (кр. 14): шаг PR ждёт токен/сеть
   ok: { cls: "t-ok", icon: "✓", get text() { return t("temporal.kind.ok"); } },
   err: { cls: "t-err", icon: "✕", get text() { return t("temporal.kind.err"); } },
   rejected: { cls: "t-err", icon: "✕", get text() { return t("temporal.kind.rejected"); } },
   cancel: { cls: "t-off", icon: "⊘", get text() { return t("temporal.kind.cancel"); } },
   term: { cls: "t-off", icon: "■", get text() { return t("temporal.kind.term"); } },
   queued: { cls: "t-off", icon: "…", get text() { return t("temporal.kind.queued"); } },
+  expired: { cls: "t-off", icon: "◷", get text() { return t("temporal.kind.expired"); } },
   unavailable: { cls: "t-err", icon: "?", get text() { return t("temporal.kind.unavailable"); } },
 };
 
@@ -163,12 +164,12 @@ export const STEP_TYPES_UI = {
   timer: { icon: "⏱", get label() { return t("temporal.type.timer"); } },
   approval: { icon: "◆", get label() { return t("temporal.type.approval"); } },
   model: { icon: "✦", get label() { return t("temporal.type.model"); } },
-  verify: { icon: "🛡", get label() { return t("temporal.type.verify"); } },
-  command: { icon: "⌘", get label() { return t("temporal.type.command"); } },
+  verify: { icon: "🛡", get label() { return t("temporal.type.verify"); } }, // FEAT-22.1
+  command: { icon: "⌘", get label() { return t("temporal.type.command"); } }, // FEAT-19.36
   parallel: { icon: "⑂", get label() { return t("temporal.type.parallel"); } },
   condition: { icon: "⋔", get label() { return t("temporal.type.condition"); } },
   artifact: { icon: "▤", get label() { return t("temporal.type.artifact"); } },
-  pull_request: { icon: "⇡", get label() { return t("temporal.type.pull_request"); } },
+  pull_request: { icon: "⇡", get label() { return t("temporal.type.pull_request"); } }, // FEAT-20.3
 };
 
 export function errorText(e) {
@@ -176,12 +177,15 @@ export function errorText(e) {
   return e?.body?.error || t("temporal.err.generic");
 }
 
+// FEAT-20.3 (2.5): источник запуска — словами (T-14): GitHub-событие вида
+// owner/repo#142 · метка agent (+ «попытка N из 2» для «Починить CI»), расписание,
+// ручной запуск. Предел попыток — тот же, что на сервере (shared).
 export const SUPERVISOR_STATUS_UI = {
-  watching: { icon: "🛡", cls: "t-run", get label() { return t("temporal.sup.status.watching"); } },
-  healing: { icon: "🛠", cls: "t-wait", get label() { return t("temporal.sup.status.healing"); } },
-  completed: { icon: "✓", cls: "t-ok", get label() { return t("temporal.sup.status.completed"); } },
-  escalated: { icon: "⚠", cls: "t-err", get label() { return t("temporal.sup.status.escalated"); } },
-  stopped: { icon: "⏹", cls: "t-off", get label() { return t("temporal.sup.status.stopped"); } },
+  watching: { get label() { return t("temporal.sup.status.watching"); }, icon: "🛡", cls: "t-run" },
+  healing: { get label() { return t("temporal.sup.status.healing"); }, icon: "🛠", cls: "t-wait" },
+  completed: { get label() { return t("temporal.sup.status.completed"); }, icon: "✓", cls: "t-ok" },
+  escalated: { get label() { return t("temporal.sup.status.escalated"); }, icon: "⚠", cls: "t-err" },
+  stopped: { get label() { return t("temporal.sup.status.stopped"); }, icon: "⏹", cls: "t-off" },
 };
 
 export function sourceText(run) {
@@ -200,6 +204,8 @@ export function sourceText(run) {
   return t("temporal.source.manual");
 }
 
+// FEAT-20.3 (2.5, T-15): ожидание шага PR — словами; auth предлагает обновить токен.
+// Причина — как её называет шаг: github_auth, push_network, github_rate_limited…
 export function ghWait(reason = "") {
   const kind = String(reason).replace(/^(?:github|push)_/, "");
   if (kind === "auth") return { title: t("temporal.gh.wait.authTitle"), needToken: true, text: t("temporal.gh.wait.authText") };
@@ -209,9 +215,13 @@ export function ghWait(reason = "") {
   return { title: t("temporal.gh.wait.defTitle"), text: t("temporal.gh.wait.defText") };
 }
 
+// Номер PR из его адреса (https://github.com/owner/repo/pull/318 → 318) или null.
 export const prNumber = (url) => (/\/pull\/(\d+)/.exec(String(url ?? ""))?.[1] ?? null);
 const commit = (sha) => (sha ? ` ${sha}` : "");
 
+// FEAT-20.3 (2.5, кр. 12; T-14, T-16, D-4): итог шага «Открыть PR» словами.
+// pr — состояние шага от воркера {state, url, outcome, branch, base, sha}.
+// Запуски старой версии без outcome показываются нейтрально («готов к ревью»).
 export function prOutcome(pr, mode = "new") {
   if (!pr) return null;
   if (pr.state === "no_changes") return { tone: "off", title: t("temporal.pr.noChangesTitle"), text: t("temporal.pr.noChangesText") };
@@ -228,20 +238,37 @@ export function prOutcome(pr, mode = "new") {
   return null;
 }
 
-const STEP_ERROR_CODES = new Set(["branch_moved", "push_rejected", "github_rejected", "no_token", "worktree", "forbidden", "no_repo", "command_failed", "verify_failed"]);
+// Отказ шага PR (T-16): заголовок по виду отказа; текст — с сервера.
+const STEP_ERROR_CODES = new Set([
+  "branch_moved",
+  "push_rejected",
+  "github_rejected",
+  "no_token",
+  "worktree",
+  "forbidden",
+  "no_repo",
+  "command_failed",
+  "verify_failed",
+]);
 export const stepErrorTitle = (code) => t(STEP_ERROR_CODES.has(code) ? "temporal.pr.err." + code : "temporal.pr.err.default");
 
+// FEAT-20.3 (2.5, T-16): статус запуска — отказ шага PR назван словами
+// («Отправка отклонена», «Ветка обновлена человеком»), а не общее «Ошибка».
 export function RunStatus({ kind, stepError = null }) {
   if (stepError && kind === "err")
     return <span class="t-pill t-err" data-kind="err"><i aria-hidden="true">✕</i>{stepErrorTitle(stepError.code)}</span>;
   return <StatusPill kind={kind} />;
 }
 
+// FEAT-20.3 (2.5, T-17): куда ведёт запись журнала: для красного CI в PR — на сам PR
+// (там видно, что чинить), иначе на событие (запуск Actions, задача). Адрес PR строится
+// от origin события — так работает и для GitHub Enterprise, не только github.com.
+// toPr — только когда адрес действительно ведёт на PR: надпись и адрес не расходятся.
 export function eventTarget(entry) {
   const ev = entry?.eventJson ?? {};
   const href = typeof ev.url === "string" && ev.url ? ev.url : null;
   if (ev.kind === "ci_failed" && ev.prNumber != null && entry?.repo) {
-    try { return { href: `${new URL(ev.url).origin}/${entry.repo}/pull/${ev.prNumber}`, toPr: true }; } catch {}
+    try { return { href: `${new URL(ev.url).origin}/${entry.repo}/pull/${ev.prNumber}`, toPr: true }; } catch { /* адрес события не разобрался — ведём на него как есть */ }
   }
   return { href, toPr: false };
 }

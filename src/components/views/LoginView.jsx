@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { loginWithToken, me } from "../../lib/store.js";
 import { TeleharnessMark } from "../Menu.jsx";
-import { t } from "../../lib/i18n.js";
+import { LANGS, lang, setLang, t } from "../../lib/i18n.js";
 import { pairError } from "./PairView.jsx";
 import "../views.css";
 
@@ -186,6 +186,18 @@ export default function LoginView() {
     <div class="login-screen">
       <canvas class={"login-rain" + (rainOn ? " is-on" : "")} ref={rainRef} aria-hidden="true" />
       <div class="login-core">
+        <div class="login-lang-wrap">
+          <select
+            class="login-lang-select"
+            aria-label={t("login.language")}
+            value={lang.value}
+            onChange={(e) => setLang(e.currentTarget.value, { sync: false })}
+          >
+            {LANGS.map((l) => (
+              <option key={l.id} value={l.id} lang={l.id}>{l.label}</option>
+            ))}
+          </select>
+        </div>
         {/* BUG-104: тот же знак, что в меню и приветствии (FEAT-09.20, BRIEF-11):
             терракотовая «искра» + «teleharness» антиквой; синий — цвет выбора, не бренда. */}
         <div class="login-mark" aria-hidden="true">

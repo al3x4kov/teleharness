@@ -41,7 +41,7 @@ afterEach(() => {
 const ADMIN = { id: "admin", name: "admin", role: "admin" };
 const USER = { id: "u_n", name: "Carol", role: "user" };
 // FEAT-11.18: «Подписки» видны всем пользователям (владелец 2026-11-12) — из admin-списка убраны
-const ADMIN_TITLES = ["Компьютер", "Агенты ACP", "Пользователи", "Активные ходы", "Фоновые агенты", "Telegram-мост", "Администрирование"];
+const ADMIN_TITLES = ["Компьютер", "Проекты и корни", "Агенты ACP", "Пользователи", "Активные ходы", "Фоновые агенты", "Telegram-мост", "Администрирование"];
 
 test("router: #/settings/<раздел> и #/settings/<раздел>/<глубже> — экран настроек", () => {
   assert.deepEqual(ui.match("/settings/models").params, { section: "models" });
@@ -64,7 +64,7 @@ test("resolveSettings: известный раздел, неизвестный, 
     assert.equal(ui.resolveSettings("computer", sub, { admin: false }), "unknown", `computer/${sub} tenant`);
     assert.deepEqual(ui.resolveSettings("computer", sub, { admin: true }), { section: "computer", sub }, `computer/${sub} admin`);
   }
-  assert.deepEqual([...ui.ADMIN_SECTIONS].sort(), ["acp", "active", "background", "computer", "telegram", "users"]);
+  assert.deepEqual([...ui.ADMIN_SECTIONS].sort(), ["acp", "active", "background", "computer", "telegram", "users", "workspaces"]);
 });
 
 test("П32.У1 корень admin: группы «Чаты · Приложение · Возможности · Администрирование», строки ведут в разделы, детализация — переключатель в строке", async () => {
@@ -74,7 +74,7 @@ test("П32.У1 корень admin: группы «Чаты · Приложени
   await t$.waitFor(() => $(root, 'a[href="#/settings/voice"]'));
   assert.deepEqual($$(root, ".set-group-title").map((e) => e.textContent), ["Чаты", "Приложение", "Возможности", "Администрирование"]);
   const hrefs = $$(root, "a.set-link").map((a) => a.getAttribute("href"));
-  for (const id of ["models", "prompt", "voice", "appearance", "notifications", "mcp", "subscription", "security", "computer", "users", "active", "acp", "background", "telegram", "about"]) {
+  for (const id of ["models", "prompt", "voice", "appearance", "language", "notifications", "mcp", "subscription", "security", "computer", "workspaces", "users", "active", "acp", "background", "telegram", "about"]) {
     assert.ok(hrefs.includes("#/settings/" + id), id);
   }
   assert.match($(root, ".set-account").textContent, /admin.*администратор · Teleharness \d+\.\d+\.\d+/);
@@ -100,7 +100,7 @@ test("П32.Н2 пользователь: в корне нет admin-строк �
   top.unmount();
   assert.ok(top0.includes("Подписки"), "FEAT-11.18: строка «Подписки» у обычного пользователя есть");
   const allAdminIds = [...ui.ADMIN_SECTIONS].sort();
-  assert.deepEqual(allAdminIds, ["acp", "active", "background", "computer", "telegram", "users"], "проверяем все 6 ADMIN_SECTIONS");
+  assert.deepEqual(allAdminIds, ["acp", "active", "background", "computer", "telegram", "users", "workspaces"], "проверяем все 7 ADMIN_SECTIONS");
   for (const id of allAdminIds) {
     location.hash = "#/settings/" + id;
     const h = t$.mount(ui.SettingsView, { section: id });
@@ -112,7 +112,7 @@ test("П32.Н2 пользователь: в корне нет admin-строк �
     h.unmount();
   }
   const paths = fetchCalls.map((c) => c.path);
-  for (const p of ["/teleharness/api/host", "/teleharness/api/host/systemd/status", "/teleharness/api/usage", "/teleharness/api/admin/users", "/teleharness/api/status", "/teleharness/api/acp/catalog", "/teleharness/api/temporal/triggers", "/teleharness/api/telegram/status"]) {
+  for (const p of ["/teleharness/api/host", "/teleharness/api/host/systemd/status", "/teleharness/api/usage", "/teleharness/api/admin/users", "/teleharness/api/status", "/teleharness/api/acp/catalog", "/teleharness/api/temporal/triggers", "/teleharness/api/telegram/status", "/teleharness/api/workspaces/config"]) {
     assert.equal(paths.includes(p), false, `тенант не спрашивает ${p}`);
   }
 });

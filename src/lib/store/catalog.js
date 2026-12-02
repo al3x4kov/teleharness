@@ -31,7 +31,7 @@ import { seedDialogs } from "./dialogs.js";
 import { pollBusy } from "./session.js";
 import { refreshPins } from "./pins.js";
 import { closeEventStream, installEventStream } from "./stream.js";
-import { t } from "../i18n.js";
+import { syncServerLang, t } from "../i18n.js";
 
 const BUSY_POLL_MS = 10_000;
 
@@ -42,6 +42,7 @@ export async function boot() {
   try {
     const user = await api.me();
     bindUserStorage(user); // ISSUE-002: prefs/projects per user, before any view reads them
+    void syncServerLang(user?.lang);
     me.value = user;
   } catch {
     me.value = false; // 401 or a network hiccup: the login screen retries cleanly
@@ -54,6 +55,7 @@ export async function boot() {
 export async function loginWithToken(token) {
   const user = await api.login(token);
   bindUserStorage(user);
+  void syncServerLang(user?.lang);
   // П31.Н10 (ревью шагов 2026-11-05): плашки прошлой (истёкшей) сессии с её
   // «Повторить» после нового входа только путают — снимаем.
   setNotice(null);

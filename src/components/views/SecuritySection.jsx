@@ -1,8 +1,9 @@
 // FEAT-20.5: Раздел «Настройки → Безопасность» для обычного пользователя и администратора.
 import { useEffect, useState } from "preact/hooks";
+import { api } from "../../lib/api.js";
 import { connection, me } from "../../lib/store.js";
 import { navigate } from "../../lib/router.js";
-import { L, locale } from "../../lib/i18n.js";
+import { locale, t } from "../../lib/i18n.js";
 import {
   NETWORK_MODE_HINTS,
   NETWORK_MODE_LABELS,
@@ -30,19 +31,19 @@ import "./security.css";
 
 function getAdminTabs() {
   return [
-    { id: "overview", label: L("Overview", "Обзор") },
-    { id: "requests", label: L("Requests", "Запросы") },
-    { id: "network", label: L("Network", "Сеть") },
-    { id: "selftest", label: L("Self-test", "Проверка") },
+    { id: "overview", label: t("sec.tabOverview") },
+    { id: "requests", label: t("sec.tabRequests") },
+    { id: "network", label: t("sec.tabNetwork") },
+    { id: "selftest", label: t("sec.tabSelftest") },
     { id: "codex", label: "Codex" },
-    { id: "journal", label: L("Journal", "Журнал") },
+    { id: "journal", label: t("sec.tabJournal") },
   ];
 }
 
 function getTenantTabs() {
   return [
-    { id: "overview", label: L("Overview", "Обзор") },
-    { id: "journal", label: L("My journal", "Мой журнал") },
+    { id: "overview", label: t("sec.tabOverview") },
+    { id: "journal", label: t("sec.tabMyJournal") },
   ];
 }
 
@@ -50,45 +51,47 @@ const ADMIN_ONLY_TAB_IDS = new Set(["requests", "network", "selftest", "codex"])
 
 function getKindLabels() {
   return {
-    command: L("Command", "Команда"),
-    network: L("Network", "Сеть"),
-    memory: L("Protected file", "Защищённый файл"),
-    request: L("Access request", "Запрос доступа"),
-    policy: L("Policy", "Политика"),
-    selftest: L("Self-test", "Самопроверка"),
+    command: t("sec.kind.command"),
+    network: t("sec.kind.network"),
+    memory: t("sec.kind.memory"),
+    request: t("sec.kind.request"),
+    policy: t("sec.kind.policy"),
+    selftest: t("sec.kind.selftest"),
     codex: "Codex",
-    codex_gate: L("Codex gate", "Ворота Codex"),
-    sandbox: L("Sandbox", "Песочница"),
-    turn: L("Turn", "Ход"),
-    file: L("File", "Файл"),
+    codex_gate: t("sec.kind.codexGate"),
+    sandbox: t("sec.kind.sandbox"),
+    turn: t("sec.kind.turn"),
+    file: t("sec.kind.file"),
     mcp: "MCP",
-    permission: L("Permission", "Разрешение"),
+    firewall: t("sec.kind.firewall"),
+    permission: t("sec.kind.permission"),
   };
 }
 
 function getResultLabels() {
   return {
-    ok: L("Succeeded", "Выполнено"),
-    allowed: L("Allowed", "Разрешено"),
-    approved: L("Approved", "Одобрено"),
-    blocked: L("Blocked", "Заблокировано"),
-    denied: L("Denied", "Отклонено"),
-    pending: L("Pending", "Ждёт решения"),
-    deferred: L("Deferred", "Отложено"),
-    reverted: L("Reverted", "Откатано"),
-    error: L("Error", "Ошибка"),
-    timeout: L("Timeout", "Таймаут"),
-    interrupted: L("Interrupted", "Прервано"),
+    ok: t("sec.res.ok"),
+    allowed: t("sec.res.allowed"),
+    approved: t("sec.res.approved"),
+    blocked: t("sec.res.blocked"),
+    denied: t("sec.res.denied"),
+    warn: t("sec.res.warn"),
+    pending: t("sec.res.pending"),
+    deferred: t("sec.res.deferred"),
+    reverted: t("sec.res.reverted"),
+    error: t("sec.res.error"),
+    timeout: t("sec.res.timeout"),
+    interrupted: t("sec.res.interrupted"),
   };
 }
 
 function getRequestStatusLabels() {
   return {
-    pending: L("Pending", "Ждёт решения"),
-    approved_once: L("Allowed (24h)", "Разрешён (24 ч)"),
-    approved_always: L("Allowed always", "Разрешён навсегда"),
-    denied: L("Denied", "Отклонён"),
-    expired: L("Expired", "Истёк"),
+    pending: t("sec.reqSt.pending"),
+    approved_once: t("sec.reqSt.approvedOnce"),
+    approved_always: t("sec.reqSt.approvedAlways"),
+    denied: t("sec.reqSt.denied"),
+    expired: t("sec.reqSt.expired"),
   };
 }
 
@@ -145,16 +148,16 @@ function RequestDomainCard({ onCreated, offline }) {
       setNotice({
         tone: "ok",
         text: res?.duplicate
-          ? L(`Request for ${v.normalized} has already been sent to the administrator.`, `Запрос на ${v.normalized} уже отправлен администратору.`)
-          : L(`Request for ${v.normalized} sent to the administrator.`, `Запрос на ${v.normalized} отправлен администратору.`),
+          ? t("sec.reqDup", { domain: v.normalized })
+          : t("sec.reqSent", { domain: v.normalized }),
       });
       onCreated?.();
     } catch (err) {
       setNotice({
         tone: "bad",
         text: err?.status === 429
-          ? L("Active request limit reached (10). Wait for administrator approval.", "Достигнут лимит активных запросов (10). Дождитесь решения администратора.")
-          : err?.body?.error || L("Failed to submit request — check your connection.", "Не удалось отправить запрос — проверьте связь."),
+          ? t("sec.reqLimit")
+          : err?.body?.error || t("sec.reqErr"),
       });
     } finally {
       setBusy(false);
@@ -171,13 +174,13 @@ function RequestDomainCard({ onCreated, offline }) {
       {!open ? (
         <div class="sec-actions">
           <button class="access-btn" type="button" disabled={offline} onClick={() => setOpen(true)}>
-            {L("Request domain access", "Запросить доступ к домену")}
+            {t("sec.reqBtn")}
           </button>
         </div>
       ) : (
         <form class="sec-form" onSubmit={submit} novalidate>
           <div class="sec-field">
-            <label htmlFor="sec-req-domain">{L("Domain", "Домен")}</label>
+            <label htmlFor="sec-req-domain">{t("sec.domainLabel")}</label>
             <input
               id="sec-req-domain"
               class={"sec-input" + (fieldErr ? " is-invalid" : "")}
@@ -195,28 +198,127 @@ function RequestDomainCard({ onCreated, offline }) {
             {fieldErr && <div class="sec-field-err" role="alert">{fieldErr}</div>}
           </div>
           <div class="sec-field">
-            <label htmlFor="sec-req-reason">{L("Reason for access (optional)", "Зачем нужен доступ (необязательно)")}</label>
+            <label htmlFor="sec-req-reason">{t("sec.reasonOptLabel")}</label>
             <input
               id="sec-req-reason"
               class="sec-input"
               type="text"
               maxLength={300}
-              placeholder={L("e.g., fetching API documentation", "Например, загрузка документации API")}
+              placeholder={t("sec.reasonPh")}
               value={reason}
               onInput={(e) => setReason(e.currentTarget.value)}
             />
           </div>
           <div class="sec-actions">
             <button class="access-btn is-primary" type="submit" disabled={busy || offline || !domain.trim()}>
-              {busy ? L("Sending…", "Отправляем…") : L("Submit request", "Отправить запрос")}
+              {busy ? t("sec.sending") : t("sec.submitReq")}
             </button>
             <button class="access-btn" type="button" disabled={busy} onClick={() => { setOpen(false); setFieldErr(""); }}>
-              {L("Cancel", "Отмена")}
+              {t("sec.cancel")}
             </button>
           </div>
         </form>
       )}
     </div>
+  );
+}
+
+function FirewallSummaryCard({ offline }) {
+  const [fw, setFw] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState("");
+  const [taintBusy, setTaintBusy] = useState(false);
+
+  const loadFw = async () => {
+    setLoading(true);
+    setErr("");
+    try {
+      const res = await api.getFirewallState(false);
+      setFw(res);
+    } catch (e) {
+      setErr(e?.body?.error || e?.message || t("firewall.errLoad"));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadFw();
+  }, []);
+
+  const toggleTaint = async () => {
+    if (taintBusy || offline || !fw) return;
+    setTaintBusy(true);
+    setErr("");
+    try {
+      const nextEnabled = !Boolean(fw.taintPolicy?.enabled);
+      const res = await api.setFirewallTaint(nextEnabled);
+      setFw((prev) => (prev ? { ...prev, taintPolicy: res?.taintPolicy || { enabled: nextEnabled } } : prev));
+    } catch (e) {
+      setErr(e?.body?.error || e?.message || t("firewall.errTaint"));
+    } finally {
+      setTaintBusy(false);
+    }
+  };
+
+  const c = fw?.counts || null;
+  const risks = c ? (c.critical || 0) + (c.high || 0) : 0;
+  const drifted = c ? (c.drifted || 0) : 0;
+  const hasIssues = drifted > 0 || risks > 0;
+  const taintOn = Boolean(fw?.taintPolicy?.enabled);
+
+  return (
+    <li class="card" data-testid="sec-firewall-card">
+      <div class="sec-card-body">
+        <div class="sec-row-head">
+          <div class="row-title">{t("firewall.secCardTitle")}</div>
+          {c && (
+            <StatusPill tone={hasIssues ? (drifted > 0 || c.critical > 0 ? "bad" : "warn") : "ok"} icon={hasIssues ? "!" : "✓"}>
+              {hasIssues
+                ? t("firewall.secCardIssues", { drifted, risks })
+                : t("firewall.secCardOk")}
+            </StatusPill>
+          )}
+        </div>
+        <div class="set-hint">{t("firewall.secCardHint")}</div>
+        {loading && !fw && <div class="sec-meta">{t("firewall.loading")}</div>}
+        {c && (
+          <div class="sec-meta">
+            <span>{t("firewall.kpi.total")}: <b>{c.total}</b></span>
+            <span>{t("firewall.kpi.pinned")}: <b>{c.pinned}</b></span>
+            <span>{t("firewall.kpi.drifted")}: <b>{drifted}</b></span>
+            <span>{t("firewall.kpi.risks")}: <b>{risks}</b></span>
+          </div>
+        )}
+        <div class="set-row" style="padding: 6px 0 0 0;">
+          <div class="set-main">
+            <div class="row-title" id="sec-fw-taint-title">{t("firewall.taintToggleTitle")}</div>
+            <div class="set-hint">{t("firewall.taintToggleHint")}</div>
+          </div>
+          <button
+            class="switch"
+            type="button"
+            role="switch"
+            aria-labelledby="sec-fw-taint-title"
+            aria-checked={taintOn ? "true" : "false"}
+            disabled={taintBusy || offline || !fw}
+            onClick={toggleTaint}
+            data-testid="sec-firewall-taint-switch"
+          />
+        </div>
+        {err && <div class="sec-field-err" role="alert">{err}</div>}
+        <div class="sec-actions">
+          <button
+            class="access-btn is-primary"
+            type="button"
+            onClick={() => navigate("/settings/mcp?tab=firewall")}
+            data-testid="sec-firewall-open-btn"
+          >
+            {t("firewall.openFirewallBtn")}
+          </button>
+        </div>
+      </div>
+    </li>
   );
 }
 
@@ -238,7 +340,7 @@ function OverviewTab({ data, isAdmin, offline, onReload }) {
       await setAdminSandbox(!data.adminSandbox);
       await onReload();
     } catch (err) {
-      setSbxErr(err?.body?.error || L("Failed to change sandbox mode.", "Не удалось изменить режим песочницы."));
+      setSbxErr(err?.body?.error || t("sec.errSandboxToggle"));
     } finally {
       setSbxBusy(false);
     }
@@ -250,17 +352,17 @@ function OverviewTab({ data, isAdmin, offline, onReload }) {
     try {
       if (action === "apply") await applyPendingChange(id);
       else await rejectPendingChange(id);
-      setPendingMsg({ tone: "ok", text: action === "apply" ? L("Change applied.", "Изменение применено.") : L("Change rejected.", "Изменение отклонено.") });
+      setPendingMsg({ tone: "ok", text: action === "apply" ? t("sec.changeApplied") : t("sec.changeRejected") });
       await onReload();
     } catch (err) {
       if (err?.status === 409) {
         setPendingMsg({
           tone: "warn",
-          text: err?.body?.error || L("The file changed since the edit was staged. List refreshed.", "Файл изменился с момента создания правки. Список обновлён."),
+          text: err?.body?.error || t("sec.pendingConflict"),
         });
         await onReload();
       } else {
-        setPendingMsg({ tone: "bad", text: err?.body?.error || L("Failed to process the edit.", "Не удалось обработать правку.") });
+        setPendingMsg({ tone: "bad", text: err?.body?.error || t("sec.errPending") });
       }
     } finally {
       setPendingBusy(null);
@@ -281,10 +383,10 @@ function OverviewTab({ data, isAdmin, offline, onReload }) {
       const lines = protText.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
       await saveProtectedFiles(lines);
       setProtEdit(false);
-      setProtMsg({ tone: "ok", text: L("Protected files list updated.", "Список защищённых файлов обновлён.") });
+      setProtMsg({ tone: "ok", text: t("sec.protUpdated") });
       await onReload();
     } catch (err) {
-      setProtMsg({ tone: "bad", text: err?.body?.error || L("Failed to save list.", "Не удалось сохранить список.") });
+      setProtMsg({ tone: "bad", text: err?.body?.error || t("sec.errSaveList") });
     } finally {
       setProtBusy(false);
     }
@@ -304,42 +406,42 @@ function OverviewTab({ data, isAdmin, offline, onReload }) {
       <li class="card">
         <div class="sec-card-body">
           <div class="sec-row-head">
-            <div class="row-title">{L("Command sandbox", "Песочница команд")}</div>
+            <div class="row-title">{t("sec.sandboxTitle")}</div>
             <StatusPill tone={sbxOk ? "ok" : "bad"} icon={sbxOk ? "✓" : "✕"}>
-              {sbxOk ? L("Running", "Работает") : L("Unavailable", "Недоступна")}
+              {sbxOk ? t("sec.sandboxRunning") : t("sec.sandboxUnavail")}
             </StatusPill>
           </div>
           <div class="set-hint">
             {sbxOk
-              ? L("Agent commands run isolated in your workspace without access to other users' or server files.", "Команды агентов выполняются изолированно в вашей рабочей папке без доступа к файлам других пользователей и сервера.")
-              : L("Command sandbox is unavailable — user command execution is blocked (fail-closed).", "Песочница команд недоступна — запуск команд пользователей заблокирован (безопасный отказ).")}
+              ? t("sec.sandboxOkHint")
+              : t("sec.sandboxFailHint")}
           </div>
           {isAdmin && (
             <>
               <div class="sec-meta">
-                <span>{L("Engine:", "Движок:")} <b>{data.sandbox?.engine || "—"}</b></span>
-                {data.sandbox?.latencyMs != null && <span>{L("Avg latency:", "Средняя задержка:")} <b>{data.sandbox.latencyMs} {L("ms", "мс")}</b></span>}
+                <span>{t("sec.engine")} <b>{data.sandbox?.engine || "—"}</b></span>
+                {data.sandbox?.latencyMs != null && <span>{t("sec.avgLatency")} <b>{data.sandbox.latencyMs} {t("sec.ms")}</b></span>}
                 {data.selftest?.ranAt && (
                   <span>
-                    {L("Self-test:", "Самопроверка:")} <b>{data.selftest.ok ? L("passed", "пройдена") : L("has errors", "есть ошибки")}</b> ({fmtTime(data.selftest.ranAt)})
+                    {t("sec.selftestLabel")} <b>{data.selftest.ok ? t("sec.passed") : t("sec.hasErrors")}</b> ({fmtTime(data.selftest.ranAt)})
                   </span>
                 )}
               </div>
               {data.sandbox?.slow && (
                 <div class="sec-banner is-warn" role="status">
-                  <span>{L(`Sandbox container startup takes over 3 seconds (${data.sandbox.latencyMs} ms).`, `Запуск контейнера песочницы занимает больше 3 секунд (${data.sandbox.latencyMs} мс).`)}</span>
+                  <span>{t("sec.sandboxSlow", { ms: data.sandbox.latencyMs })}</span>
                 </div>
               )}
               {data.audit?.status === "degraded" && (
                 <div class="sec-banner is-bad" role="alert">
-                  <span>{L(`Security journal is in degraded mode (lost: ${data.audit.lost ?? 0}). Check free disk space.`, `Журнал безопасности в деградированном режиме (потерь: ${data.audit.lost ?? 0}). Проверьте свободное место на диске.`)}</span>
+                  <span>{t("sec.auditDegraded", { lost: data.audit.lost ?? 0 })}</span>
                 </div>
               )}
               <div class="set-row" style="padding: 6px 0 0 0;">
                 <div class="set-main">
-                  <div class="row-title" id="sec-admin-sbx-title">{L("Sandbox my chats", "Мои чаты в песочнице")}</div>
+                  <div class="row-title" id="sec-admin-sbx-title">{t("sec.adminSandboxTitle")}</div>
                   <div class="set-hint">
-                    {L("By default, administrator chats run without a sandbox. Memory file protection and the journal always remain active.", "По умолчанию чаты администратора работают без песочницы. Защита файлов памяти и журнал действуют всегда.")}
+                    {t("sec.adminSandboxHint")}
                   </div>
                 </div>
                 <button
@@ -358,16 +460,18 @@ function OverviewTab({ data, isAdmin, offline, onReload }) {
         </div>
       </li>
 
+      {isAdmin && <FirewallSummaryCard offline={offline} />}
+
       <li class="card">
         <div class="sec-card-body">
           <div class="sec-row-head">
-            <div class="row-title">{L("Network access", "Доступ к сети")}</div>
+            <div class="row-title">{t("sec.networkTitle")}</div>
             <StatusPill tone={net.mode === "none" ? "muted" : "ok"} icon="●">{modeLabel}</StatusPill>
           </div>
           <div class="set-hint">{NETWORK_MODE_HINTS[net.mode] || ""}</div>
           {net.domains?.length > 0 && (
             <div>
-              <div class="sec-meta" style="margin-bottom: 6px;">{L("Allowed domains:", "Разрешённые домены:")}</div>
+              <div class="sec-meta" style="margin-bottom: 6px;">{t("sec.allowedDomains")}</div>
               <div class="sec-chips">
                 {net.domains.map((d) => <span class="sec-chip" key={d}>{d}</span>)}
               </div>
@@ -375,11 +479,11 @@ function OverviewTab({ data, isAdmin, offline, onReload }) {
           )}
           {net.grants?.length > 0 && (
             <div>
-              <div class="sec-meta" style="margin-bottom: 6px;">{L("Temporary grants (24h):", "Временные разрешения (24 ч):")}</div>
+              <div class="sec-meta" style="margin-bottom: 6px;">{t("sec.tempGrants")}</div>
               <div class="sec-chips">
                 {net.grants.map((g) => (
                   <span class="sec-chip" key={g.id || g.domain}>
-                    {g.domain} · {L("until", "до")} {fmtTime(g.expiresAt)}
+                    {g.domain} · {t("sec.until")} {fmtTime(g.expiresAt)}
                   </span>
                 ))}
               </div>
@@ -392,9 +496,9 @@ function OverviewTab({ data, isAdmin, offline, onReload }) {
       <li class="card">
         <div class="sec-card-body">
           <div class="sec-row-head">
-            <div class="row-title">{L("Protected file edits (pending approval)", "Правки защищённых файлов (ждут решения)")}</div>
+            <div class="row-title">{t("sec.pendingEditsTitle")}</div>
             <StatusPill tone={pendingItems.length ? "warn" : "muted"} icon={pendingItems.length ? "!" : "✓"}>
-              {pendingItems.length ? L(`Pending: ${pendingItems.length}`, `Ждут: ${pendingItems.length}`) : L("None pending", "Нет ожидающих")}
+              {pendingItems.length ? t("sec.pendingCount", { count: pendingItems.length }) : t("sec.nonePending")}
             </StatusPill>
           </div>
           {pendingMsg && (
@@ -403,7 +507,7 @@ function OverviewTab({ data, isAdmin, offline, onReload }) {
             </div>
           )}
           {pendingItems.length === 0 ? (
-            <div class="set-hint">{L("When an agent tries to modify a protected file (e.g., CLAUDE.md or .git/config), the edit appears here for approval.", "Когда агент пытается изменить защищённый файл (например, CLAUDE.md или .git/config), правка появляется здесь для подтверждения.")}</div>
+            <div class="set-hint">{t("sec.pendingEmptyHint")}</div>
           ) : (
             <ul class="sec-list">
               {pendingItems.map((it) => (
@@ -413,8 +517,8 @@ function OverviewTab({ data, isAdmin, offline, onReload }) {
                     <span class="sec-meta">{fmtTime(it.createdAt)}</span>
                   </div>
                   <div class="sec-meta">
-                    <span>{L("Action:", "Действие:")} {it.action === "create" ? L("create", "создание") : L("modify", "изменение")}</span>
-                    {it.reason && <span>{L("Reason:", "Причина:")} {it.reason}</span>}
+                    <span>{t("sec.actionLabel")} {it.action === "create" ? t("sec.actionCreate") : t("sec.actionModify")}</span>
+                    {it.reason && <span>{t("sec.reasonLabel")} {it.reason}</span>}
                   </div>
                   <div class="sec-actions">
                     <button
@@ -423,7 +527,7 @@ function OverviewTab({ data, isAdmin, offline, onReload }) {
                       disabled={pendingBusy === it.id || offline}
                       onClick={() => handlePending(it.id, "apply")}
                     >
-                      {pendingBusy === it.id ? L("Applying…", "Применяем…") : L("Apply", "Применить")}
+                      {pendingBusy === it.id ? t("sec.applying") : t("sec.apply")}
                     </button>
                     <button
                       class="access-btn is-danger"
@@ -431,7 +535,7 @@ function OverviewTab({ data, isAdmin, offline, onReload }) {
                       disabled={pendingBusy === it.id || offline}
                       onClick={() => handlePending(it.id, "reject")}
                     >
-                      {L("Reject", "Отклонить")}
+                      {t("sec.reject")}
                     </button>
                   </div>
                 </li>
@@ -444,30 +548,30 @@ function OverviewTab({ data, isAdmin, offline, onReload }) {
       <li class="card">
         <div class="sec-card-body">
           <div class="sec-row-head">
-            <div class="row-title">{L("Protected memory & Git files", "Защищённые файлы памяти и Git")}</div>
+            <div class="row-title">{t("sec.protFilesTitle")}</div>
             {isAdmin && !protEdit && (
               <button class="access-btn" type="button" disabled={offline} onClick={openProtectedEditor}>
-                {L("Edit list", "Изменить список")}
+                {t("sec.editList")}
               </button>
             )}
           </div>
-          <div class="set-hint">{L("Agents cannot silently modify these files — edits require your confirmation.", "Агенты не могут молча менять эти файлы — правки требуют вашего подтверждения.")}</div>
+          <div class="set-hint">{t("sec.protFilesHint")}</div>
           {protMsg && (
             <div class={`sec-banner is-${protMsg.tone}`} role={protMsg.tone === "bad" ? "alert" : "status"}>
               <span>{protMsg.text}</span>
             </div>
           )}
           <div>
-            <div class="sec-meta" style="margin-bottom: 6px;">{L("Mandatory (cannot be removed):", "Обязательные (нельзя убрать):")}</div>
+            <div class="sec-meta" style="margin-bottom: 6px;">{t("sec.mandatoryLabel")}</div>
             <div class="sec-chips">
               {mandatoryPatterns.map((p) => (
-                <span class="sec-chip is-locked" key={p} title={L("Mandatory protection", "Обязательная защита")}>{p}</span>
+                <span class="sec-chip is-locked" key={p} title={t("sec.mandatoryTitle")}>{p}</span>
               ))}
             </div>
           </div>
           {!protEdit ? (
             <div>
-              <div class="sec-meta" style="margin-bottom: 6px;">{L("Memory and instruction files:", "Файлы памяти и инструкций:")}</div>
+              <div class="sec-meta" style="margin-bottom: 6px;">{t("sec.memoryFilesLabel")}</div>
               <div class="sec-chips">
                 {userProtected.map((p) => <span class="sec-chip" key={p}>{p}</span>)}
               </div>
@@ -475,7 +579,7 @@ function OverviewTab({ data, isAdmin, offline, onReload }) {
           ) : (
             <form class="sec-form" onSubmit={saveProtected}>
               <div class="sec-field">
-                <label htmlFor="sec-prot-text">{L("Patterns (one per line)", "Шаблоны (по одному на строку)")}</label>
+                <label htmlFor="sec-prot-text">{t("sec.patternsLabel")}</label>
                 <textarea
                   id="sec-prot-text"
                   class="sec-textarea"
@@ -485,10 +589,10 @@ function OverviewTab({ data, isAdmin, offline, onReload }) {
               </div>
               <div class="sec-actions">
                 <button class="access-btn is-primary" type="submit" disabled={protBusy || offline}>
-                  {protBusy ? L("Saving…", "Сохраняем…") : L("Save", "Сохранить")}
+                  {protBusy ? t("sec.saving") : t("sec.save")}
                 </button>
                 <button class="access-btn" type="button" disabled={protBusy} onClick={() => setProtEdit(false)}>
-                  {L("Cancel", "Отмена")}
+                  {t("sec.cancel")}
                 </button>
               </div>
             </form>
@@ -498,12 +602,12 @@ function OverviewTab({ data, isAdmin, offline, onReload }) {
 
       <li class="card">
         <div class="sec-card-body">
-          <div class="row-title">{L("What works in the sandbox", "Что работает в песочнице")}</div>
+          <div class="row-title">{t("sec.whatWorksTitle")}</div>
           <div>
             {capabilities.map((cap) => (
               <div class="sec-cap-row" key={cap.id}>
                 <StatusPill tone={cap.available ? "ok" : "muted"} icon={cap.available ? "✓" : "—"}>
-                  {cap.available ? L("Available", "Доступно") : L("Disabled", "Отключено")}
+                  {cap.available ? t("sec.available") : t("sec.disabled")}
                 </StatusPill>
                 <div class="sec-probe-main">
                   <div class="sec-probe-title">{cap.label}</div>
@@ -531,7 +635,7 @@ function RequestsTab({ offline, tick }) {
       setItems(res.items || []);
       setErr("");
     } catch (e) {
-      setErr(e?.status === 403 ? "__FORBIDDEN__" : e?.body?.error || L("Failed to load requests.", "Не удалось загрузить запросы."));
+      setErr(e?.status === 403 ? "__FORBIDDEN__" : e?.body?.error || t("sec.errLoadRequests"));
     }
   };
 
@@ -544,14 +648,14 @@ function RequestsTab({ offline, tick }) {
     setBanner(null);
     try {
       await decideAdminRequest(reqItem.id, { action, version: reqItem.version });
-      setBanner({ tone: "ok", text: L(`Decision for domain ${reqItem.domain} saved.`, `Решение по домену ${reqItem.domain} сохранено.`) });
+      setBanner({ tone: "ok", text: t("sec.decisionSaved", { domain: reqItem.domain }) });
       await load();
     } catch (e) {
       if (e?.status === 409) {
-        setBanner({ tone: "warn", text: L("Request was already handled on another device — list refreshed.", "Запрос уже был обработан на другом устройстве — список обновлён.") });
+        setBanner({ tone: "warn", text: t("sec.reqConflict") });
         await load();
       } else {
-        setBanner({ tone: "bad", text: e?.body?.error || L("Failed to save decision.", "Не удалось сохранить решение.") });
+        setBanner({ tone: "bad", text: e?.body?.error || t("sec.errSaveDecision") });
       }
     } finally {
       setBusyId(null);
@@ -559,7 +663,7 @@ function RequestsTab({ offline, tick }) {
   };
 
   if (err === "__FORBIDDEN__") {
-    return <div class="sec-banner is-bad" role="alert">{L("Administrator only.", "Только администратору.")}</div>;
+    return <div class="sec-banner is-bad" role="alert">{t("sec.adminOnlyDot")}</div>;
   }
 
   const requestStatusLabels = getRequestStatusLabels();
@@ -568,8 +672,8 @@ function RequestsTab({ offline, tick }) {
     <div class="sec-wrap">
       <div class="sec-actions">
         {[
-          { id: "pending", label: L("Pending", "Ожидают") },
-          { id: "all", label: L("All", "Все") },
+          { id: "pending", label: t("sec.filterPending") },
+          { id: "all", label: t("sec.filterAll") },
         ].map((f) => (
           <button
             key={f.id}
@@ -580,7 +684,7 @@ function RequestsTab({ offline, tick }) {
             {f.label}
           </button>
         ))}
-        <button class="access-btn" type="button" onClick={load}>{L("Refresh", "Обновить")}</button>
+        <button class="access-btn" type="button" onClick={load}>{t("sec.refresh")}</button>
       </div>
 
       {banner && (
@@ -591,16 +695,16 @@ function RequestsTab({ offline, tick }) {
       {err && (
         <div class="sec-banner is-bad" role="alert">
           <span>{err}</span>
-          <button class="access-btn" type="button" onClick={load}>{L("Retry", "Повторить")}</button>
+          <button class="access-btn" type="button" onClick={load}>{t("sec.retry")}</button>
         </div>
       )}
 
       {items == null ? (
-        <div class="card"><div class="sec-card-body">{L("Loading requests…", "Загрузка запросов…")}</div></div>
+        <div class="card"><div class="sec-card-body">{t("sec.loadingRequests")}</div></div>
       ) : items.length === 0 ? (
         <div class="card">
           <div class="sec-card-body">
-            <div class="set-hint">{L("No requests in the selected status.", "Нет запросов в выбранном статусе.")}</div>
+            <div class="set-hint">{t("sec.noRequests")}</div>
           </div>
         </div>
       ) : (
@@ -610,7 +714,7 @@ function RequestsTab({ offline, tick }) {
               <div class="sec-row-head">
                 <div>
                   <b>{r.domain}</b>{" "}
-                  <span class="sec-meta">{L("from", "от")} {r.userName || r.userId}</span>
+                  <span class="sec-meta">{t("sec.from")} {r.userName || r.userId}</span>
                 </div>
                 <StatusPill
                   tone={r.status === "pending" ? "warn" : r.status === "denied" || r.status === "expired" ? "bad" : "ok"}
@@ -619,10 +723,10 @@ function RequestsTab({ offline, tick }) {
                   {requestStatusLabels[r.status] || r.status}
                 </StatusPill>
               </div>
-              {r.reason && <div class="set-hint">{L("Reason:", "Причина:")} {r.reason}</div>}
+              {r.reason && <div class="set-hint">{t("sec.reasonLabel")} {r.reason}</div>}
               <div class="sec-meta">
-                <span>{L("Created:", "Создан:")} {fmtTime(r.createdAt)}</span>
-                {r.chatId && <span>{L("Chat:", "Чат:")} {r.chatId}</span>}
+                <span>{t("sec.createdLabel")} {fmtTime(r.createdAt)}</span>
+                {r.chatId && <span>{t("sec.chatLabel")} {r.chatId}</span>}
               </div>
               {r.status === "pending" && (
                 <div class="sec-actions">
@@ -632,7 +736,7 @@ function RequestsTab({ offline, tick }) {
                     disabled={busyId === r.id || offline}
                     onClick={() => decide(r, "allow_once")}
                   >
-                    {L("Once (24h)", "Разово (24 ч)")}
+                    {t("sec.allowOnce")}
                   </button>
                   <button
                     class="access-btn"
@@ -640,7 +744,7 @@ function RequestsTab({ offline, tick }) {
                     disabled={busyId === r.id || offline}
                     onClick={() => decide(r, "allow_always")}
                   >
-                    {L("Always", "Всегда")}
+                    {t("sec.allowAlways")}
                   </button>
                   <button
                     class="access-btn is-danger"
@@ -648,7 +752,7 @@ function RequestsTab({ offline, tick }) {
                     disabled={busyId === r.id || offline}
                     onClick={() => decide(r, "deny")}
                   >
-                    {L("Deny", "Отклонить")}
+                    {t("sec.deny")}
                   </button>
                 </div>
               )}
@@ -690,7 +794,7 @@ function UserNetworkTab({ users, offline, onReload }) {
         setGrants(res.grants || []);
       })
       .catch((e) => {
-        if (alive) setNotice({ tone: "bad", text: e?.body?.error || L("Failed to load network settings.", "Не удалось загрузить настройки сети.") });
+        if (alive) setNotice({ tone: "bad", text: e?.body?.error || t("sec.errLoadNetwork") });
       })
       .finally(() => {
         if (alive) setLoading(false);
@@ -721,13 +825,13 @@ function UserNetworkTab({ users, offline, onReload }) {
     try {
       await saveUserNetwork(selectedId, { mode, domains: clean });
       setDomainsText(clean.join("\n"));
-      setNotice({ tone: "ok", text: L("Network settings saved.", "Настройки сети сохранены.") });
+      setNotice({ tone: "ok", text: t("sec.networkSaved") });
       onReload?.();
     } catch (err) {
       if (Array.isArray(err?.body?.fieldErrors)) {
         setFieldErrors(err.body.fieldErrors);
       } else {
-        setNotice({ tone: "bad", text: err?.body?.error || L("Failed to save network settings.", "Не удалось сохранить настройки сети.") });
+        setNotice({ tone: "bad", text: err?.body?.error || t("sec.errSaveNetwork") });
       }
     } finally {
       setBusy(false);
@@ -738,7 +842,7 @@ function UserNetworkTab({ users, offline, onReload }) {
     return (
       <div class="card">
         <div class="sec-card-body">
-          <div class="set-hint">{L("No users yet. Create an account in Settings → Users.", "Пользователей пока нет. Создайте учётную запись в «Настройки → Пользователи».")}</div>
+          <div class="set-hint">{t("sec.noUsersHint")}</div>
         </div>
       </div>
     );
@@ -747,10 +851,10 @@ function UserNetworkTab({ users, offline, onReload }) {
   return (
     <div class="card">
       <div class="sec-card-body">
-        <div class="row-title">{L("User network", "Сеть пользователей")}</div>
+        <div class="row-title">{t("sec.userNetworkTitle")}</div>
         <form class="sec-form" onSubmit={onSave}>
           <div class="sec-field">
-            <label htmlFor="sec-net-user">{L("User", "Пользователь")}</label>
+            <label htmlFor="sec-net-user">{t("sec.userLabel")}</label>
             <select
               id="sec-net-user"
               class="sec-select"
@@ -758,13 +862,13 @@ function UserNetworkTab({ users, offline, onReload }) {
               onChange={(e) => setSelectedId(e.currentTarget.value)}
             >
               {list.map((u) => (
-                <option key={u.id} value={u.id}>{u.name} ({u.role === "admin" ? L("admin", "админ") : L("member", "участник")})</option>
+                <option key={u.id} value={u.id}>{u.name} ({u.role === "admin" ? t("sec.roleAdmin") : t("sec.roleMember")})</option>
               ))}
             </select>
           </div>
 
           <div class="sec-field">
-            <label htmlFor="sec-net-mode">{L("Network mode", "Режим сети")}</label>
+            <label htmlFor="sec-net-mode">{t("sec.networkModeLabel")}</label>
             <select
               id="sec-net-mode"
               class="sec-select"
@@ -780,7 +884,7 @@ function UserNetworkTab({ users, offline, onReload }) {
           </div>
 
           <div class="sec-field">
-            <label htmlFor="sec-net-domains">{L("Allowed domains (one per line)", "Разрешённые домены (по одному на строку)")}</label>
+            <label htmlFor="sec-net-domains">{t("sec.allowedDomainsPerLine")}</label>
             <textarea
               id="sec-net-domains"
               class={"sec-textarea" + (fieldErrors.length ? " is-invalid" : "")}
@@ -793,7 +897,7 @@ function UserNetworkTab({ users, offline, onReload }) {
               }}
             />
             <div class="set-hint">
-              {L("Pattern ", "Шаблон ")}<code>*.example.com</code>{L(" allows subdomains, but does ", " разрешает поддомены, но ")}<b>{L("not", "не")}</b>{L(" include ", " включает сам ")}<code>example.com</code>{L('. Local addresses, IPs, and "*" are always blocked.', ". Локальные адреса, IP и «*» всегда запрещены.")}
+              {t("sec.patternPrefix")}<code>*.example.com</code>{t("sec.patternMid1")}<b>{t("sec.patternNot")}</b>{t("sec.patternMid2")}<code>example.com</code>{t("sec.patternSuffix")}
             </div>
             {fieldErrors.length > 0 && (
               <div class="sec-field-err" role="alert">
@@ -806,10 +910,10 @@ function UserNetworkTab({ users, offline, onReload }) {
 
           {grants.length > 0 && (
             <div>
-              <div class="sec-meta" style="margin-bottom: 6px;">{L("Active one-time grants (24h):", "Активные разовые разрешения (24 ч):")}</div>
+              <div class="sec-meta" style="margin-bottom: 6px;">{t("sec.activeGrants")}</div>
               <div class="sec-chips">
                 {grants.map((g) => (
-                  <span class="sec-chip" key={g.id || g.domain}>{g.domain} · {L("until", "до")} {fmtTime(g.expiresAt)}</span>
+                  <span class="sec-chip" key={g.id || g.domain}>{g.domain} · {t("sec.until")} {fmtTime(g.expiresAt)}</span>
                 ))}
               </div>
             </div>
@@ -823,7 +927,7 @@ function UserNetworkTab({ users, offline, onReload }) {
 
           <div class="sec-actions">
             <button class="access-btn is-primary" type="submit" disabled={busy || loading || offline}>
-              {busy ? L("Saving…", "Сохраняем…") : L("Save network policy", "Сохранить политику сети")}
+              {busy ? t("sec.saving") : t("sec.saveNetworkPolicy")}
             </button>
           </div>
         </form>
@@ -853,9 +957,9 @@ function SelftestTab({ initial, offline, onReload }) {
       onReload?.();
     } catch (e) {
       if (e?.status === 409) {
-        setErr(L("Self-test is already running — wait for it to finish.", "Самопроверка уже выполняется — подождите завершения."));
+        setErr(t("sec.selftestAlreadyRunning"));
       } else {
-        setErr(e?.body?.error || L("Failed to start sandbox self-test.", "Не удалось запустить проверку песочницы."));
+        setErr(e?.body?.error || t("sec.errStartSelftest"));
       }
     } finally {
       setRunning(false);
@@ -871,20 +975,20 @@ function SelftestTab({ initial, offline, onReload }) {
         <div class="sec-card-body">
           <div class="sec-row-head">
             <div>
-              <div class="row-title">{L("Sandbox self-test (11 probes)", "Проверка песочницы (11 проб)")}</div>
+              <div class="row-title">{t("sec.selftestTitle")}</div>
               <div class="sec-meta">
                 {data?.ranAt
-                  ? <>{L("Last run:", "Последний запуск:")} {fmtTime(data.ranAt)} · {data.durationMs ?? 0} {L("ms", "мс")} · {L(`passed ${passed} of ${probes.length}`, `пройдено ${passed} из ${probes.length}`)}</>
-                  : L("Self-test has not been run yet.", "Самопроверка ещё не запускалась.")}
+                  ? <>{t("sec.lastRun")} {fmtTime(data.ranAt)} · {data.durationMs ?? 0} {t("sec.ms")} · {t("sec.passedOf", { passed, total: probes.length })}</>
+                  : t("sec.selftestNotRun")}
               </div>
             </div>
             <button class="access-btn is-primary" type="button" disabled={running || offline} onClick={start}>
-              {running ? L("Testing…", "Проверяем…") : L("Run self-test", "Запустить проверку")}
+              {running ? t("sec.testing") : t("sec.runSelftest")}
             </button>
           </div>
           {data?.ranAt && (
             <StatusPill tone={data.ok ? "ok" : "bad"} icon={data.ok ? "✓" : "✕"}>
-              {data.ok ? L("All probes passed", "Все пробы пройдены") : L("Isolation issues detected", "Обнаружены проблемы изоляции")}
+              {data.ok ? t("sec.allProbesPassed") : t("sec.isolationIssues")}
             </StatusPill>
           )}
           {err && <div class="sec-banner is-warn" role="alert"><span>{err}</span></div>}
@@ -900,7 +1004,7 @@ function SelftestTab({ initial, offline, onReload }) {
                 {p.detail && <div class="sec-probe-detail">{p.detail}</div>}
               </div>
               <StatusPill tone={p.ok ? "ok" : "bad"} icon={p.ok ? "✓" : "✕"}>
-                {p.ok ? L("Passed", "Пройдена") : L("Failed", "Ошибка")}
+                {p.ok ? t("sec.probePassed") : t("sec.probeFailed")}
               </StatusPill>
             </li>
           ))}
@@ -931,7 +1035,7 @@ function CodexTab({ initialCheck, initialGate, offline, onReload }) {
       setState(res);
       onReload?.();
     } catch (e) {
-      setErr(e?.status === 409 ? L("Codex check is already running.", "Проверка Codex уже выполняется.") : e?.body?.error || L("Failed to run Codex check.", "Не удалось выполнить проверку Codex."));
+      setErr(e?.status === 409 ? t("sec.codexAlreadyRunning") : e?.body?.error || t("sec.errCodexCheck"));
     } finally {
       setRunning(false);
     }
@@ -944,13 +1048,13 @@ function CodexTab({ initialCheck, initialGate, offline, onReload }) {
     <div class="card">
       <div class="sec-card-body">
         <div class="sec-row-head">
-          <div class="row-title">{L("Codex for users", "Codex для пользователей")}</div>
+          <div class="row-title">{t("sec.codexTitle")}</div>
           <StatusPill tone={gate.allowed ? "ok" : "warn"} icon={gate.allowed ? "✓" : "!"}>
-            {gate.allowed ? L("Ready to enable", "Готов к выдаче") : L("Granting blocked", "Выдача заблокирована")}
+            {gate.allowed ? t("sec.codexReady") : t("sec.codexBlocked")}
           </StatusPill>
         </div>
         <div class="set-hint">
-          {L("Codex for regular users runs in ", "Codex для обычных пользователей работает в режиме ")}<code>read-only</code>{L(" mode with the built-in shell disabled and the ", " с отключённым встроенным shell и инструментом ")}<code>teleharness_shell</code>{L(" tool inside the sandbox. Access can be granted only after a passing Codex check and a fresh (under 24h) sandbox self-test.", " в песочнице. Выдача открывается только после успешной проверки Codex и свежей (не старше 24 ч) самопроверки песочницы.")}
+          {t("sec.codexHint1")}<code>read-only</code>{t("sec.codexHint2")}<code>teleharness_shell</code>{t("sec.codexHint3")}
         </div>
         {!gate.allowed && gate.reason && (
           <div class="sec-banner is-warn" role="status">
@@ -958,17 +1062,17 @@ function CodexTab({ initialCheck, initialGate, offline, onReload }) {
           </div>
         )}
         <div class="sec-meta">
-          <span>{L("Codex version:", "Версия Codex:")} <b>{check.version || L("unknown", "не определена")}</b></span>
-          <span>{L("Last check:", "Последняя проверка:")} <b>{fmtTime(check.ranAt ?? check.checkedAt)}</b></span>
-          <span>{L("Check status:", "Статус проверки:")} <b>{check.ok ? L("passed", "пройдена") : (check.ranAt ?? check.checkedAt) ? L("failed", "не пройдена") : L("not run", "не запускалась")}</b></span>
+          <span>{t("sec.codexVersion")} <b>{check.version || t("sec.codexUnknown")}</b></span>
+          <span>{t("sec.lastCheck")} <b>{fmtTime(check.ranAt ?? check.checkedAt)}</b></span>
+          <span>{t("sec.checkStatus")} <b>{check.ok ? t("sec.passed") : (check.ranAt ?? check.checkedAt) ? t("sec.checkFailed") : t("sec.checkNotRun")}</b></span>
         </div>
         {err && <div class="sec-banner is-bad" role="alert"><span>{err}</span></div>}
         <div class="sec-actions">
           <button class="access-btn is-primary" type="button" disabled={running || offline} onClick={start}>
-            {running ? L("Checking Codex…", "Проверяем Codex…") : L("Run Codex check", "Запустить проверку Codex")}
+            {running ? t("sec.checkingCodex") : t("sec.runCodexCheck")}
           </button>
           <button class="access-btn" type="button" onClick={() => navigate("/settings/users")}>
-            {L("Go to accounts", "К учётным записям")}
+            {t("sec.goToAccounts")}
           </button>
         </div>
       </div>
@@ -1003,7 +1107,7 @@ function JournalTab({ isAdmin, users, noticeText, tick }) {
       setItems((prev) => (append && Array.isArray(prev) ? [...prev, ...(res.items || [])] : (res.items || [])));
       setNextCursor(res.nextCursor || null);
     } catch (e) {
-      setErr(e?.body?.error || L("Failed to load journal.", "Не удалось загрузить журнал."));
+      setErr(e?.body?.error || t("sec.errLoadJournal"));
     } finally {
       setLoading(false);
     }
@@ -1030,11 +1134,11 @@ function JournalTab({ isAdmin, users, noticeText, tick }) {
       const res = await fetch(url);
       if (res.status === 413) {
         const body = await res.json().catch(() => ({}));
-        setExportErr(body.error || L("Too many records to export (>100,000). Narrow the filters.", "Слишком много записей для выгрузки (>100 000). Сузьте фильтры."));
+        setExportErr(body.error || t("sec.exportTooMany"));
         return;
       }
       if (!res.ok) {
-        setExportErr(L(`Failed to export journal (HTTP ${res.status}).`, `Не удалось выгрузить журнал (HTTP ${res.status}).`));
+        setExportErr(t("sec.exportHttpErr", { status: res.status }));
         return;
       }
       const blob = await res.blob();
@@ -1044,7 +1148,7 @@ function JournalTab({ isAdmin, users, noticeText, tick }) {
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     } catch {
-      setExportErr(L("Failed to export journal — check your connection.", "Не удалось выгрузить журнал — проверьте связь."));
+      setExportErr(t("sec.exportConnErr"));
     }
   };
 
@@ -1055,7 +1159,7 @@ function JournalTab({ isAdmin, users, noticeText, tick }) {
     <div class="sec-wrap">
       {!isAdmin && (
         <div class="sec-banner" role="status">
-          <span>{noticeText || L("Administrator can view the agent activity journal", "Администратор видит журнал действий агентов")}</span>
+          <span>{noticeText || t("sec.journalNoticeDefault")}</span>
         </div>
       )}
 
@@ -1064,33 +1168,33 @@ function JournalTab({ isAdmin, users, noticeText, tick }) {
           <form class="sec-form" onSubmit={onSearch}>
             <div class="sec-filters">
               {isAdmin && (
-                <select class="sec-select" aria-label={L("Filter by user", "Фильтр по пользователю")} value={userFilter} onChange={(e) => setUserFilter(e.currentTarget.value)}>
-                  <option value="">{L("All users", "Все пользователи")}</option>
+                <select class="sec-select" aria-label={t("sec.filterUserAria")} value={userFilter} onChange={(e) => setUserFilter(e.currentTarget.value)}>
+                  <option value="">{t("sec.allUsers")}</option>
                   {(users || []).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
                 </select>
               )}
-              <select class="sec-select" aria-label={L("Event type", "Тип события")} value={kindFilter} onChange={(e) => setKindFilter(e.currentTarget.value)}>
-                <option value="">{L("All types", "Все типы")}</option>
+              <select class="sec-select" aria-label={t("sec.eventTypeAria")} value={kindFilter} onChange={(e) => setKindFilter(e.currentTarget.value)}>
+                <option value="">{t("sec.allTypes")}</option>
                 {Object.entries(kindLabels).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
               </select>
-              <select class="sec-select" aria-label={L("Result", "Результат")} value={resultFilter} onChange={(e) => setResultFilter(e.currentTarget.value)}>
-                <option value="">{L("All results", "Все результаты")}</option>
+              <select class="sec-select" aria-label={t("sec.resultAria")} value={resultFilter} onChange={(e) => setResultFilter(e.currentTarget.value)}>
+                <option value="">{t("sec.allResults")}</option>
                 {Object.entries(resultLabels).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
               </select>
               <input
                 class="sec-input"
                 type="search"
-                placeholder={L("Search by target or reason", "Поиск по цели или причине")}
-                aria-label={L("Search journal", "Поиск в журнале")}
+                placeholder={t("sec.searchPh")}
+                aria-label={t("sec.searchAria")}
                 value={query}
                 onInput={(e) => setQuery(e.currentTarget.value)}
               />
             </div>
             <div class="sec-actions">
-              <button class="access-btn is-primary" type="submit" disabled={loading}>{L("Search", "Найти")}</button>
+              <button class="access-btn is-primary" type="submit" disabled={loading}>{t("sec.search")}</button>
               {isAdmin && (
                 <button class="access-btn" type="button" onClick={onExport}>
-                  {L("Export JSONL", "Выгрузить JSONL")}
+                  {t("sec.exportJsonl")}
                 </button>
               )}
             </div>
@@ -1102,14 +1206,14 @@ function JournalTab({ isAdmin, users, noticeText, tick }) {
       {err && (
         <div class="sec-banner is-bad" role="alert">
           <span>{err}</span>
-          <button class="access-btn" type="button" onClick={() => load()}>{L("Retry", "Повторить")}</button>
+          <button class="access-btn" type="button" onClick={() => load()}>{t("sec.retry")}</button>
         </div>
       )}
 
       {items == null ? (
-        <div class="card"><div class="sec-card-body">{L("Loading journal…", "Загрузка журнала…")}</div></div>
+        <div class="card"><div class="sec-card-body">{t("sec.loadingJournal")}</div></div>
       ) : items.length === 0 ? (
-        <div class="card"><div class="sec-card-body"><div class="set-hint">{L("No entries yet.", "Записей пока нет.")}</div></div></div>
+        <div class="card"><div class="sec-card-body"><div class="set-hint">{t("sec.noEntries")}</div></div></div>
       ) : (
         <ul class="sec-list">
           {items.map((it, idx) => (
@@ -1128,7 +1232,7 @@ function JournalTab({ isAdmin, users, noticeText, tick }) {
               </div>
               <div class="sec-meta">
                 <span>{fmtTime(it.at ?? it.ts)}</span>
-                {isAdmin && (it.userName || it.userId) && <span>{L("User:", "Пользователь:")} {it.userName || it.userId}</span>}
+                {isAdmin && (it.userName || it.userId) && <span>{t("sec.userMeta")} {it.userName || it.userId}</span>}
                 {it.reason && <span>{it.reason}</span>}
               </div>
               {isAdmin && it.cmd && <pre class="sec-code">{it.cmd}</pre>}
@@ -1140,7 +1244,7 @@ function JournalTab({ isAdmin, users, noticeText, tick }) {
       {nextCursor && (
         <div class="sec-actions">
           <button class="access-btn" type="button" disabled={loading} onClick={() => load({ cursor: nextCursor, append: true })}>
-            {loading ? L("Loading…", "Загружаем…") : L("Load more", "Загрузить ещё")}
+            {loading ? t("sec.loading") : t("sec.loadMore")}
           </button>
         </div>
       )}
@@ -1154,7 +1258,7 @@ export default function SecuritySection({ sub = null } = {}) {
   const tick = securityTick.value;
   const pendingCount = securityPendingRequestsCount.value;
   const tabs = isAdmin ? getAdminTabs() : getTenantTabs();
-  const activeTab = sub && tabs.some((t) => t.id === sub)
+  const activeTab = sub && tabs.some((tab) => tab.id === sub)
     ? sub
     : (sub && ADMIN_ONLY_TAB_IDS.has(sub) && !isAdmin ? "forbidden" : "overview");
 
@@ -1169,7 +1273,7 @@ export default function SecuritySection({ sub = null } = {}) {
       setOverview(data);
       setErr("");
     } catch (e) {
-      setErr(e?.status === 403 ? L("Administrator only", "Только администратору") : e?.body?.error || L("Failed to load security settings.", "Не удалось загрузить настройки безопасности."));
+      setErr(e?.status === 403 ? t("sec.adminOnly") : e?.body?.error || t("sec.errLoadOverview"));
     } finally {
       setLoading(false);
     }
@@ -1187,8 +1291,8 @@ export default function SecuritySection({ sub = null } = {}) {
     return (
       <div class="sec-wrap" data-feat="FEAT-20.5">
         <div class="sec-banner is-bad" role="alert">
-          <span>{L("Administrator only.", "Только администратору.")}</span>
-          <button class="access-btn" type="button" onClick={() => pickTab("overview")}>{L("Back to overview", "К обзору")}</button>
+          <span>{t("sec.adminOnlyDot")}</span>
+          <button class="access-btn" type="button" onClick={() => pickTab("overview")}>{t("sec.backToOverview")}</button>
         </div>
       </div>
     );
@@ -1196,19 +1300,19 @@ export default function SecuritySection({ sub = null } = {}) {
 
   return (
     <div class="sec-wrap" data-feat="FEAT-20.5">
-      <div class="sec-tabs" role="tablist" aria-label={L("Security sections", "Разделы безопасности")}>
-        {tabs.map((t) => (
+      <div class="sec-tabs" role="tablist" aria-label={t("sec.tabsAria")}>
+        {tabs.map((tab) => (
           <button
-            key={t.id}
+            key={tab.id}
             type="button"
             role="tab"
-            class={"sec-tab" + (activeTab === t.id ? " is-active" : "")}
-            aria-selected={activeTab === t.id ? "true" : "false"}
-            onClick={() => pickTab(t.id)}
+            class={"sec-tab" + (activeTab === tab.id ? " is-active" : "")}
+            aria-selected={activeTab === tab.id ? "true" : "false"}
+            onClick={() => pickTab(tab.id)}
           >
-            <span>{t.label}</span>
-            {t.id === "requests" && pendingCount > 0 && (
-              <span class="sec-badge" aria-label={L(`Pending approval: ${pendingCount}`, `Ожидают решения: ${pendingCount}`)}>{pendingCount}</span>
+            <span>{tab.label}</span>
+            {tab.id === "requests" && pendingCount > 0 && (
+              <span class="sec-badge" aria-label={t("sec.pendingAria", { count: pendingCount })}>{pendingCount}</span>
             )}
           </button>
         ))}
@@ -1216,18 +1320,18 @@ export default function SecuritySection({ sub = null } = {}) {
 
       {offline && (
         <div class="sec-banner is-warn" role="status">
-          <span>{L("No connection to server — showing last known data, changes are unavailable.", "Нет связи с сервером — показаны последние данные, изменения недоступны.")}</span>
+          <span>{t("sec.offlineBanner")}</span>
         </div>
       )}
 
       {loading && overview == null ? (
         <div class="card">
-          <div class="sec-card-body" role="status">{L("Loading security section…", "Загрузка раздела безопасности…")}</div>
+          <div class="sec-card-body" role="status">{t("sec.loadingSection")}</div>
         </div>
       ) : err && overview == null ? (
         <div class="sec-banner is-bad" role="alert">
           <span>{err}</span>
-          <button class="access-btn" type="button" onClick={loadOverview}>{L("Retry", "Повторить")}</button>
+          <button class="access-btn" type="button" onClick={loadOverview}>{t("sec.retry")}</button>
         </div>
       ) : (
         <>

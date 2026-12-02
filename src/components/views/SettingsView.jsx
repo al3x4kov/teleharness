@@ -1,4 +1,3 @@
-import { mcpView } from "../../lib/mcp-status.js";
 // Settings (FEAT-03.23): a root with groups and nested sections at
 // #/settings/<section>[/<sub>] — default model/agent, system prompt, voice,
 // theme (localStorage 'teleharness.theme' — lib/theme.js), notifications, MCP and the
@@ -16,7 +15,7 @@ import { displayTitle, fmtClock } from "../../lib/normalize.js";
 import { AgentPicker, ClaudeAgentPicker, Glyph, ModelPicker, PickerSheet, pickDefaultModel } from "../Pickers.jsx";
 import { ENGINE_SHORT, claudeAgentName, engineOf, modelName } from "../../lib/engine.js";
 import { applyTheme, storedTheme } from "../../lib/theme.js";
-import { LANGS, fmtNumber, lang, locale, setLang, t } from "../../lib/i18n.js";
+import { DEFAULT_LANG, LANGS, fmtNumber, lang, langError, langLoading, langMeta, locale, setLang, t } from "../../lib/i18n.js";
 import { VERSION } from "../../lib/version.js";
 import AcpCatalog from "./AcpCatalog.jsx";
 import AccessSection from "./AccessSection.jsx";
@@ -24,19 +23,22 @@ import NotificationsRow, { PushKindsRow } from "./NotificationsRow.jsx";
 import PhoneSection from "./PhoneSection.jsx";
 import AutoRelayRow from "./AutoRelayRow.jsx"; // FEAT-18.6
 import GitSection from "../git/GitSection.jsx"; // FEAT-18.8
-import GitHubSection from "../git/GitHubSection.jsx";
-import BackgroundAgentsSection from "./BackgroundAgentsSection.jsx";
-import { githubConn, refreshGithubConn } from "../../lib/github-conn.js";
+import GitHubSection from "../git/GitHubSection.jsx"; // FEAT-20.3
+import BackgroundAgentsSection from "./BackgroundAgentsSection.jsx"; // FEAT-20.3 (2.6, D-6)
+import { githubConn, refreshGithubConn } from "../../lib/github-conn.js"; // FEAT-20.3
 import CostsSection from "./CostsSection.jsx"; // FEAT-20.6
 import { promptHint, SystemPromptEditor, loadPrompt, promptState } from "./SystemPromptRow.jsx";
 import { disablePush, pushState } from "../../lib/push.js";
 import { Modal } from "./HomeView.jsx";
 import { backIsHistory, canGoForward, navigate, prevPath, setLeaveGuard } from "../../lib/router.js";
-import McpControlPlane from "../settings/McpControlPlane.jsx";
-import TelegramSection from "./TelegramSection.jsx";
+import { mcpView } from "../../lib/mcp-status.js"; // FEAT-20.37: словарь статусов MCP переехал в lib/mcp-status.js
+import McpControlPlane from "../settings/McpControlPlane.jsx"; // FEAT-21.2: Cross-CLI MCP Control Plane (admin-only)
+import TelegramSection from "./TelegramSection.jsx"; // FEAT-21.3: Telegram Attention Bridge (admin-only)
 import SystemdSection, { ComputerTabs } from "./SystemdSection.jsx";
 import SecuritySection from "./SecuritySection.jsx";
-import { refreshPendingRequestsCount, securityPendingRequestsCount } from "../../lib/security-client.js";
+import WorkspacesSection from "./WorkspacesSection.jsx"; // FEAT-23.1
+import DevServicesCard from "../DevServicesCard.jsx"; // FEAT-23.3: Workspace Registry roots (admin-only)
+import { refreshPendingRequestsCount, securityPendingRequestsCount } from "../../lib/security-client.js"; // FEAT-21.5: Systemd + Timers + Journald Lite UI
 import { api } from "../../lib/api.js";
 
 const THEMES = ["system", "dark", "light"].map((id) => ({
@@ -46,9 +48,8 @@ const THEMES = ["system", "dark", "light"].map((id) => ({
   },
 }));
 
-// Raw upstream statuses (needs_auth, needs_client_registration…) are engine
-// strings; the UI says them in words (C2). tone drives the dot colour: a
-// disabled server is not a broken one (S-6).
+// FEAT-20.37: MCP_STATUS/mcpView живут в lib/mcp-status.js — тот же словарь
+// читает правая панель чата; экспорт сохранён ради существующих импортов.
 export { mcpView };
 
 // Quota windows: the provider returns epoch-ms instants — shown in the viewer's own time zone
@@ -145,7 +146,7 @@ export function tempView(h) {
 // opencodeVersion, read from opencode's /global/health), never a literal.
 // BUG-143: the Teleharness version is the running server's (/about.version) — the
 // bundled constant only until /about answers; harness versions from /about.
-// BUG-178 (2026-11-06: версия на проде не совпадала с ожидаемой): показываем версию
+// BUG-178 (владелец 2026-11-06: «Версии 1.14.4 нет в пром»): показываем версию
 // ПРИЛОЖЕНИЯ, которое реально запущено; фронт выкатывается без рестарта сервера,
 // поэтому отставание сервера пишем отдельно, а не выдаём за версию портала.
 // TASK-01.82: видимое название продукта.
@@ -202,7 +203,12 @@ export function busyRows(status, { sessionsList = [], seen = {}, asking = new Se
   return rows.sort((a, b) => (b.age ?? 0) - (a.age ?? 0));
 }
 
-export const BUSY_KIND_RU = { busy: "settings.busy.busy", retry: "settings.busy.retry", stalled: "settings.busy.stalled", dialog: "settings.busy.dialog" };
+export const BUSY_KIND_RU = {
+  get busy() { return t("settings.busy.busy"); },
+  get retry() { return t("settings.busy.retry"); },
+  get stalled() { return t("settings.busy.stalled"); },
+  get dialog() { return t("settings.busy.dialog"); },
+};
 
 function BusySessions() {
   const [status, setStatus] = useState(null);
@@ -258,7 +264,7 @@ function BusySessions() {
                   <div class="busy-main">
                     <a class="busy-title" href={"#/chat/" + r.id}>{r.title}</a>
                     <div class="busy-meta">
-                      {t(BUSY_KIND_RU[r.kind])}
+                      {BUSY_KIND_RU[r.kind]}
                       {r.age != null && <> · {r.exact ? "" : t("settings.busy.atLeast")}{fmtAge(r.age)}</>}
                     </div>
                   </div>
@@ -282,6 +288,7 @@ const ONE_DECIMAL = { minimumFractionDigits: 1, maximumFractionDigits: 1 };
 const fmtRate = (r) => `${r.toLocaleString(locale(), ONE_DECIMAL)}×`;
 const fmtPause = (ms) => t("settings.voice.seconds", { n: (ms / 1000).toLocaleString(locale(), ONE_DECIMAL) });
 export const voiceSample = () => t("settings.voice.sample");
+export const VOICE_SAMPLE = t("settings.voice.sample");
 
 export function VoiceSettings() {
   const info = voiceInfo.value;
@@ -375,12 +382,15 @@ export function VoiceSettings() {
 // (owner 2026-11-05, BUG-168). Layout: design/mockups-v2/chat-menu-settings
 // (кадры 4–6, E6–E9) and chat-menu-settings-wide (D2, T2, T3).
 
+const GLOBE_PATHS = ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", "M3.6 9h16.8", "M3.6 15h16.8", "M12 3a14 14 0 0 1 0 18", "M12 3a14 14 0 0 0 0 18"];
 const ICONS = {
   models: ["M12 2.5 20.5 7.25v9.5L12 21.5l-8.5-4.75v-9.5Z"],
   prompt: ["M20 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2Z"],
   exec: ["M4 6h16", "M4 12h10", "M4 18h7"],
   voice: ["M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Z", "M19 11a7 7 0 0 1-14 0", "M12 18v3"],
   appearance: ["M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11Z"],
+  globe: GLOBE_PATHS,
+  language: GLOBE_PATHS,
   notifications: ["M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9", "M10.3 21a1.94 1.94 0 0 0 3.4 0"],
   phone: ["M8 2.5h8a1.5 1.5 0 0 1 1.5 1.5v16a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 20V4A1.5 1.5 0 0 1 8 2.5Z", "M11 18.5h2"],
   mcp: ["M9 2v6", "M15 2v6", "M6 8h12v4a6 6 0 0 1-12 0Z", "M12 18v4"],
@@ -394,6 +404,7 @@ const ICONS = {
   background: ["M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"],
   active: ["M22 12h-4l-3 9L9 3l-3 9H2"],
   telegram: ["M22 2 11 13", "M22 2 15 22l-4-9-9-4 20-7Z"],
+  workspaces: ["M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"],
   security: ["M12 2.5 5 5.5v6c0 4.5 3 8.2 7 10 4-1.8 7-5.5 7-10v-6l-7-3Z", "M9.5 12.2 11.3 14 15 10.3"],
   about: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", "M12 16v-4", "M12 8h.01"],
 };
@@ -420,22 +431,24 @@ export const SECTIONS = [
   { id: "prompt", group: "chats" },
   { id: "voice", group: "chats" },
   { id: "appearance", group: "app" },
+  { id: "language", group: "app" }, // FEAT-03.30: every user, 11 locales
   { id: "notifications", group: "app" },
-  { id: "phone", group: "app" }, // every user, own account
+  { id: "phone", group: "app" }, // FEAT-18.2: every user, own account
   { id: "mcp", group: "features" },
   { id: "subscription", group: "features" },
-  { id: "costs", group: "features" }, // FEAT-20.6
-  { id: "git", group: "features" }, // every user, own defaults
-  { id: "github", group: "features" },
-  { id: "security", group: "features" },
+  { id: "costs", group: "features" }, // FEAT-20.6: всем; тенант — только свой «Обзор»
+  { id: "git", group: "features" }, // FEAT-18.8: every user, own defaults
+  { id: "github", group: "features" }, // FEAT-20.3: фоновые агенты — подключение на пользователя
+  { id: "security", group: "features" }, // FEAT-20.5: песочница, сеть, журнал
   { id: "computer", group: "features", admin: true },
-  { id: "acp", group: "admin", admin: true }, // FEAT-20.4
+  { id: "workspaces", group: "admin", admin: true }, // FEAT-23.1
+  { id: "acp", group: "admin", admin: true },
   { id: "users", group: "admin", admin: true },
   { id: "active", group: "admin", admin: true },
-  { id: "background", group: "admin", admin: true },
-  { id: "telegram", group: "admin", admin: true },
+  { id: "background", group: "admin", admin: true }, // FEAT-20.3 (D-6)
+  { id: "telegram", group: "admin", admin: true }, // FEAT-21.3
   { id: "about", group: "bottom" },
-].map((x) => withTitle(`settings.section.${x.id}`, x));
+].map((x) => withTitle(x.id === "language" ? "settings.language" : `settings.section.${x.id}`, x));
 export const ADMIN_SECTIONS = SECTIONS.filter((x) => x.admin).map((x) => x.id);
 const GROUPS = [
   withTitle("settings.group.chats", { id: "chats" }),
@@ -640,7 +653,6 @@ function PromptSection({ onDirty }) {
 }
 
 function AppearanceSection({ theme, setTheme }) {
-  const cur = lang.value;
   return (
     <ul class="card-list">
       <li class="card">
@@ -665,65 +677,93 @@ function AppearanceSection({ theme, setTheme }) {
           </div>
         </div>
       </li>
-      <li class="card">
-        <div class="set-row is-theme is-lang" role="radiogroup" aria-label={t("settings.language")}>
-          <div class="set-main">
-            <div class="row-title">{t("settings.language")}</div>
-          </div>
-          <div class="seg">
-            {LANGS.map((l) => (
-              <button
-                key={l.id} type="button" role="radio" lang={l.id}
-                class={"seg-btn" + (cur === l.id ? " active" : "")}
-                aria-checked={cur === l.id}
-                onClick={() => setLang(l.id)}
-              >
-                {l.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </li>
     </ul>
+  );
+}
+
+function LanguageSection() {
+  const cur = lang.value;
+  const loading = langLoading.value;
+  const err = langError.value;
+  return (
+    <div data-feat="FEAT-03.30">
+      <ul class="card set-list lang-list" role="radiogroup" aria-label={t("settings.language")}>
+        {LANGS.map((l) => (
+          <li key={l.id}>
+            <button
+              type="button"
+              role="radio"
+              class={"set-row lang-row" + (cur === l.id ? " is-active" : "")}
+              aria-checked={cur === l.id}
+              lang={l.id}
+              onClick={() => void setLang(l.id, { sync: true })}
+            >
+              <div class="set-main">
+                <div class="row-title">
+                  <span class="lang-native" dir={l.dir}>{l.label}</span>
+                </div>
+                <div class="set-value">
+                  {t("lang.name." + l.id)}
+                  {l.id === DEFAULT_LANG ? ` · ${t("settings.languageDefault")}` : ""}
+                </div>
+              </div>
+              {loading === l.id ? (
+                <span class="lang-loading" aria-hidden="true">…</span>
+              ) : cur === l.id ? (
+                <span class="lang-check" aria-hidden="true">✓</span>
+              ) : null}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p class="lang-hint">{t("settings.languageHint")}</p>
+      {err && <p class="lang-error" role="alert">{t("settings.languageLoadFailed")}</p>}
+    </div>
   );
 }
 
 function McpSection() {
   const mcpList = mcp.value;
   const isAdminUser = me.value?.role === "admin";
-  if (!isAdminUser && mcpList == null) return mcpError.value ? <SectionError onRetry={() => refreshMcp(0, { force: true })} /> : <Skeleton label={t("settings.mcp.loading")} />;
+  if (!isAdminUser && mcpList == null) {
+    return mcpError.value ? <SectionError onRetry={() => refreshMcp(0, { force: true })} /> : <Skeleton label={t("settings.mcp.loading")} />;
+  }
   return (
     <div style="display:flex;flex-direction:column;gap:14px">
       {isAdminUser && <McpControlPlane />}
       <ul class="card-list">
-      <li class="card">
-        <div class="set-row is-mcp">
-          <div class="set-main">
-            <div class="row-title">{isAdminUser ? t("settings.mcp.liveTitle") : t("settings.section.mcp")}</div>
-            {isAdminUser && <div class="set-hint" style="margin-bottom:6px">{t("settings.mcp.liveHint")}</div>}
-            {mcpList == null ? (
-              mcpError.value ? <SectionError onRetry={() => refreshMcp(0, { force: true })} /> : <Skeleton label={t("settings.mcp.loading")} />
-            ) : mcpList.length === 0 ? (
-              <div class="set-value">{t("settings.mcp.none")}</div>
-            ) : (
-              <ul class="mcp-list">
-                {mcpList.map((s) => {
-                  const v = mcpView(s);
-                  return (
-                    <li key={s.name} class="mcp-row" title={(isAdminUser && v.full) || undefined}>
-                      <span class={"mcp-dot is-" + v.tone} aria-hidden="true" />
-                      <span class="mcp-name">{s.name}</span>
-                      <span class={"mcp-status" + (v.tone === "bad" ? " is-bad" : v.tone === "warn" ? " is-warn" : "")}>{v.text}</span>
-                      {/* FEAT-03.21: a tenant gets status only — no cause (the server strips it too). */}
-                      {isAdminUser && v.why && <span class="mcp-why">{v.why}</span>}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+        <li class="card">
+          <div class="set-row is-mcp">
+            <div class="set-main">
+              <div class="row-title">{isAdminUser ? t("settings.mcp.liveTitle") : t("settings.section.mcp")}</div>
+              {isAdminUser && (
+                <div class="set-value" style="margin:2px 0 8px;white-space:normal">
+                  {t("settings.mcp.liveHint")}
+                </div>
+              )}
+              {mcpList == null ? (
+                mcpError.value ? <SectionError onRetry={() => refreshMcp(0, { force: true })} /> : <Skeleton label={t("settings.mcp.loading")} />
+              ) : mcpList.length === 0 ? (
+                <div class="set-value">{t("settings.mcp.none")}</div>
+              ) : (
+                <ul class="mcp-list">
+                  {mcpList.map((s) => {
+                    const v = mcpView(s);
+                    return (
+                      <li key={s.name} class="mcp-row" title={(isAdminUser && v.full) || undefined}>
+                        <span class={"mcp-dot is-" + v.tone} aria-hidden="true" />
+                        <span class="mcp-name">{s.name}</span>
+                        <span class={"mcp-status" + (v.tone === "bad" ? " is-bad" : v.tone === "warn" ? " is-warn" : "")}>{v.text}</span>
+                        {/* FEAT-03.21: a tenant gets status only — no cause (the server strips it too). */}
+                        {isAdminUser && v.why && <span class="mcp-why">{v.why}</span>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
           </div>
-        </div>
-      </li>
+        </li>
       </ul>
     </div>
   );
@@ -737,7 +777,6 @@ export function fmtMoney(n, currency = "USD") {
   const v = fmtNumber(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return CUR[currency] ? `${CUR[currency]}${v}` : `${v}${NB}${currency}`;
 }
-// Периодичность сброса лимита ключа — ключи словаря («раз в день» …)
 const RESET_KEY = { daily: "settings.subs.reset.daily", weekly: "settings.subs.reset.weekly", monthly: "settings.subs.reset.monthly" };
 const resetWord = (interval) => (RESET_KEY[interval] ? t(RESET_KEY[interval]) : interval);
 // Текст карточки без данных — причина словами, без кодов и путей.
@@ -761,10 +800,8 @@ export function subscriptionNote(card) {
       return null;
   }
 }
-// «14:32» — местный часовой пояс браузера, локаль языка интерфейса
 const timeOf = (ms) => (ms ? fmtClock(ms) || null : null);
 
-// The server labels a card with a short kind word in Russian; product names ("Coding Plan", "API") pass through.
 const BADGE_KEYS = { "подписка": "settings.subs.badge.subscription", "ключ API": "settings.subs.badge.apiKey", "баланс": "settings.subs.badge.balance", "провайдер": "settings.subs.badge.provider" };
 export const badgeText = (badge) => (BADGE_KEYS[badge] ? t(BADGE_KEYS[badge]) : badge);
 
@@ -894,7 +931,9 @@ function ComputerSection({ sub = null }) {
   ) : null;
 
   if (activeTab !== "resources") {
-    if (sdStatus == null) return <Skeleton label={t("settings.computer.checkingSystemd")} />;
+    if (sdStatus == null) {
+      return <Skeleton label={t("settings.computer.checkingSystemd")} />;
+    }
     if (!sdStatus.available) {
       return (
         <ul class="card-list">
@@ -903,9 +942,14 @@ function ComputerSection({ sub = null }) {
               <div class="set-main">
                 <div class="row-title">{t("settings.computer.systemdUnavailable")}</div>
                 <div class="set-hint">
-                  {sdStatus.reason === "non_linux" ? t("settings.computer.systemdNonLinux") : t("settings.computer.systemdNoBin")}
+                  {sdStatus.reason === "non_linux"
+                    ? t("settings.computer.systemdNonLinux")
+                    : t("settings.computer.systemdNoBin")}
                 </div>
               </div>
+              <button class="access-btn" type="button" onClick={() => navigate("/settings/computer")}>
+                {t("settings.computer.toResources")}
+              </button>
             </div>
           </li>
         </ul>
@@ -914,7 +958,12 @@ function ComputerSection({ sub = null }) {
     return (
       <div class="sd-computer-wrap">
         {tabs}
-        <SystemdSection tab={activeTab} initialUnit={logUnit} onOpenLogs={openLogs} onFailedCount={setFailedCount} />
+        <SystemdSection
+          tab={activeTab}
+          initialUnit={logUnit}
+          onOpenLogs={openLogs}
+          onFailedCount={setFailedCount}
+        />
       </div>
     );
   }
@@ -964,6 +1013,9 @@ function ComputerSection({ sub = null }) {
               </div>
             </div>
           </div>
+        </li>
+        <li class="card" data-feat="FEAT-23.3">
+          <DevServicesCard title={t("settings.computer.devServicesTitle")} />
         </li>
         <li class="card" data-feat="FEAT-21.4">
           <div class="set-row">
@@ -1045,9 +1097,9 @@ export default function SettingsView({ section = null, sub = null } = {}) {
       refreshPendingRequestsCount();
     }
     const tick = admin ? setInterval(() => { if (!document.hidden) refreshHost(); }, 10_000) : null;
-    // Subscriptions: server caches for 60s, so polling faster is pointless;
-    // the small tick only redraws the countdown.
-    refreshSubscriptions();
+    // «Подписки»: server caches for 60s, so polling faster is pointless;
+    // the small tick only redraws the «через N мин» countdown.
+    refreshSubscriptions(); // FEAT-11.18: раздел «Подписки» виден всем
     const usageTick = setInterval(() => { if (!document.hidden) refreshSubscriptions(); }, 60_000);
     const countdownTick = setInterval(() => setTick((x) => x + 1), 30_000);
     const onVisible = () => {
@@ -1071,6 +1123,8 @@ export default function SettingsView({ section = null, sub = null } = {}) {
     if (res === "unknown") navigate("/settings", { replace: true });
   }, [res === "unknown", section, sub]);
 
+  // FEAT-20.3: лицо подключения GitHub — значение строки «GitHub» в корне;
+  // секция обновляет его же сигналом после действий.
   useEffect(() => {
     refreshGithubConn();
   }, []);
@@ -1161,6 +1215,7 @@ export default function SettingsView({ section = null, sub = null } = {}) {
     prompt: ps.status === "ready" ? (ps.text ? t("settings.prompt.set") : t("sysprompt.notSet")) : ps.status === "error" ? "—" : "",
     voice: voiceName,
     appearance: THEMES.find((th) => th.id === theme)?.label ?? "",
+    language: langMeta(lang.value).label,
     notifications: notif ? t(`settings.notif.${NOTIF_SHORT[notif] ?? "off"}`) : "",
     mcp: mcpList ? (mcpList.length ? t("settings.mcp.connectedCount", { n: mcpList.filter((x) => x.status === "connected").length }) : t("settings.mcp.none")) : mcpError.value ? "—" : "",
     subscription: sub0 ? `${sub0.plan ? String(sub0.plan)[0].toUpperCase() + String(sub0.plan).slice(1) + " · " : ""}${maxPct}${NB}%` : subs ? (subs.length ? t("settings.subs.count", { n: subs.length }) : "—") : subscriptionsError.value ? "—" : "",
@@ -1261,6 +1316,7 @@ export default function SettingsView({ section = null, sub = null } = {}) {
       : id === "prompt" ? <PromptSection onDirty={setDirty} />
       : id === "voice" ? (voiceInfo.value == null ? <Skeleton label={t("settings.voice.loading")} /> : <ul class="card-list"><VoiceSettings /></ul>)
       : id === "appearance" ? <AppearanceSection theme={theme} setTheme={setTheme} />
+      : id === "language" ? <LanguageSection />
       : id === "notifications" ? (
         <ul class="card-list">
           <NotificationsRow />
@@ -1289,10 +1345,11 @@ export default function SettingsView({ section = null, sub = null } = {}) {
       : id === "github" ? <GitHubSection />
       : id === "security" ? <SecuritySection sub={cur.sub} />
       : id === "computer" ? <ComputerSection sub={cur.sub} />
+      : id === "workspaces" ? <WorkspacesSection />
       : id === "active" ? <ul class="card-list"><BusySessions /></ul>
       : id === "background" ? <BackgroundAgentsSection />
-      : id === "users" ? <AccessSection />
       : id === "telegram" ? <TelegramSection />
+      : id === "users" ? <AccessSection />
       : id === "about" ? <AboutSection />
       : null;
   }

@@ -82,13 +82,14 @@ Teleharness запускает **настоящие локальные CLI** (с
 
 ## Что умеет
 
-- **Четыре семейства CLI в одном окне:** Claude Code, Codex, Gemini/Copilot (ACP) и opencode работают рядом с живыми шагами, карточками субагентов, правой панелью MCP / Скиллов / Плана, поиском SQLite FTS5, просмотром Office/PPTX, кэшем Obsidian и опциональным локальным CPU-голосом.
+- **Четыре семейства CLI в одном окне (11 языков + Arabic RTL):** Claude Code, Codex, Gemini/Copilot (ACP) и opencode работают рядом с живыми шагами, карточками субагентов, правой панелью MCP / Скиллов / Плана / Dev-сервисов, поиском SQLite FTS5, просмотром Office/PPTX, кэшем Obsidian, опциональным локальным CPU-голосом и 11 языками интерфейса (`en`, `ru`, `zh-CN`, `ja`, `ko`, `de`, `fr`, `es`, `pt`, `hi`, `ar` с RTL) с синхронизацией на сервере между устройствами.
+- **Multi-Repo Developer Workspace и радар Dev-сервисов:** серверный Workspace Registry сам находит Git/OpenSpec-репозитории (с подсказками стека Rust/Cargo, Node, Python, Go, Docker) и различает одноимённые папки; мульти-ветки Git (`fetch`/переключение/создание) + кросс-репозиторный обзор OpenSpec; admin-радар локальных сервисов и отладчиков (`tokio-console`, LLDB/GDB, Rust `target/debug`, Node Inspector, Docker, `.teleharness/services.json`) с SSH-туннелями и сниппетами подключения в 1 клик.
 - **Доска внимания, ревью диффов, перекрёстная верификация и Plan-First:** все чаты и запуски разложены по колонкам *Ждут вас*, *В работе*, *Готово* и *Ошибки* с боковым превью, инлайн-комментариями по строкам диффа, подтверждением плана до правки файлов и **Adversarial Cross-Model Verification** в 1 клик (независимое семейство CLI проверяет дифф в чистом read-only контексте по опциональным критериям OpenSpec, выдавая fail-closed вердикт `pass`/`fail`/`needs_human` и находки, которые можно перенести в инлайн-комментарии).
 - **Git worktrees и учёт расходов:** параллельные чаты работают в отдельных ветках с предупреждением о пересечении файлов и dry-run проверкой конфликтов. Учёт расходов сравнивает API-эквивалент токенов с ценой подписок.
 - **Передача чата между CLI (Relay и Авто-Relay):** когда у Claude или Codex заканчивается квота посреди задачи, чат продолжается в той же папке на другом CLI или резервной модели. ([Подробнее](docs/cross-cli-handoff.md))
-- **OpenSpec Workbench + Beads и Cross-CLI MCP Control Plane:** ведение изменений OpenSpec, канонических спек, контроль дрейфа и кликабельные чеклисты `tasks.md` прямо в UI; единое управление MCP-серверами между Claude Code, Codex, OpenCode и ACP с подсчётом бюджета токенов, профилями и откатом снимков.
+- **OpenSpec Workbench + Beads и Cross-CLI MCP Control Plane:** ведение изменений OpenSpec, канонических спек, контроль дрейфа и кликабельные чеклисты `tasks.md` по всем репозиториям прямо в UI; единое управление MCP-серверами между Claude Code, Codex, OpenCode и ACP с подсчётом бюджета токенов, профилями и откатом снимков.
 - **Мобильный Web-терминал (PTY), Telegram-мост и Systemd Lite UI:** интерактивный shell в браузере (WebSocket + SSE-фоллбэк, мобильная панель Ctrl/Esc/Tab), уведомления и подтверждения в Telegram с маскировкой секретов и защитой от опасных команд, а также просмотр юнитов, таймеров и journald на Linux.
-- **Shared Portal Security:** fail-closed песочница команд (Linux Docker / macOS Seatbelt), egress-прокси с заявками на домены, Memory Guard для защищённых файлов, самопроверка песочницы 11/11, гейт Codex и аудит-журнал.
+- **Shared Portal Security и Skill/MCP Firewall:** fail-closed песочница команд (Linux Docker / macOS Seatbelt), egress-прокси с заявками на домены, Memory Guard для защищённых файлов, самопроверка песочницы 11/11, гейт Codex, аудит-журнал, а также **Skill & MCP Security Firewall** (сканер по 15 правилам на BiDi/zero-width/prompt-injection/curl-pipe/кражу секретов, SHA-256 lockfile против rug-pull дрейфа, гейт MCP sync и **Taint-режим** с обязательным подтверждением для внешних GitHub-триггеров).
 - **Пайпы на Temporal, гейт верификации, агент-доводчик и фоновые агенты GitHub (опционально):** цепочки из Claude, Codex, Gemini (ACP), opencode, allowlist-команд, кросс-семейственных шагов **Верификация** (`block` / `approve` с циклом доработки / `report`) и ручных подтверждений, которые переживают рестарт, продолжаются с любого шага и запускаются по GitHub Issues или упавшему CI. Опциональный durable **агент-доводчик** (`TeleharnessPipelineSupervisorV1`) сопровождает запуск без расхода квоты моделей, пока всё идёт штатно; при `FAILED`/`TIMED_OUT` он сам открывает живую чат-сессию диагностики и починки и перезапускает пайп с упавшего шага (1–5 попыток, защита от рекурсии, кнопка остановки в 1 клик) либо эскалирует сводку в Доску внимания, Telegram и Web Push. ([Подробнее](docs/temporal.md))
 
 Все экраны, анимации и полная таблица возможностей: **[Визуальный тур (`docs/tour.ru.md`)](docs/tour.ru.md)**.
@@ -128,7 +129,7 @@ npx teleharness                                # → http://127.0.0.1:4180/teleh
 <summary><b>macOS / Linux</b></summary>
 
 ```bash
-git clone --branch v2.21.2 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.24.1 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci && npm run build
 
@@ -146,7 +147,7 @@ claude setup-token                 # прописать токен в .env ка�
 <summary><b>Windows (PowerShell)</b></summary>
 
 ```powershell
-git clone --branch v2.21.2 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.24.1 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci; npm run build
 
@@ -167,7 +168,7 @@ node server.js                     # → http://127.0.0.1:4170/teleharness/
 <summary><b>Docker (полный self-hosted стек)</b></summary>
 
 ```bash
-git clone --branch v2.21.2 https://github.com/al3x4kov/teleharness.git && cd teleharness
+git clone --branch v2.24.1 https://github.com/al3x4kov/teleharness.git && cd teleharness
 docker compose --profile selfhosted up -d --build
 docker compose --profile selfhosted logs teleharness | grep -i "admin token"
 # → http://127.0.0.1:4170/teleharness/  (Temporal UI: http://127.0.0.1:8233)

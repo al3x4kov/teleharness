@@ -17,7 +17,7 @@ if (typeof globalThis.Buffer === "undefined") {
 }
 
 const DEMO_VERSION =
-  typeof __TELEHARNESS_DEMO_VERSION__ === "string" ? __TELEHARNESS_DEMO_VERSION__ : "2.21.2";
+  typeof __TELEHARNESS_DEMO_VERSION__ === "string" ? __TELEHARNESS_DEMO_VERSION__ : "2.24.1";
 
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 
@@ -44,6 +44,8 @@ const activeTurnTimers = new Map(); // sid -> Set<timeoutId>
 
 let mockPins = [];
 let mockSystemPrompt = "";
+let mockLang = null;
+let mockTaintEnabled = true;
 const mockAutoRelay = { on: false, order: [] };
 let seqCounter = 100;
 
@@ -625,7 +627,7 @@ async function handleApi(input, init, url) {
 
   // 1. Auth, health, push, diagnostics, presence
   if (p === "/teleharness/api/auth/me") {
-    return jsonResponse({ user: { id: "demo", name: "Demo", role: "admin" } });
+    return jsonResponse({ user: { id: "demo", name: "Demo", role: "admin", lang: mockLang } });
   }
   if (p === "/teleharness/api/auth/logout") {
     return jsonResponse({ ok: true });
@@ -692,9 +694,35 @@ async function handleApi(input, init, url) {
       const deletions = lines.filter((l) => l.startsWith("-") && !l.startsWith("---")).length;
       return jsonResponse({ file, patch, additions, deletions, binary: false, truncated: false });
     }
+    if (method === "GET" && p === "/teleharness/api/git/branches") {
+      return jsonResponse({
+        repo: true,
+        current: "feature/auth-refresh",
+        detached: false,
+        canSwitch: true,
+        canFetch: true,
+        local: [
+          { name: "feature/auth-refresh", current: true, upstream: "origin/feature/auth-refresh", ahead: 1, behind: 0, gone: false, oid: "9f3c2e1", at: Date.now() - 60_000, subject: "feat(auth): session middleware", checkedOutElsewhere: false, worktreePath: DEMO_REPO },
+          { name: "main", current: false, upstream: "origin/main", ahead: 0, behind: 0, gone: false, oid: "abc1234", at: Date.now() - 3600_000, subject: "feat: rust api", checkedOutElsewhere: false, worktreePath: DEMO_REPO },
+        ],
+        remote: [
+          { name: "origin/main", remote: "origin", shortName: "main", oid: "abc1234", at: Date.now() - 3600_000, subject: "feat: rust api", hasLocal: true },
+          { name: "origin/hotfix/panic", remote: "origin", shortName: "hotfix/panic", oid: "fed9876", at: Date.now() - 1800_000, subject: "fix: panic", hasLocal: false },
+        ],
+        worktrees: [
+          { path: DEMO_REPO, label: "api-server", head: "9f3c2e1", branch: "feature/auth-refresh", detached: false, bare: false, locked: false, prunable: false, isMain: true, isCurrent: true },
+        ],
+      });
+    }
     if (method === "POST") {
       if (!inRepo) return jsonResponse({ repo: false });
       const b = body();
+      if (p === "/teleharness/api/git/fetch") {
+        return jsonResponse({ ok: true, repo: true, current: "feature/auth-refresh", detached: false, canSwitch: true, canFetch: true, local: [], remote: [], worktrees: [] });
+      }
+      if (p === "/teleharness/api/git/switch") {
+        return jsonResponse({ ok: true, branch: typeof b?.branch === "string" ? b.branch : "main", created: Boolean(b?.create) });
+      }
       if (p === "/teleharness/api/git/suggest-message") {
         return jsonResponse({
           message:
@@ -863,6 +891,19 @@ async function handleApi(input, init, url) {
     if (Array.isArray(b?.order)) mockAutoRelay.order = b.order.slice(0, 3);
     return jsonResponse({ ...mockAutoRelay, max: 3 });
   }
+  if (method === "PUT" && p === "/teleharness/api/me/lang") {
+    const b = body();
+    mockLang = typeof b?.lang === "string" && b.lang.trim() ? b.lang.trim() : null;
+    return jsonResponse({ lang: mockLang });
+  }
+  if (method === "PUT" && p === "/teleharness/api/security/firewall/taint") {
+    const b = body();
+    if (typeof b?.enabled === "boolean") mockTaintEnabled = b.enabled;
+    return jsonResponse({ ok: true, enabled: mockTaintEnabled, updatedAt: new Date().toISOString() });
+  }
+  if (method === "POST" && (p === "/teleharness/api/security/firewall/scan" || p === "/teleharness/api/security/firewall/pin" || p === "/teleharness/api/security/firewall/pin-all")) {
+    return jsonResponse({ ok: true, scannedAt: new Date().toISOString() });
+  }
 
   // Fallback for any other write in demo mode
   if (method !== "GET" && method !== "HEAD") {
@@ -870,9 +911,127 @@ async function handleApi(input, init, url) {
   }
 
   // 5. GET routes (mirrors lib/mock.js)
+  if (p === "/teleharness/api/me/lang") return jsonResponse({ lang: mockLang });
   if (p === "/teleharness/api/me/auto-relay") return jsonResponse({ ...mockAutoRelay, max: 3 });
   if (p === "/teleharness/api/me/pins") return jsonResponse({ ids: mockPins, max: 20 });
   if (p === "/teleharness/api/me/system-prompt") return jsonResponse({ text: mockSystemPrompt, max: 4000 });
+  if (p === "/teleharness/api/workspaces") {
+    const projects = [
+      {
+        directory: DEMO_REPO,
+        name: "api-server",
+        label: "projects / api-server",
+        source: "root",
+        pinned: true,
+        isGit: true,
+        isWorktree: false,
+        branch: "feature/auth-refresh",
+        hasOpenspec: true,
+        openspecChanges: 2,
+        stacks: ["rust", "node"],
+        sessionCount: sessions.length,
+      },
+    ];
+    return jsonResponse({
+      projects,
+      default: DEMO_REPO,
+      roots: [{ path: "/home/dev/projects", maxDepth: 3 }],
+      scannedAt: new Date().toISOString(),
+      truncated: false,
+      admin: true,
+    });
+  }
+  if (p === "/teleharness/api/workspaces/browse") {
+    const cur = url.searchParams.get("path") || "/home/dev/projects";
+    return jsonResponse({
+      ok: true,
+      path: cur,
+      parent: cur === "/home/dev" ? null : "/home/dev",
+      current: { isGit: false, isWorktree: false, branch: null, hasOpenspec: false, openspecChanges: 0, stacks: [] },
+      entries: [{ name: "api-server", path: DEMO_REPO, isGit: true, hasOpenspec: true, stacks: ["rust", "node"] }],
+      truncated: false,
+    });
+  }
+  if (p === "/teleharness/api/dev-services") {
+    const dir = url.searchParams.get("directory") || null;
+    const all = [
+      {
+        id: "proc:4242:8080",
+        source: "process",
+        status: "running",
+        name: "billing-api",
+        port: 8080,
+        bind: "127.0.0.1",
+        proto: "tcp",
+        pid: 4242,
+        kind: "service",
+        stack: "rust",
+        tool: "rust-debug-bin",
+        label: "Rust · target/debug",
+        protocol: null,
+        debuggable: true,
+        cmdline: "./target/debug/billing-api",
+        cwd: DEMO_REPO,
+        exe: `${DEMO_REPO}/target/debug/billing-api`,
+        projectDir: DEMO_REPO,
+        projectLabel: "projects / api-server",
+        url: "http://127.0.0.1:8080",
+        description: null,
+        sshTunnel: "ssh -N -L 8080:127.0.0.1:8080 demo-host",
+        attachSnippet: JSON.stringify({ type: "lldb", request: "attach", name: "Attach Rust (billing-api)", pid: 4242 }, null, 2),
+      },
+      {
+        id: "proc:4243:6669",
+        source: "process",
+        status: "running",
+        name: "tokio-console",
+        port: 6669,
+        bind: "127.0.0.1",
+        proto: "tcp",
+        pid: 4243,
+        kind: "debugger",
+        stack: "rust",
+        tool: "tokio-console",
+        label: "Rust · tokio-console",
+        protocol: "grpc",
+        debuggable: true,
+        cmdline: "./target/debug/billing-api --tokio-console",
+        cwd: DEMO_REPO,
+        exe: `${DEMO_REPO}/target/debug/billing-api`,
+        projectDir: DEMO_REPO,
+        projectLabel: "projects / api-server",
+        url: null,
+        description: null,
+        sshTunnel: "ssh -N -L 6669:127.0.0.1:6669 demo-host",
+        attachSnippet: "tokio-console http://127.0.0.1:6669",
+      },
+    ];
+    const items = dir ? all.filter((s) => s.projectDir === dir) : all;
+    return jsonResponse({
+      items,
+      services: items.filter((s) => s.kind !== "debugger"),
+      debuggers: items.filter((s) => s.kind === "debugger"),
+      docker: { ok: true, count: 0, error: null },
+      scannedAt: new Date().toISOString(),
+      host: "demo-host",
+      directory: dir,
+    });
+  }
+  if (p === "/teleharness/api/security/firewall") {
+    return jsonResponse({
+      scannedAt: new Date().toISOString(),
+      lockfileExists: true,
+      lockfileUpdatedAt: new Date().toISOString(),
+      taintPolicy: { enabled: mockTaintEnabled, updatedAt: new Date().toISOString() },
+      roots: [{ source: "portal", dir: "/home/dev/.skills", exists: true }],
+      counts: { total: 2, skills: 1, mcps: 1, pinned: 2, unpinned: 0, drifted: 0, missing: 0, critical: 0, high: 0, medium: 0, clean: 2 },
+      items: [
+        { kind: "mcp", id: "playwright", name: "playwright", source: "mcp", transport: "stdio", activeCount: 1, clis: [{ cli: "claude", enabled: true }], toolCount: 2, sha256: "a".repeat(64), pinnedSha256: "a".repeat(64), integrity: "pinned", driftReasons: [], findings: [], riskLevel: "clean" },
+        { kind: "skill", id: "portal:demo-skill", name: "demo-skill", source: "portal", path: "/home/dev/.skills/demo-skill", relPath: "demo-skill", fileCount: 1, scriptCount: 0, sha256: "b".repeat(64), pinnedSha256: "b".repeat(64), integrity: "pinned", driftReasons: [], findings: [], riskLevel: "clean" },
+      ],
+      mcpByName: { playwright: { integrity: "pinned", riskLevel: "clean", findingsCount: 0, driftReasons: [] } },
+    });
+  }
   if (p === "/teleharness/api/claude/agents") return jsonResponse({ agents: [] });
   if (p === "/teleharness/api/voice") return jsonResponse({ enabled: false, ready: false, voices: [], stt: false, defaultVoice: "eugene" });
   if (p === "/teleharness/api/acp/catalog") return jsonResponse({ agents: [] });

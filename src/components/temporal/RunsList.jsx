@@ -14,7 +14,7 @@ const FILTERS = [
   ["wait", (r) => r.kind === "wait"],
   ["run", (r) => RUNNING.includes(r.kind)],
   ["err", (r) => ["err", "rejected", "unavailable"].includes(r.kind)],
-  ["ok", (r) => ["ok", "cancel", "term"].includes(r.kind)],
+  ["ok", (r) => ["ok", "cancel", "term", "expired"].includes(r.kind)],
   ["schedule", (r) => r.source === "schedule"],
 ];
 

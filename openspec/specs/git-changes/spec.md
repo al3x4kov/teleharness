@@ -78,3 +78,21 @@
 - **GIVEN** пользователь задал в Настройках → Git имя и почту
 - **WHEN** он делает коммит из портала
 - **THEN** автор коммита — эти имя и почта
+
+### Requirement: Multibranch Git Inspection and Safe Branch Switching
+The portal SHALL expose repository branches and existing git worktrees (`GET /teleharness/api/git/branches`) and allow administrators to safely fetch remotes (`POST /teleharness/api/git/fetch`) and switch or create branches (`POST /teleharness/api/git/switch`) without destructive `--force` overrides.
+
+#### Scenario: Admin inspects branches and manual worktrees
+- **GIVEN** an administrator opens a multibranch git repository that has local branches, remote tracking branches, and an additional manual `git worktree`
+- **WHEN** `GET /teleharness/api/git/branches?directory=<repo>` is requested
+- **THEN** the response returns local branches, remote branches, ahead/behind counts, and all registered git worktrees with their checked-out branches and paths
+
+#### Scenario: Safe refusal on dirty working tree or branch checked out elsewhere
+- **GIVEN** an administrator attempts `POST /teleharness/api/git/switch` while tracked changes are uncommitted or when the target branch is already checked out in another worktree
+- **WHEN** the server validates the repository state
+- **THEN** the switch is refused with HTTP `409` (`kind: "dirty"` or `kind: "checked_out_elsewhere"`), leaving working tree files untouched
+
+#### Scenario: Tenant RBAC isolation on branch mutations and worktree paths
+- **GIVEN** a non-admin tenant user calls `POST /teleharness/api/git/fetch`, `POST /teleharness/api/git/switch`, or `GET /teleharness/api/git/branches`
+- **WHEN** the server evaluates permissions
+- **THEN** `fetch` and `switch` return HTTP `403`, and `GET /api/git/branches` omits absolute host paths (`path: null`) and sets `canSwitch: false, canFetch: false`

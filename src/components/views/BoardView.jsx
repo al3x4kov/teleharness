@@ -130,6 +130,11 @@ function Item({ it, now, offline, admin, busyKey, onAnswer, onStop, selected = f
           <span class="bd-title">{it.pinned && <span class="bd-pin" role="img" aria-label={t("board.pinned")}><PinIcon size={14} /> </span>}{it.title}</span>
           <span class="bd-state">
             <b>{reasonText(it, now)}</b>
+            {it.tainted && (
+              <span class="bd-taint-badge" title={it.taintReason || undefined} data-testid="board-taint-badge">
+                <span aria-hidden="true">🛡</span> {t("firewall.taintBadge")}
+              </span>
+            )}
             {vbadge && <span class={"rv-vbadge is-compact " + vbadge.cls} data-verdict={it.verification?.verdict}><span aria-hidden="true">{vbadge.icon}</span> {vbadge.word}</span>}
             {meta && <span class="bd-meta" title={meta}>{meta}</span>}
           </span>
@@ -305,7 +310,17 @@ function BoardPreview({ it, now, offline, admin, busyKey, onAnswer, onStop, onCl
       <div class="bd-preview-head">
         <span class="bd-icon"><StateIcon state={it.reason === "quiet" ? "failed" : it.state} /></span>
         <div class="bd-preview-titles">
-          <div class="bd-preview-state"><b>{reasonText(it, now)}</b></div>
+          <div class="bd-preview-state">
+            <b>{reasonText(it, now)}</b>
+            {it.tainted && (
+              <>
+                {" "}
+                <span class="bd-taint-badge" title={it.taintReason || undefined}>
+                  <span aria-hidden="true">🛡</span> {t("firewall.taintBadge")}
+                </span>
+              </>
+            )}
+          </div>
           <h3>{it.title}</h3>
         </div>
         <button type="button" class="bd-preview-close" aria-label={t("board.preview.close")} onClick={onClose}>✕</button>

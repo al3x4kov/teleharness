@@ -8,60 +8,49 @@ import "../board.css";
 import "../specs.css";
 import { api } from "../../lib/api.js";
 import { hashDirectory } from "../../lib/git-client.js";
-import { L } from "../../lib/i18n.js";
+import { t } from "../../lib/i18n.js";
 import { navigate, parseQuery } from "../../lib/router.js";
 import { connection, createAndOpen, explainApiError, me, saveDraft, setNotice } from "../../lib/store.js";
 import { wtApi } from "../../lib/worktree-client.js";
 import Markdown from "../chat/Markdown.jsx";
 import { Modal } from "./HomeView.jsx";
+import ProjectPicker from "../ProjectPicker.jsx";
 
 export function driftBadge(drift) {
   if (!drift) return null;
   if (!drift.available || drift.status === "not_git") {
-    return { cls: "is-muted", icon: "○", text: L("Not a git repository", "Не git-репозиторий") };
+    return { cls: "is-muted", icon: "○", text: t("specs.drift.notGit") };
   }
   if (drift.status === "conflict") {
-    return { cls: "is-err", icon: "✕", text: L("Git conflict", "Конфликт Git") };
+    return { cls: "is-err", icon: "✕", text: t("specs.drift.conflict") };
   }
   if (drift.status === "drifted") {
     const n = drift.commitsBehind ?? 0;
-    return { cls: "is-warn", icon: "!", text: n > 0 ? L(`Code drift (+${n})`, `Дрейф кода (+${n})`) : L("Code drift", "Дрейф кода") };
+    return { cls: "is-warn", icon: "!", text: n > 0 ? t("specs.drift.behindCount", { n }) : t("specs.drift.behind") };
   }
   if (drift.status === "dirty") {
-    return { cls: "is-warn", icon: "✎", text: L("Uncommitted changes", "Есть незакоммиченные правки") };
+    return { cls: "is-warn", icon: "✎", text: t("specs.drift.dirty") };
   }
   if (drift.status === "untracked") {
-    return { cls: "is-muted", icon: "◌", text: L("Spec not committed yet", "Спека ещё не в коммите") };
+    return { cls: "is-muted", icon: "◌", text: t("specs.drift.untracked") };
   }
-  return { cls: "is-ok", icon: "✓", text: L("In sync with code", "Синхронно с кодом") };
+  return { cls: "is-ok", icon: "✓", text: t("specs.drift.synced") };
 }
 
 export function buildWorkPrompt(detail) {
   const open = (detail?.tasks?.items ?? []).filter((it) => !it.checked);
   const lines = [
-    L(
-      `Continue implementing OpenSpec change \`${detail.id}\` (${detail.relPath}).`,
-      `Продолжи реализацию OpenSpec-изменения \`${detail.id}\` (${detail.relPath}).`,
-    ),
-    L(
-      `Review \`${detail.relPath}/proposal.md\`, \`${detail.relPath}/design.md\`, and specs in \`${detail.relPath}/specs/\`.`,
-      `Изучи \`${detail.relPath}/proposal.md\`, \`${detail.relPath}/design.md\` и спецификации в \`${detail.relPath}/specs/\`.`,
-    ),
+    t("specs.prompt.workIntro", { id: detail.id, relPath: detail.relPath }),
+    t("specs.prompt.workReview", { relPath: detail.relPath }),
   ];
   if (open.length > 0) {
-    lines.push("", L(
-      `Incomplete items from \`${detail.relPath}/tasks.md\` (${open.length}):`,
-      `Незавершённые пункты из \`${detail.relPath}/tasks.md\` (${open.length}):`,
-    ));
+    lines.push("", t("specs.prompt.workOpenTasks", { relPath: detail.relPath, count: open.length }));
     for (const it of open.slice(0, 12)) {
       lines.push(`- [ ] ${it.text}`);
     }
-    if (open.length > 12) lines.push(L(`…and ${open.length - 12} more.`, `…и ещё ${open.length - 12} п.`));
+    if (open.length > 12) lines.push(t("specs.prompt.workMore", { count: open.length - 12 }));
   }
-  lines.push("", L(
-    "Complete the tasks in order, run tests, and check off completed items in tasks.md.",
-    "Выполни задачи по порядку, прогони тесты и отметь готовые чекбоксы в tasks.md.",
-  ));
+  lines.push("", t("specs.prompt.workOutro"));
   return lines.join("\n");
 }
 
@@ -69,38 +58,26 @@ export function buildFixSpecPrompt(detail) {
   const errs = detail?.validation?.errors ?? [];
   const warns = detail?.validation?.warnings ?? [];
   const lines = [
-    L(
-      `Update and validate OpenSpec change \`${detail.id}\` (${detail.relPath}).`,
-      `Обнови и проверь OpenSpec-изменение \`${detail.id}\` (${detail.relPath}).`,
-    ),
+    t("specs.prompt.fixIntro", { id: detail.id, relPath: detail.relPath }),
   ];
   if (errs.length > 0) {
-    lines.push("", L("Schema validation errors:", "Ошибки валидации схемы:"));
+    lines.push("", t("specs.prompt.fixErrors"));
     for (const e of errs) lines.push(`- ${e.file}: ${e.message}`);
   }
   if (warns.length > 0) {
-    lines.push("", L("Warnings:", "Предупреждения:"));
+    lines.push("", t("specs.prompt.fixWarnings"));
     for (const w of warns) lines.push(`- ${w.file}: ${w.message}`);
   }
-  lines.push("", L(
-    "Fix the findings without losing requirement intent and confirm schema validity.",
-    "Исправь замечания без потери смысла требований и подтверди валидность схемы.",
-  ));
+  lines.push("", t("specs.prompt.fixOutro"));
   return lines.join("\n");
 }
 
 export function buildBeadsPrompt(bead) {
   const lines = [
-    L(
-      `Work on Beads task \`${bead.id}\`: ${bead.title}.`,
-      `Возьми в работу задачу Beads \`${bead.id}\`: ${bead.title}.`,
-    ),
+    t("specs.prompt.beadsIntro", { id: bead.id, title: bead.title }),
   ];
   if (bead.description) lines.push("", bead.description);
-  lines.push("", L(
-    `After finishing, update the status via the \`bd\` CLI and run tests.`,
-    `После завершения обнови статус через \`bd\` CLI и прогони тесты.`,
-  ));
+  lines.push("", t("specs.prompt.beadsOutro"));
   return lines.join("\n");
 }
 
@@ -124,10 +101,10 @@ function renderInlineCode(text) {
 function ValidationBadge({ validation }) {
   if (!validation) return null;
   if (validation.ok) {
-    return <span class="sp-badge is-ok">{L("✓ Schema OK", "✓ Схема ОК")}</span>;
+    return <span class="sp-badge is-ok">✓ {t("specs.validation.ok")}</span>;
   }
   const n = validation.errorsCount ?? validation.errors?.length ?? 0;
-  return <span class="sp-badge is-err">{L(`! ${n} issue${n === 1 ? "" : "s"}`, `! ${n} замечан.`)}</span>;
+  return <span class="sp-badge is-err">! {t("specs.validation.issues", { count: n })}</span>;
 }
 
 export default function SpecsView({ embedded = false, apiClient = api } = {}) {
@@ -135,8 +112,8 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
   const initialDir = embedded ? "" : (hashDirectory() || query.directory || "");
   const [directory, setDirectory] = useState(initialDir);
   const [tab, setTab] = useState(() => {
-    const t = query.tab;
-    return ["changes", "specs", "archive", "beads"].includes(t) ? t : "changes";
+    const qtab = query.tab;
+    return ["changes", "specs", "archive", "beads"].includes(qtab) ? qtab : "changes";
   });
   const [search, setSearch] = useState("");
 
@@ -144,6 +121,9 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
   const [overview, setOverview] = useState(null);
   const [overviewLoading, setOverviewLoading] = useState(embedded);
   const [overviewError, setOverviewError] = useState(null);
+  const [ovProject, setOvProject] = useState("");
+  const [ovKind, setOvKind] = useState("changes"); // changes | specs | archived
+  const [ovStatus, setOvStatus] = useState("all"); // all | errors | ready | in-progress
 
   // Project scan state
   const [project, setProject] = useState(null);
@@ -153,7 +133,7 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
 
   // Selected change / canonical spec detail
   const [selectedId, setSelectedId] = useState(query.change || null);
-  const [selectedArchived, setSelectedArchived] = useState(false);
+  const [selectedArchived, setSelectedArchived] = useState(query.tab === "archive");
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailSubtab, setDetailSubtab] = useState("tasks");
@@ -174,9 +154,19 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
   const [initModal, setInitModal] = useState(false);
   const [initBusy, setInitBusy] = useState(false);
   const [launching, setLaunching] = useState(false);
+  const [wsProjects, setWsProjects] = useState([]);
 
   const offline = connection.value.state === "offline";
   const isAdmin = me.value?.role === "admin";
+
+  useEffect(() => {
+    if (embedded || typeof apiClient?.workspaces !== "function") return undefined;
+    let alive = true;
+    apiClient.workspaces().then((r) => {
+      if (alive && Array.isArray(r?.projects)) setWsProjects(r.projects);
+    }, () => {});
+    return () => { alive = false; };
+  }, [embedded]);
 
   // Sync directory/tab/change when hash changes in standalone mode
   useEffect(() => {
@@ -192,9 +182,10 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
           setBeads(null);
           setConflictBanner(null);
           setSelectedId(q.change || null);
-          setSelectedArchived(false);
+          setSelectedArchived(q.tab === "archive");
         } else if (q.change) {
           setSelectedId(q.change);
+          setSelectedArchived(q.tab === "archive");
         }
         return nextDir;
       });
@@ -214,7 +205,7 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
       const r = await apiClient.specsOverview({ refresh });
       setOverview(r);
     } catch (err) {
-      setOverviewError(explainApiError(err, L("Failed to load specs overview", "Не удалось загрузить сводку спецификаций")));
+      setOverviewError(explainApiError(err, t("specs.err.loadOverview")));
     } finally {
       setOverviewLoading(false);
     }
@@ -237,8 +228,8 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
       }
     } catch (err) {
       const msg = err?.status === 403
-        ? L("No access to directory", "Нет доступа к каталогу")
-        : explainApiError(err, L("Failed to load project specs", "Не удалось загрузить спецификации проекта"));
+        ? t("specs.err.forbidden")
+        : explainApiError(err, t("specs.err.loadProject"));
       setError(msg);
       setErrorStatus(err?.status ?? null);
       setProject(null);
@@ -259,7 +250,7 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
       setDetail(r);
     } catch (err) {
       setDetail(null);
-      setNotice(explainApiError(err, L("Failed to open change", "Не удалось открыть изменение")), 7000);
+      setNotice(explainApiError(err, t("specs.err.loadChange")), 7000);
     } finally {
       setDetailLoading(false);
     }
@@ -275,7 +266,7 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
       const r = await apiClient.specCanonical(id, dir);
       setSpecDetail(r);
     } catch (err) {
-      setSpecDetail({ error: explainApiError(err, L("Failed to read specification", "Не удалось прочитать спецификацию")) });
+      setSpecDetail({ error: explainApiError(err, t("specs.err.loadSpec")) });
     } finally {
       setSpecLoading(false);
     }
@@ -284,7 +275,7 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
   const loadBeads = async (dir) => {
     if (!dir) return;
     if (!isAdmin) {
-      setBeadsError(L("Beads connector (CLI `bd`) is available to administrators only.", "Коннектор Beads (CLI `bd`) доступен только администратору."));
+      setBeadsError(t("specs.beads.adminOnly"));
       setBeads(null);
       return;
     }
@@ -295,8 +286,8 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
       setBeads(r);
     } catch (err) {
       const msg = err?.status === 403
-        ? L("Beads connector (CLI `bd`) is available to administrators only.", "Коннектор Beads (CLI `bd`) доступен только администратору.")
-        : explainApiError(err, L("Failed to check Beads", "Не удалось проверить Beads"));
+        ? t("specs.beads.adminOnly")
+        : explainApiError(err, t("specs.beads.checkFailed"));
       setBeadsError(msg);
       setBeads(null);
     } finally {
@@ -360,8 +351,8 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
       const nextBlockers = (prev) => {
         const rest = (prev.archiveBlockers ?? []).filter((b) => b.code !== "open_tasks" && b.code !== "empty_tasks");
         const remaining = r.tasks.total - r.tasks.done;
-        if (r.tasks.total === 0) return [{ code: "empty_tasks", message: L("No tasks in tasks.md.", "В tasks.md нет задач.") }, ...rest];
-        if (remaining > 0) return [{ code: "open_tasks", message: L(`Remaining incomplete items in tasks.md: ${remaining} of ${r.tasks.total}.`, `Осталось незавершённых пунктов в tasks.md: ${remaining} из ${r.tasks.total}.`) }, ...rest];
+        if (r.tasks.total === 0) return [{ code: "empty_tasks", message: t("specs.tasks.empty") }, ...rest];
+        if (remaining > 0) return [{ code: "open_tasks", message: t("specs.tasks.remaining", { remaining, total: r.tasks.total }) }, ...rest];
         return rest;
       };
       setDetail((prev) => {
@@ -385,12 +376,12 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
     } catch (err) {
       if (err?.status === 409) {
         setConflictBanner({
-          message: err?.body?.error || L("tasks.md was modified on disk — your edits did not overwrite it.", "Файл tasks.md изменён на диске — ваши правки не перезаписали его."),
+          message: err?.body?.error || t("specs.tasks.conflict"),
           freshTasks: err?.body?.tasks ?? null,
           freshSha: err?.body?.sha256 ?? null,
         });
       } else {
-        setNotice(explainApiError(err, L("Failed to update checkbox", "Не удалось обновить чекбокс")), 8000);
+        setNotice(explainApiError(err, t("specs.tasks.toggleFailed")), 8000);
       }
     } finally {
       setTogglingLine(null);
@@ -405,9 +396,9 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
         const rest = (prev.archiveBlockers ?? []).filter((b) => b.code !== "open_tasks" && b.code !== "empty_tasks");
         const rem = ft.total - ft.done;
         const blockers = ft.total === 0
-          ? [{ code: "empty_tasks", message: L("No tasks in tasks.md.", "В tasks.md нет задач.") }, ...rest]
+          ? [{ code: "empty_tasks", message: t("specs.tasks.empty") }, ...rest]
           : rem > 0
-            ? [{ code: "open_tasks", message: L(`Remaining incomplete items in tasks.md: ${rem} of ${ft.total}.`, `Осталось незавершённых пунктов в tasks.md: ${rem} из ${ft.total}.`) }, ...rest]
+            ? [{ code: "open_tasks", message: t("specs.tasks.remaining", { remaining: rem, total: ft.total }) }, ...rest]
             : rest;
         return {
           ...prev,
@@ -435,12 +426,12 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
           try {
             await wtApi.pending(session.id, { on: true, ...(branchHint ? { branchHint } : {}) });
           } catch {
-            setNotice(L("Chat created without a worktree — you can enable a separate copy in the chat header.", "Чат создан без worktree — вы можете включить отдельную копию в шапке чата."), 6000);
+            setNotice(t("specs.chat.noWorktreeNotice"), 6000);
           }
         }
       }
     } catch (err) {
-      setNotice(explainApiError(err, L("Failed to create chat", "Не удалось создать чат")), 9000);
+      setNotice(explainApiError(err, t("home.createFailed")), 9000);
     } finally {
       setLaunching(false);
     }
@@ -454,7 +445,7 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
       setArchiveModal(null);
       setDetail(null);
       setSelectedId(null);
-      setNotice(L(`Change moved to ${r.archivedRelPath}`, `Изменение перенесено в ${r.archivedRelPath}`), 7000);
+      setNotice(t("specs.archive.moved", { path: r.archivedRelPath }), 7000);
       await loadProject(directory, { keepSelection: false });
     } catch (err) {
       if (err?.status === 409 && err?.body?.code === "archive_exists") {
@@ -468,7 +459,7 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
         } : m));
       } else {
         setArchiveModal((m) => (m ? { ...m, busy: false } : m));
-        setNotice(explainApiError(err, L("Failed to archive change", "Не удалось архивировать изменение")), 9000);
+        setNotice(explainApiError(err, t("specs.archive.failed")), 9000);
       }
     }
   };
@@ -479,10 +470,10 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
     try {
       await apiClient.specInit(directory);
       setInitModal(false);
-      setNotice(L("openspec/ structure initialized", "Структура openspec/ инициализирована"), 5000);
+      setNotice(t("specs.init.done"), 5000);
       await loadProject(directory, { keepSelection: false });
     } catch (err) {
-      setNotice(explainApiError(err, L("Failed to initialize openspec/", "Не удалось инициализировать openspec/")), 8000);
+      setNotice(explainApiError(err, t("specs.init.failed")), 8000);
     } finally {
       setInitBusy(false);
     }
@@ -491,75 +482,191 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
   // ---- EMBEDDED BOARD OVERVIEW MODE (#/board/specs) ----
   if (embedded) {
     const q = search.trim().toLowerCase();
-    const ovChanges = (overview?.changes ?? []).filter(
-      (c) => !q || c.id.toLowerCase().includes(q) || (c.title || "").toLowerCase().includes(q) || (c.projectName || "").toLowerCase().includes(q),
-    );
+    const ovProjects = Array.isArray(overview?.projects) ? overview.projects : [];
+    const matchProj = (it) => !ovProject || String(it.directory || "") === ovProject;
+    const matchText = (it) =>
+      !q ||
+      [it.id, it.slug, it.title, it.projectName, it.displayLabel]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q));
+    const matchStatus = (c) => {
+      if (ovStatus === "errors") return (c.validation?.errorsCount ?? 0) > 0;
+      if (ovStatus === "ready") return Boolean(c.archiveReady);
+      if (ovStatus === "in-progress") return !c.archiveReady && (c.validation?.errorsCount ?? 0) === 0;
+      return true;
+    };
+
+    const allChanges = (overview?.changes ?? []).filter((c) => matchProj(c) && matchText(c));
+    const ovChanges = allChanges.filter(matchStatus);
+    const ovSpecs = (overview?.specs ?? []).filter((s) => matchProj(s) && matchText(s));
+    const ovArchived = (overview?.archived ?? []).filter((a) => matchProj(a) && matchText(a));
+    const errCount = allChanges.filter((c) => (c.validation?.errorsCount ?? 0) > 0).length;
+    const readyCount = allChanges.filter((c) => c.archiveReady).length;
+    const inProgCount = allChanges.filter((c) => !c.archiveReady && (c.validation?.errorsCount ?? 0) === 0).length;
+
     return (
-      <div class="specs-embedded" data-feat="FEAT-21.1">
+      <div class="specs-embedded" data-feat="FEAT-23.2">
         {offline && (
           <div class="sp-banner is-err" role="status">
-            <span class="sp-banner-body"><b>{L("No connection to portal", "Нет связи с порталом")}</b>{L(" — showing last known data; actions are temporarily unavailable.", " — показаны последние данные; действия временно недоступны.")}</span>
+            <span class="sp-banner-body"><b>{t("specs.offline.title")}</b> — {t("specs.offline.overview")}</span>
           </div>
         )}
         {overviewError && (
           <div class="sp-banner is-err" role="alert">
             <span class="sp-banner-body">{overviewError}</span>
-            <button type="button" class="sp-btn" onClick={() => loadOverview(true)}>{L("Retry", "Повторить")}</button>
+            <button type="button" class="sp-btn" onClick={() => loadOverview(true)}>{t("common.retry")}</button>
           </div>
         )}
         {overview?.summary && (
           <div class="sp-kpi-row">
-            <div class="sp-kpi"><div class="sp-kpi-val">{overview.summary.active}</div><div class="sp-kpi-lbl">{L("Active changes", "Активных изменений")}</div></div>
-            <div class={"sp-kpi" + (overview.summary.errorChanges ? " is-err" : " is-ok")}><div class="sp-kpi-val">{overview.summary.errorChanges}</div><div class="sp-kpi-lbl">{L("With schema errors", "С ошибками схемы")}</div></div>
-            <div class="sp-kpi is-ok"><div class="sp-kpi-val">{overview.summary.readyToArchive}</div><div class="sp-kpi-lbl">{L("Ready to archive", "Готово к архиву")}</div></div>
-            <div class="sp-kpi"><div class="sp-kpi-val">{overview.summary.doneTasks}/{overview.summary.totalTasks}</div><div class="sp-kpi-lbl">{L("Checkboxes done", "Чекбоксов готово")}</div></div>
+            <div class="sp-kpi"><div class="sp-kpi-val">{overview.summary.active}</div><div class="sp-kpi-lbl">{t("specs.kpi.active")}</div></div>
+            <div class={"sp-kpi" + (overview.summary.errorChanges ? " is-err" : " is-ok")}><div class="sp-kpi-val">{overview.summary.errorChanges}</div><div class="sp-kpi-lbl">{t("specs.kpi.schemaErrors")}</div></div>
+            <div class="sp-kpi is-ok"><div class="sp-kpi-val">{overview.summary.readyToArchive}</div><div class="sp-kpi-lbl">{t("specs.kpi.readyToArchive")}</div></div>
+            <div class="sp-kpi"><div class="sp-kpi-val">{overview.summary.doneTasks}/{overview.summary.totalTasks}</div><div class="sp-kpi-lbl">{t("specs.kpi.tasksDone")}</div></div>
           </div>
         )}
         <div class="sp-toolbar">
           <input
             type="search"
             class="sp-search"
-            placeholder={L("Search by change or project", "Поиск по изменению или проекту")}
-            aria-label={L("Search by change or project", "Поиск по изменению или проекту")}
+            placeholder={t("specs.search.overviewPlaceholder")}
+            aria-label={t("specs.search.overviewPlaceholder")}
             value={search}
             onInput={(e) => setSearch(e.currentTarget.value)}
           />
+          {ovProjects.length > 0 && (
+            <select
+              class="sp-select"
+              aria-label={t("specs.filter.projectAria")}
+              value={ovProject}
+              onChange={(e) => setOvProject(e.currentTarget.value)}
+            >
+              <option value="">{t("specs.filter.allProjects", { count: ovProjects.length })}</option>
+              {ovProjects.map((p) => (
+                <option key={p.directory} value={p.directory}>
+                  {p.displayLabel || p.projectName}
+                </option>
+              ))}
+            </select>
+          )}
           <button type="button" class="sp-btn" onClick={() => loadOverview(true)} disabled={overviewLoading || offline}>
-            {overviewLoading ? L("Refreshing…", "Обновляю…") : L("Refresh", "Обновить")}
+            {overviewLoading ? t("specs.refreshing") : t("specs.refresh")}
           </button>
         </div>
+        <div class="sp-tabs" role="tablist" aria-label={t("specs.tabs.kindAria")}>
+          <button type="button" role="tab" class="sp-tab" aria-selected={ovKind === "changes"} onClick={() => setOvKind("changes")}>
+            {t("specs.tabs.changes")} <span class="sp-cnt">{allChanges.length}</span>
+          </button>
+          <button type="button" role="tab" class="sp-tab" aria-selected={ovKind === "specs"} onClick={() => setOvKind("specs")}>
+            {t("specs.tabs.canonical")} <span class="sp-cnt">{ovSpecs.length}</span>
+          </button>
+          <button type="button" role="tab" class="sp-tab" aria-selected={ovKind === "archived"} onClick={() => setOvKind("archived")}>
+            {t("specs.tabs.archive")} <span class="sp-cnt">{ovArchived.length}</span>
+          </button>
+        </div>
+        {ovKind === "changes" && (
+          <div class="sp-chips" role="group" aria-label={t("specs.filter.statusAria")}>
+            <button type="button" class={"sp-chip" + (ovStatus === "all" ? " is-on" : "")} aria-pressed={ovStatus === "all"} onClick={() => setOvStatus("all")}>
+              {t("specs.filter.all", { count: allChanges.length })}
+            </button>
+            <button type="button" class={"sp-chip" + (ovStatus === "errors" ? " is-on" : "")} aria-pressed={ovStatus === "errors"} onClick={() => setOvStatus("errors")}>
+              {t("specs.filter.errors", { count: errCount })}
+            </button>
+            <button type="button" class={"sp-chip" + (ovStatus === "ready" ? " is-on" : "")} aria-pressed={ovStatus === "ready"} onClick={() => setOvStatus("ready")}>
+              {t("specs.filter.ready", { count: readyCount })}
+            </button>
+            <button type="button" class={"sp-chip" + (ovStatus === "in-progress" ? " is-on" : "")} aria-pressed={ovStatus === "in-progress"} onClick={() => setOvStatus("in-progress")}>
+              {t("specs.filter.inProgress", { count: inProgCount })}
+            </button>
+          </div>
+        )}
         {overviewLoading && !overview ? (
-          <div class="sk-list" role="status" aria-label={L("Loading specs…", "Загрузка спецификаций…")}>
+          <div class="sk-list" role="status" aria-label={t("specs.loading")}>
             <div class="sk-row"><div class="sk sk-title" /><div class="sk sk-meta" /></div>
             <div class="sk-row"><div class="sk sk-title" /><div class="sk sk-meta" /></div>
           </div>
-        ) : ovChanges.length === 0 ? (
+        ) : ovKind === "changes" ? (
+          ovChanges.length === 0 ? (
+            <div class="sp-empty">
+              <h2>{t("specs.empty.overviewChangesTitle")}</h2>
+              <p>{t("specs.empty.overviewChangesBefore")} <code>openspec/</code>.</p>
+              <a class="sp-btn is-primary" href="#/projects">{t("specs.openProjects")}</a>
+            </div>
+          ) : (
+            <div class="sp-list">
+              {ovChanges.map((c) => (
+                <button
+                  type="button"
+                  key={`${c.directory}:${c.id}`}
+                  class="sp-card"
+                  onClick={() => navigate(projectSpecsHash(c.directory, { change: c.id }))}
+                >
+                  <div class="sp-card-top">
+                    <span class="sp-card-title">{c.title}</span>
+                    <ValidationBadge validation={c.validation} />
+                  </div>
+                  <div class="sp-card-slug">{c.displayLabel || c.projectName} · {c.id}</div>
+                  <div class="sp-progress" aria-hidden="true">
+                    <div class={"sp-progress-bar" + (c.tasks.total > 0 && c.tasks.done === c.tasks.total ? " is-done" : "")} style={{ width: `${c.tasks.percent}%` }} />
+                  </div>
+                  <div class="sp-card-meta">
+                    <span>{t("specs.card.tasks")} <b>{c.tasks.done}/{c.tasks.total}</b></span>
+                    <span>{t("specs.card.deltas", { count: c.specCount })}</span>
+                    {c.archiveReady && <span class="sp-badge is-ok">✓ {t("specs.kpi.readyToArchive")}</span>}
+                  </div>
+                </button>
+              ))}
+            </div>
+          )
+        ) : ovKind === "specs" ? (
+          ovSpecs.length === 0 ? (
+            <div class="sp-empty">
+              <h2>{t("specs.empty.canonicalTitle")}</h2>
+              <p>{t("specs.empty.overviewCanonicalBefore")} <code>openspec/specs/</code> {t("specs.empty.overviewCanonicalAfter")}</p>
+            </div>
+          ) : (
+            <div class="sp-list">
+              {ovSpecs.map((s) => (
+                <button
+                  type="button"
+                  key={`spec:${s.directory}:${s.id}`}
+                  class="sp-card"
+                  onClick={() => navigate(projectSpecsHash(s.directory, { tab: "specs" }))}
+                >
+                  <div class="sp-card-top">
+                    <span class="sp-card-title">{s.title}</span>
+                    <span class="sp-badge is-ok">{t("specs.badge.canonical")}</span>
+                  </div>
+                  <div class="sp-card-slug">{s.displayLabel || s.projectName} · {s.id}</div>
+                  <div class="sp-card-meta">
+                    <span>{t("specs.card.requirements")} <b>{s.requirementsCount ?? 0}</b></span>
+                    <span>{t("specs.card.scenarios")} <b>{s.scenariosCount ?? 0}</b></span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )
+        ) : ovArchived.length === 0 ? (
           <div class="sp-empty">
-            <h2>{L("No active OpenSpec changes", "Активных OpenSpec-изменений нет")}</h2>
-            <p>{L("Open any project card and click “Specs” to view specifications or initialize ", "Откройте карточку любого проекта и нажмите «Спеки», чтобы просмотреть спецификации или инициализировать ")}<code>openspec/</code>.</p>
-            <a class="sp-btn is-primary" href="#/projects">{L("Open projects", "Открыть проекты")}</a>
+            <h2>{t("specs.empty.overviewArchivedTitle")}</h2>
+            <p>{t("specs.empty.overviewArchivedText")}</p>
           </div>
         ) : (
           <div class="sp-list">
-            {ovChanges.map((c) => (
+            {ovArchived.map((a) => (
               <button
                 type="button"
-                key={`${c.directory}:${c.id}`}
+                key={`arch:${a.directory}:${a.id}`}
                 class="sp-card"
-                onClick={() => navigate(projectSpecsHash(c.directory, { change: c.id }))}
+                onClick={() => navigate(projectSpecsHash(a.directory, { tab: "archive", change: a.id }))}
               >
                 <div class="sp-card-top">
-                  <span class="sp-card-title">{c.title}</span>
-                  <ValidationBadge validation={c.validation} />
+                  <span class="sp-card-title">{a.title}</span>
+                  {a.date && <span class="sp-badge is-muted">{a.date}</span>}
                 </div>
-                <div class="sp-card-slug">{c.projectName} · {c.id}</div>
-                <div class="sp-progress" aria-hidden="true">
-                  <div class={"sp-progress-bar" + (c.tasks.total > 0 && c.tasks.done === c.tasks.total ? " is-done" : "")} style={{ width: `${c.tasks.percent}%` }} />
-                </div>
+                <div class="sp-card-slug">{a.displayLabel || a.projectName} · {a.id}</div>
                 <div class="sp-card-meta">
-                  <span>{L("Tasks:", "Задачи:")} <b>{c.tasks.done}/{c.tasks.total}</b></span>
-                  <span>{L("Deltas:", "Дельт:")} {c.specCount}</span>
-                  {c.archiveReady && <span class="sp-badge is-ok">{L("✓ Ready to archive", "✓ Готово к архиву")}</span>}
+                  <span>{t("specs.card.tasks")} <b>{a.tasks?.done ?? 0}/{a.tasks?.total ?? 0}</b></span>
                 </div>
               </button>
             ))}
@@ -570,7 +677,7 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
   }
 
   // ---- STANDALONE PROJECT VIEW (#/specs?directory=…) ----
-  const projectName = project?.projectName || (directory ? directory.split(/[\\/]/).filter(Boolean).pop() : L("Specs", "Спеки"));
+  const projectName = project?.projectName || (directory ? directory.split(/[\\/]/).filter(Boolean).pop() : t("project.specs"));
   const showBeadsTab = Boolean(project?.hasBeads || tab === "beads");
   const todayStr = new Date().toISOString().slice(0, 10);
 
@@ -581,66 +688,84 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
           class="icon-btn"
           type="button"
           onClick={() => (directory ? navigate(`/project/${encodeURIComponent(directory)}`) : navigate("/board/specs"))}
-          aria-label={L("Back", "Назад")}
+          aria-label={t("common.back")}
         >
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M15 18l-6-6 6-6" />
           </svg>
         </button>
         <div class="project-heading">
-          <h1>{L("Specs", "Спеки")} · {projectName}</h1>
-          <div class="project-sub">{directory || L("No project selected", "Проект не выбран")}</div>
+          <h1>{t("project.specs")} · {projectName}</h1>
+          <div class="project-sub">{directory || t("specs.noProjectSelected")}</div>
         </div>
       </header>
 
+      {(wsProjects.length > 1 || (!directory && wsProjects.length > 0)) && (
+        <div class="sp-project-switcher" data-feat="FEAT-23.1" style="margin:0 0 12px">
+          <ProjectPicker
+            compact
+            projects={wsProjects}
+            value={directory}
+            ariaLabel={t("specs.switcher.aria")}
+            placeholder={t("specs.switcher.placeholder")}
+            showPath={isAdmin}
+            onChange={(nextDir) => {
+              if (nextDir && nextDir !== directory) {
+                navigate(projectSpecsHash(nextDir, { tab }));
+              }
+            }}
+          />
+        </div>
+      )}
+
       {offline && (
         <div class="sp-banner is-err" role="status">
-          <span class="sp-banner-body"><b>{L("No connection to portal", "Нет связи с порталом")}</b>{L(" — reading is available, mutations (checkboxes, archiving, initialization) are temporarily locked.", " — чтение доступно, мутации (чекбоксы, архивация, инициализация) временно заблокированы.")}</span>
+          <span class="sp-banner-body"><b>{t("specs.offline.title")}</b> — {t("specs.offline.standalone")}</span>
         </div>
       )}
 
       {!directory ? (
         <div class="sp-empty">
-          <h2>{L("No project selected", "Проект не выбран")}</h2>
-          <p>{L("Open “Specs” from a project card or go to the Board overview tab.", "Откройте «Спеки» из карточки проекта или перейдите на сводную вкладку Доски.")}</p>
+          <h2>{t("specs.noProjectSelected")}</h2>
+          <p>{t("specs.empty.noDirHint")}</p>
           <div class="sp-actions">
-            <a class="sp-btn is-primary" href="#/board/specs">{L("Board overview", "Сводка на Доске")}</a>
-            <a class="sp-btn" href="#/projects">{L("Projects", "Проекты")}</a>
+            <a class="sp-btn is-primary" href="#/board/specs">{t("specs.boardOverview")}</a>
+            <a class="sp-btn" href="#/projects">{t("common.projects")}</a>
           </div>
         </div>
       ) : error ? (
         <div class="sp-banner is-err" role="alert">
           <span class="sp-banner-body">✕ {error}</span>
           {errorStatus === 403 ? (
-            <a class="sp-btn" href="#/projects">{L("To projects", "К проектам")}</a>
+            <a class="sp-btn" href="#/projects">{t("specs.toProjects")}</a>
           ) : (
-            <button type="button" class="sp-btn" onClick={() => loadProject(directory)}>{L("Retry", "Повторить")}</button>
+            <button type="button" class="sp-btn" onClick={() => loadProject(directory)}>{t("common.retry")}</button>
           )}
         </div>
       ) : loading && !project ? (
-        <div class="sk-list" role="status" aria-label={L("Loading specs…", "Загрузка спецификаций…")}>
+        <div class="sk-list" role="status" aria-label={t("specs.loading")}>
           <div class="sk-row"><div class="sk sk-title" /><div class="sk sk-meta" /></div>
           <div class="sk-row"><div class="sk sk-title" /><div class="sk sk-meta" /></div>
         </div>
       ) : project?.dirMissing ? (
         <div class="sp-empty" data-state="dir-missing">
-          <h2>{L("Directory not found on disk", "Каталог не найден на диске")}</h2>
-          <p>{L("Path ", "Путь ")}<code>{directory}</code>{L(" does not exist or is not accessible as a directory. Select an existing project from the list.", " не существует или недоступен как папка. Выберите существующий проект из списка.")}</p>
+          <h2>{t("specs.dirMissing.title")}</h2>
+          <p>{t("specs.dirMissing.before")} <code>{directory}</code> {t("specs.dirMissing.after")}</p>
           <div class="sp-actions">
-            <a class="sp-btn is-primary" href="#/projects">{L("To projects", "К проектам")}</a>
-            <a class="sp-btn" href="#/board/specs">{L("Board overview", "Сводка на Доске")}</a>
+            <a class="sp-btn is-primary" href="#/projects">{t("specs.toProjects")}</a>
+            <a class="sp-btn" href="#/board/specs">{t("specs.boardOverview")}</a>
           </div>
         </div>
       ) : project && !project.hasOpenspec && tab !== "beads" ? (
         <div class="sp-empty" data-state="no-openspec">
-          <h2>{L("This project doesn't have ", "В проекте ещё нет ")}<code>openspec/</code>{L(" yet", "")}</h2>
-          <p>{L("OpenSpec Workbench reads specs directly from disk without installing the CLI. You can create a minimal structure (", "OpenSpec Workbench читает спецификации напрямую с диска без установки CLI. Можно создать минимальную структуру (")}<code>openspec/config.yaml</code>, <code>specs/</code>, <code>changes/</code>{L(") — existing files will not be touched.", ") — существующие файлы затронуты не будут.")}</p>
+          <h2>{t("specs.noOpenspec.titleBefore")} <code>openspec/</code></h2>
+          <p>{t("specs.noOpenspec.textBefore")} (<code>openspec/config.yaml</code>, <code>specs/</code>, <code>changes/</code>) {t("specs.noOpenspec.textAfter")}</p>
           <div class="sp-actions">
             <button type="button" class="sp-btn is-primary" disabled={offline} onClick={() => setInitModal(true)}>
-              {L("Initialize OpenSpec", "Инициализировать OpenSpec")}
+              {t("specs.init.btn")}
             </button>
             {project.hasBeads && (
-              <button type="button" class="sp-btn" onClick={() => setTab("beads")}>{L("Open Beads", "Открыть Beads")}</button>
+              <button type="button" class="sp-btn" onClick={() => setTab("beads")}>{t("specs.beads.open")}</button>
             )}
           </div>
         </div>
@@ -649,21 +774,21 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
           {project.warnings?.length > 0 && (
             <div class="sp-banner" role="status">
               <div class="sp-banner-body">
-                <b>{L(`Read warnings (${project.warnings.length}):`, `Предупреждения при чтении (${project.warnings.length}):`)}</b>{" "}
+                <b>{t("specs.readWarnings", { count: project.warnings.length })}</b>{" "}
                 {project.warnings.map((w) => w.message).join(" · ")}
               </div>
             </div>
           )}
 
-          <div class="sp-tabs" role="tablist" aria-label={L("Specification sections", "Разделы спецификаций")}>
+          <div class="sp-tabs" role="tablist" aria-label={t("specs.tabs.sectionsAria")}>
             <button type="button" role="tab" class="sp-tab" aria-selected={tab === "changes" ? "true" : "false"} onClick={() => { setTab("changes"); setSelectedArchived(false); }}>
-              {L("Changes", "Изменения")} <span class="sp-cnt">{project.summary.active}</span>
+              {t("specs.tabs.changes")} <span class="sp-cnt">{project.summary.active}</span>
             </button>
             <button type="button" role="tab" class="sp-tab" aria-selected={tab === "specs" ? "true" : "false"} onClick={() => setTab("specs")}>
-              {L("Canonical", "Канонические")} <span class="sp-cnt">{project.summary.specs}</span>
+              {t("specs.tabs.canonical")} <span class="sp-cnt">{project.summary.specs}</span>
             </button>
             <button type="button" role="tab" class="sp-tab" aria-selected={tab === "archive" ? "true" : "false"} onClick={() => setTab("archive")}>
-              {L("Archive", "Архив")} <span class="sp-cnt">{project.summary.archived}</span>
+              {t("specs.tabs.archive")} <span class="sp-cnt">{project.summary.archived}</span>
             </button>
             {showBeadsTab && (
               <button type="button" role="tab" class="sp-tab" aria-selected={tab === "beads" ? "true" : "false"} onClick={() => setTab("beads")}>
@@ -677,13 +802,13 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
               <input
                 type="search"
                 class="sp-search"
-                placeholder={L("Search by title or id", "Поиск по названию или коду")}
-                aria-label={L("Search by title or id", "Поиск по названию или коду")}
+                placeholder={t("specs.search.projectPlaceholder")}
+                aria-label={t("specs.search.projectPlaceholder")}
                 value={search}
                 onInput={(e) => setSearch(e.currentTarget.value)}
               />
               <button type="button" class="sp-btn" disabled={loading || offline} onClick={() => loadProject(directory)}>
-                {loading ? L("Refreshing…", "Обновляю…") : L("Refresh", "Обновить")}
+                {loading ? t("specs.refreshing") : t("specs.refresh")}
               </button>
             </div>
           )}
@@ -694,8 +819,8 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
               <div class="sp-list">
                 {(tab === "changes" ? filteredChanges : filteredArchive).length === 0 ? (
                   <div class="sp-empty">
-                    <h3>{tab === "changes" ? L("No active changes", "Активных изменений нет") : L("Archive is empty", "Архив пуст")}</h3>
-                    <p>{tab === "changes" ? L("Create a change in openspec/changes/ or ask an agent to write a specification.", "Создайте change в openspec/changes/ или попросите агента оформить спецификацию.") : L("Completed and archived changes will appear here.", "Завершённые и архивированные изменения появятся здесь.")}</p>
+                    <h3>{tab === "changes" ? t("specs.empty.changesTitle") : t("specs.empty.archiveTitle")}</h3>
+                    <p>{tab === "changes" ? t("specs.empty.changesText") : t("specs.empty.archiveText")}</p>
                   </div>
                 ) : (
                   (tab === "changes" ? filteredChanges : filteredArchive).map((c) => {
@@ -719,7 +844,7 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
                           <div class={"sp-progress-bar" + (c.tasks.total > 0 && c.tasks.done === c.tasks.total ? " is-done" : "")} style={{ width: `${c.tasks.percent}%` }} />
                         </div>
                         <div class="sp-card-meta">
-                          <span>{L("Tasks:", "Задачи:")} <b>{c.tasks.done}/{c.tasks.total}</b></span>
+                          <span>{t("specs.card.tasks")} <b>{c.tasks.done}/{c.tasks.total}</b></span>
                           {drift && <span class={"sp-badge " + drift.cls}>{drift.icon} {drift.text}</span>}
                         </div>
                       </button>
@@ -730,12 +855,12 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
 
               {/* DETAIL PANEL */}
               {detailLoading ? (
-                <div class="sp-detail" role="status" aria-label={L("Loading change details…", "Загрузка деталей изменения…")}>
+                <div class="sp-detail" role="status" aria-label={t("specs.detail.loading")}>
                   <div class="sk sk-title" />
                   <div class="sk sk-meta" />
                 </div>
               ) : detail ? (
-                <section class="sp-detail" aria-label={L(`Change details ${detail.id}`, `Детали изменения ${detail.id}`)}>
+                <section class="sp-detail" aria-label={t("specs.detail.aria", { id: detail.id })}>
                   <div class="sp-detail-head">
                     <div class="sp-detail-head-row">
                       <h2 class="sp-detail-title">{detail.title}</h2>
@@ -743,12 +868,12 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
                     </div>
                     <div class="sp-detail-path">{detail.relPath}</div>
                     <div class="sp-card-meta">
-                      <span>{L("Tasks:", "Задачи:")} <b>{detail.tasks.done}/{detail.tasks.total}</b> ({detail.tasks.percent}%)</span>
+                      <span>{t("specs.card.tasks")} <b>{detail.tasks.done}/{detail.tasks.total}</b> ({detail.tasks.percent}%)</span>
                       {(() => {
                         const d = driftBadge(detail.drift);
                         return d ? <span class={"sp-badge " + d.cls}>{d.icon} {d.text}</span> : null;
                       })()}
-                      {detail.busy && <span class="sp-badge is-warn">{L("⏳ Agent turn in progress", "⏳ Идёт ход агента")}</span>}
+                      {detail.busy && <span class="sp-badge is-warn">⏳ {t("specs.detail.agentBusy")}</span>}
                     </div>
                   </div>
 
@@ -758,19 +883,19 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
                         type="button"
                         class="sp-btn is-primary"
                         disabled={offline || launching}
-                        title={project.isGit ? L("Create a separate copy (git worktree) and open a chat with an agent", "Создать отдельную копию (git worktree) и открыть чат с агентом") : L("Open a new chat with an agent for this task", "Открыть новый чат с агентом по этой задаче")}
+                        title={project.isGit ? t("specs.detail.workInCopyTitle") : t("specs.detail.workInChatTitle")}
                         onClick={() => startInChat({ prompt: buildWorkPrompt(detail), worktree: Boolean(project.isGit), branchHint: detail.id })}
                       >
-                        {project.isGit ? L("Start work (worktree)", "В работу (копия)") : L("Open regular chat", "Открыть обычный чат")}
+                        {project.isGit ? t("specs.detail.workInCopy") : t("specs.detail.workInChat")}
                       </button>
                       <button
                         type="button"
                         class="sp-btn"
                         disabled={offline}
-                        title={L("Run a Temporal pipeline for this change", "Запустить Temporal-пайплайн по этому изменению")}
+                        title={t("specs.detail.runPipeTitle")}
                         onClick={() => navigate(`/temporal/start?${new URLSearchParams({ directory, change: detail.id })}`)}
                       >
-                        {L("Run pipeline", "Запустить пайп")}
+                        {t("specs.detail.runPipe")}
                       </button>
                       <button
                         type="button"
@@ -778,32 +903,32 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
                         disabled={offline || launching}
                         onClick={() => startInChat({ prompt: buildFixSpecPrompt(detail), worktree: false })}
                       >
-                        {L("Ask agent to update spec", "Попросить агента обновить спеку")}
+                        {t("specs.detail.askAgentUpdate")}
                       </button>
                       <button
                         type="button"
                         class="sp-btn is-danger"
                         disabled={offline || !detail.archiveReady}
-                        title={detail.archiveReady ? L("Move change to archive", "Перенести изменение в архив") : (detail.archiveBlockers?.[0]?.message || L("Archiving unavailable", "Архивация недоступна"))}
+                        title={detail.archiveReady ? t("specs.archive.title") : (detail.archiveBlockers?.[0]?.message || t("specs.archive.unavailable"))}
                         onClick={() => setArchiveModal({ id: detail.id, busy: false, collision: null })}
                       >
-                        {L("Archive", "Архивировать")}
+                        {t("specs.archive.btn")}
                       </button>
                     </div>
                   )}
 
                   {!detail.archived && detail.archiveBlockers?.length > 0 && (
-                    <div class="sp-issues" role="note" aria-label={L("Archive blockers", "Причины блокировки архивации")}>
+                    <div class="sp-issues" role="note" aria-label={t("specs.archive.blockersAria")}>
                       {detail.archiveBlockers.map((b, i) => (
                         <div key={i} class="sp-issue-item is-warn">
-                          <strong>{L("! Cannot archive:", "! Нельзя архивировать:")}</strong> {b.message}
+                          <strong>! {t("specs.archive.cannotPrefix")}</strong> {b.message}
                         </div>
                       ))}
                     </div>
                   )}
 
                   {(detail.validation?.errors?.length > 0 || detail.validation?.warnings?.length > 0) && (
-                    <div class="sp-issues" role="region" aria-label={L("Validation results", "Результаты валидации")}>
+                    <div class="sp-issues" role="region" aria-label={t("specs.validation.resultsAria")}>
                       {detail.validation.errors.map((e, i) => (
                         <div key={`e-${i}`} class="sp-issue-item is-err">
                           <strong>✕ {e.message}</strong>
@@ -821,23 +946,23 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
 
                   {conflictBanner && (
                     <div class="sp-banner" role="alert" data-conflict="409">
-                      <span class="sp-banner-body"><b>{L("! Write conflict (409):", "! Конфликт записи (409):")}</b> {conflictBanner.message}</span>
-                      <button type="button" class="sp-btn is-primary" onClick={applyFreshFromDisk}>{L("Reload from disk", "Обновить с диска")}</button>
+                      <span class="sp-banner-body"><b>! {t("specs.tasks.conflictPrefix")}</b> {conflictBanner.message}</span>
+                      <button type="button" class="sp-btn is-primary" onClick={applyFreshFromDisk}>{t("specs.tasks.reloadFromDisk")}</button>
                     </div>
                   )}
 
-                  <div class="sp-subtabs" role="tablist" aria-label={L("Change files", "Файлы изменения")}>
+                  <div class="sp-subtabs" role="tablist" aria-label={t("specs.detail.filesAria")}>
                     <button type="button" role="tab" class="sp-subtab" aria-selected={detailSubtab === "tasks" ? "true" : "false"} onClick={() => setDetailSubtab("tasks")}>
-                      {L("Tasks", "Задачи")} ({detail.tasks.done}/{detail.tasks.total})
+                      {t("specs.detail.tabTasks", { done: detail.tasks.done, total: detail.tasks.total })}
                     </button>
                     <button type="button" role="tab" class="sp-subtab" title="proposal.md" aria-selected={detailSubtab === "proposal" ? "true" : "false"} onClick={() => setDetailSubtab("proposal")}>
-                      {L("Proposal", "Описание")}
+                      {t("specs.detail.tabProposal")}
                     </button>
                     <button type="button" role="tab" class="sp-subtab" title="design.md" aria-selected={detailSubtab === "design" ? "true" : "false"} onClick={() => setDetailSubtab("design")}>
-                      {L("Design", "Архитектура")}
+                      {t("specs.detail.tabDesign")}
                     </button>
                     <button type="button" role="tab" class="sp-subtab" title="specs/*/spec.md" aria-selected={detailSubtab === "deltas" ? "true" : "false"} onClick={() => setDetailSubtab("deltas")}>
-                      {L("Specs", "Спеки")} ({detail.specDeltas?.length ?? 0})
+                      {t("specs.detail.tabDeltas", { count: detail.specDeltas?.length ?? 0 })}
                     </button>
                   </div>
 
@@ -846,7 +971,7 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
                       {detail.tasksError ? (
                         <div class="sp-banner is-err"><span class="sp-banner-body">{detail.tasksError.message}</span></div>
                       ) : detail.tasks.sections.length === 0 ? (
-                        <p class="hint">{L("No checkboxes in ", "В ")}<code>tasks.md</code>{L(".", " нет чекбоксов.")}</p>
+                        <p class="hint">{t("specs.tasks.noCheckboxesBefore")} <code>tasks.md</code> {t("specs.tasks.noCheckboxesAfter")}</p>
                       ) : (
                         detail.tasks.sections.map((sec) => (
                           <div class="sp-task-group" key={sec.title}>
@@ -870,29 +995,29 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
 
                   {detailSubtab === "proposal" && (
                     <div class="sp-md-box">
-                      {detail.proposal?.text ? <Markdown text={detail.proposal.text} /> : <p class="hint">{detail.proposal?.tooLarge ? L("proposal.md is larger than 1 MB — open it in an editor.", "Файл proposal.md больше 1 МБ — откройте его в редакторе.") : L("proposal.md is missing.", "proposal.md отсутствует.")}</p>}
+                      {detail.proposal?.text ? <Markdown text={detail.proposal.text} /> : <p class="hint">{detail.proposal?.tooLarge ? t("specs.detail.proposalTooLarge") : t("specs.detail.proposalMissing")}</p>}
                     </div>
                   )}
 
                   {detailSubtab === "design" && (
                     <div class="sp-md-box">
-                      {detail.design?.text ? <Markdown text={detail.design.text} /> : <p class="hint">{detail.design?.tooLarge ? L("design.md is larger than 1 MB — open it in an editor.", "Файл design.md больше 1 МБ — откройте его в редакторе.") : L("design.md is missing.", "design.md отсутствует.")}</p>}
+                      {detail.design?.text ? <Markdown text={detail.design.text} /> : <p class="hint">{detail.design?.tooLarge ? t("specs.detail.designTooLarge") : t("specs.detail.designMissing")}</p>}
                     </div>
                   )}
 
                   {detailSubtab === "deltas" && (
                     <div class="sp-list">
                       {(detail.specDeltas ?? []).length === 0 ? (
-                        <p class="hint">{L("No ", "Нет файлов ")}<code>specs/*/spec.md</code>{L(" files.", ".")}</p>
+                        <p class="hint">{t("specs.detail.noDeltasBefore")} <code>specs/*/spec.md</code>.</p>
                       ) : (
                         detail.specDeltas.map((d) => (
                           <div class="sp-md-box" key={d.capability}>
                             <div class="sp-card-meta" style={{ marginBottom: "8px" }}>
                               <b>{d.capability}</b>
                               <span class="sp-badge is-muted">SHALL: {d.shallCount ?? 0}</span>
-                              <span class="sp-badge is-muted">{L("Scenarios:", "Сценариев:")} {d.scenariosCount ?? 0}</span>
+                              <span class="sp-badge is-muted">{t("specs.card.scenarios")} {d.scenariosCount ?? 0}</span>
                             </div>
-                            {d.tooLarge ? <p class="hint">{L("File is too large (> 1 MB).", "Файл слишком большой (> 1 МБ).")}</p> : <Markdown text={d.markdown || ""} />}
+                            {d.tooLarge ? <p class="hint">{t("specs.detail.fileTooLarge")}</p> : <Markdown text={d.markdown || ""} />}
                           </div>
                         ))
                       )}
@@ -909,8 +1034,8 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
               <div class="sp-list">
                 {filteredSpecs.length === 0 ? (
                   <div class="sp-empty">
-                    <h3>{L("No canonical specifications", "Канонических спецификаций нет")}</h3>
-                    <p>{L("After changes are merged, specifications are stored in ", "После слияния изменений спецификации сохраняются в ")}<code>openspec/specs/*/spec.md</code>.</p>
+                    <h3>{t("specs.empty.canonicalTitle")}</h3>
+                    <p>{t("specs.empty.canonicalBefore")} <code>openspec/specs/*/spec.md</code>.</p>
                   </div>
                 ) : (
                   filteredSpecs.map((s) => (
@@ -926,8 +1051,8 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
                       </div>
                       <div class="sp-card-slug">{s.relPath}</div>
                       <div class="sp-card-meta">
-                        <span>{L("Requirements:", "Требований:")} {s.requirementsCount}</span>
-                        <span>{L("Scenarios:", "Сценариев:")} {s.scenariosCount}</span>
+                        <span>{t("specs.card.requirements")} {s.requirementsCount}</span>
+                        <span>{t("specs.card.scenarios")} {s.scenariosCount}</span>
                       </div>
                     </button>
                   ))
@@ -955,7 +1080,7 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
           {tab === "beads" && (
             <div data-beads-panel="true">
               {beadsLoading ? (
-                <div class="sk-list" role="status" aria-label={L("Checking Beads…", "Проверка Beads…")}>
+                <div class="sk-list" role="status" aria-label={t("specs.beads.checking")}>
                   <div class="sk-row"><div class="sk sk-title" /></div>
                 </div>
               ) : beadsError ? (
@@ -964,46 +1089,46 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
                 </div>
               ) : beads && !beads.hasBeadsDir ? (
                 <div class="sp-empty">
-                  <h2>{L("This project has no ", "В этом проекте нет ")}<code>.beads/</code></h2>
-                  <p>{L("The Beads connector activates automatically when a ", "Коннектор Beads активируется автоматически, когда в корне проекта появляется папка ")}<code>.beads/</code>{L(" directory appears in the project root.", ".")}</p>
+                  <h2>{t("specs.beads.noDirTitleBefore")} <code>.beads/</code></h2>
+                  <p>{t("specs.beads.noDirTextBefore")} <code>.beads/</code>.</p>
                 </div>
               ) : beads && beads.cliAvailable === false ? (
                 <div class="sp-empty" data-beads-missing-cli="true">
-                  <h2>! CLI <code>bd</code>{L(" is not installed on the server", " не установлен на сервере")}</h2>
-                  <p>{L("A ", "В проекте найдена папка ")}<code>.beads/</code>{L(" directory was found in the project, but the ", ", но бинарник ")}<code>bd</code>{L(" binary is missing from PATH. Install it to view the task graph (the OpenSpec tab continues working without limitations):", " отсутствует в PATH. Установите его, чтобы просматривать граф задач (вкладка OpenSpec продолжает работать без ограничений):")}</p>
+                  <h2>! CLI <code>bd</code> {t("specs.beads.noCliTitleAfter")}</h2>
+                  <p>{t("specs.beads.noCliTextBefore")} <code>.beads/</code>, {t("specs.beads.noCliTextMid")} <code>bd</code> {t("specs.beads.noCliTextAfter")}</p>
                   <code class="sp-code">{beads.installHint}</code>
                   <button type="button" class="sp-btn is-primary" disabled={offline} onClick={() => loadBeads(directory)}>
-                    {L("Check again", "Проверить снова")}
+                    {t("specs.beads.checkAgain")}
                   </button>
                 </div>
               ) : beads?.error ? (
                 <div class="sp-empty" role="alert">
-                  <h2>{L("✕ Failed to read Beads: ", "✕ Ошибка чтения Beads: ")}{beads.error.message}</h2>
+                  <h2>✕ {t("specs.beads.readError", { message: beads.error.message })}</h2>
                   {beads.error.stderr && <code class="sp-code">{beads.error.stderr}</code>}
                   <button type="button" class="sp-btn is-primary" disabled={offline} onClick={() => loadBeads(directory)}>
-                    {L("Retry", "Повторить")}
+                    {t("common.retry")}
                   </button>
                 </div>
               ) : beads ? (
                 <>
                   <div class="sp-kpi-row">
-                    <div class="sp-kpi is-ok"><div class="sp-kpi-val">{beads.summary.ready}</div><div class="sp-kpi-lbl">{L("Ready", "Готово к работе")}</div></div>
-                    <div class="sp-kpi"><div class="sp-kpi-val">{beads.summary.inProgress}</div><div class="sp-kpi-lbl">{L("In progress", "В работе")}</div></div>
-                    <div class="sp-kpi is-err"><div class="sp-kpi-val">{beads.summary.blocked}</div><div class="sp-kpi-lbl">{L("Blocked", "Заблокировано")}</div></div>
-                    <div class="sp-kpi"><div class="sp-kpi-val">{beads.summary.closed}</div><div class="sp-kpi-lbl">{L("Closed", "Закрыто")}</div></div>
+                    <div class="sp-kpi is-ok"><div class="sp-kpi-val">{beads.summary.ready}</div><div class="sp-kpi-lbl">{t("specs.beads.kpiReady")}</div></div>
+                    <div class="sp-kpi"><div class="sp-kpi-val">{beads.summary.inProgress}</div><div class="sp-kpi-lbl">{t("specs.beads.kpiInProgress")}</div></div>
+                    <div class="sp-kpi is-err"><div class="sp-kpi-val">{beads.summary.blocked}</div><div class="sp-kpi-lbl">{t("specs.beads.kpiBlocked")}</div></div>
+                    <div class="sp-kpi"><div class="sp-kpi-val">{beads.summary.closed}</div><div class="sp-kpi-lbl">{t("specs.beads.kpiClosed")}</div></div>
                   </div>
                   <div class="sp-toolbar">
-                    <button type="button" class="sp-btn" disabled={offline} onClick={() => loadBeads(directory)}>{L("Refresh graph", "Обновить граф")}</button>
+                    <button type="button" class="sp-btn" disabled={offline} onClick={() => loadBeads(directory)}>{t("specs.beads.refreshGraph")}</button>
                   </div>
                   {[
-                    { key: "ready", title: L("✓ Ready", "✓ Готово к работе (ready)"), items: beads.ready },
-                    { key: "inProgress", title: L("⏳ In progress", "⏳ В работе"), items: beads.inProgress },
-                    { key: "blocked", title: L("! Blocked", "! Заблокировано (blocked)"), items: beads.blocked },
+                    { key: "ready", title: `✓ ${t("specs.beads.groupReady")}`, items: beads.ready },
+                    { key: "inProgress", title: `⏳ ${t("specs.beads.groupInProgress")}`, items: beads.inProgress },
+                    { key: "blocked", title: `! ${t("specs.beads.groupBlocked")}`, items: beads.blocked },
                   ].map((grp) => (
                     <section class="sp-beads-group" key={grp.key}>
                       <h3>{grp.title} <span class="sp-cnt">{grp.items.length}</span></h3>
                       {grp.items.length === 0 ? (
-                        <p class="hint">{L("Empty", "Пусто")}</p>
+                        <p class="hint">{t("specs.beads.empty")}</p>
                       ) : (
                         grp.items.map((b) => (
                           <div class="sp-bead-card" key={b.id}>
@@ -1013,7 +1138,7 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
                             </div>
                             {b.activeBlockers?.length > 0 && (
                               <div class="sp-card-meta">
-                                <span class="sp-badge is-err">{L("Blocked:", "Заблокировано:")} {b.activeBlockers.join(", ")}</span>
+                                <span class="sp-badge is-err">{t("specs.beads.blockedBy", { list: b.activeBlockers.join(", ") })}</span>
                               </div>
                             )}
                             <div class="sp-actions">
@@ -1023,7 +1148,7 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
                                 disabled={offline || launching}
                                 onClick={() => startInChat({ prompt: buildBeadsPrompt(b), worktree: Boolean(project.isGit), branchHint: b.id })}
                               >
-                                {L("Start in chat", "Запустить в чат")}
+                                {t("specs.beads.startInChat")}
                               </button>
                             </div>
                           </div>
@@ -1040,32 +1165,32 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
 
       {/* MODAL: ARCHIVE CONFIRM + COLLISION RECOVERY */}
       {archiveModal && (
-        <Modal title={L("Archive change?", "Архивировать изменение?")} onClose={() => !archiveModal.busy && setArchiveModal(null)}>
+        <Modal title={t("specs.archive.modalTitle")} onClose={() => !archiveModal.busy && setArchiveModal(null)}>
           {archiveModal.collision ? (
             <div class="modal-body">
-              <p><b>{L("! An archive with this name already exists:", "! Архив с таким именем уже существует:")}</b> <code>{archiveModal.collision.targetName}</code>.</p>
-              <p>{L("The source folder was not modified. You can move it with suffix ", "Исходная папка не тронута. Можно перенести с суффиксом ")}<code>{archiveModal.collision.suggestedSuffix}</code>:</p>
+              <p><b>! {t("specs.archive.collisionTitle")}</b> <code>{archiveModal.collision.targetName}</code>.</p>
+              <p>{t("specs.archive.collisionHintBefore")} <code>{archiveModal.collision.suggestedSuffix}</code>:</p>
               <code class="sp-code">openspec/changes/archive/{archiveModal.collision.targetName}{archiveModal.collision.suggestedSuffix}</code>
               <div class="sp-actions" style={{ marginTop: "14px" }}>
-                <button type="button" class="sp-btn" disabled={archiveModal.busy} onClick={() => setArchiveModal(null)}>{L("Cancel", "Отмена")}</button>
+                <button type="button" class="sp-btn" disabled={archiveModal.busy} onClick={() => setArchiveModal(null)}>{t("common.cancel")}</button>
                 <button
                   type="button"
                   class="sp-btn is-primary"
                   disabled={archiveModal.busy}
                   onClick={() => handleArchiveConfirm(archiveModal.collision.suggestedSuffix)}
                 >
-                  {archiveModal.busy ? L("Moving…", "Переношу…") : L(`Archive with ${archiveModal.collision.suggestedSuffix}`, `Архивировать с ${archiveModal.collision.suggestedSuffix}`)}
+                  {archiveModal.busy ? t("specs.archive.moving") : t("specs.archive.withSuffix", { suffix: archiveModal.collision.suggestedSuffix })}
                 </button>
               </div>
             </div>
           ) : (
             <div class="modal-body">
-              <p>{L("All ", "Все пункты ")}<code>tasks.md</code>{L(" items are complete and the schema is valid. The change folder will be atomically moved to:", " выполнены и схема валидна. Папка изменения будет атомарно перенесена в:")}</p>
+              <p>{t("specs.archive.confirmBefore")} <code>tasks.md</code> {t("specs.archive.confirmAfter")}</p>
               <code class="sp-code">openspec/changes/archive/{todayStr}-{archiveModal.id}</code>
               <div class="sp-actions" style={{ marginTop: "14px" }}>
-                <button type="button" class="sp-btn" disabled={archiveModal.busy} onClick={() => setArchiveModal(null)}>{L("Cancel", "Отмена")}</button>
+                <button type="button" class="sp-btn" disabled={archiveModal.busy} onClick={() => setArchiveModal(null)}>{t("common.cancel")}</button>
                 <button type="button" class="sp-btn is-primary" disabled={archiveModal.busy} onClick={() => handleArchiveConfirm("")}>
-                  {archiveModal.busy ? L("Archiving…", "Архивирую…") : L("Archive", "Архивировать")}
+                  {archiveModal.busy ? t("specs.archive.archiving") : t("specs.archive.btn")}
                 </button>
               </div>
             </div>
@@ -1075,13 +1200,13 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
 
       {/* MODAL: INIT OPENSPEC */}
       {initModal && (
-        <Modal title={L("Initialize OpenSpec?", "Инициализировать OpenSpec?")} onClose={() => !initBusy && setInitModal(false)}>
+        <Modal title={t("specs.init.modalTitle")} onClose={() => !initBusy && setInitModal(false)}>
           <div class="modal-body">
-            <p>{L("In directory ", "В каталоге ")}<code>{directory}</code>{L(", folders ", " будут созданы папки ")}<code>openspec/specs/</code>, <code>openspec/changes/</code>{L(" and a default ", " и базовый ")}<code>openspec/config.yaml</code>{L(" will be created. Existing files will not be overwritten.", ". Существующие файлы не перезаписываются.")}</p>
+            <p>{t("specs.init.confirmBefore")} <code>{directory}</code> {t("specs.init.confirmMid1")} <code>openspec/specs/</code>, <code>openspec/changes/</code> {t("specs.init.confirmMid2")} <code>openspec/config.yaml</code>. {t("specs.init.confirmAfter")}</p>
             <div class="sp-actions" style={{ marginTop: "14px" }}>
-              <button type="button" class="sp-btn" disabled={initBusy} onClick={() => setInitModal(false)}>{L("Cancel", "Отмена")}</button>
+              <button type="button" class="sp-btn" disabled={initBusy} onClick={() => setInitModal(false)}>{t("common.cancel")}</button>
               <button type="button" class="sp-btn is-primary" disabled={initBusy} onClick={handleInitOpenspec}>
-                {initBusy ? L("Creating…", "Создаю…") : L("Create openspec/", "Создать openspec/")}
+                {initBusy ? t("specs.init.creating") : t("specs.init.createBtn")}
               </button>
             </div>
           </div>

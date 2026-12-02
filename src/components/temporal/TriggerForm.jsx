@@ -1,4 +1,8 @@
-// Background agent template wizard and custom pipe trigger form.
+// FEAT-20.3 (2.3): мастер шаблона фонового агента и «свой триггер для пайпа»
+// (T-6–T-10, D-2, D-3). Шаблон: папка проекта, репозиторий, модель Claude,
+// доставка, лимиты → «Готовность» → создание пайпа+триггера → ключи/секрет
+// показываются один раз, webhook ставится кнопкой. Свой триггер: пайп + виды
+// событий + фильтры. Токен здесь не фигурирует никогда.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../../lib/api.js";
 import { me } from "../../lib/store.js";
@@ -7,6 +11,7 @@ import { hasKey, t } from "../../lib/i18n.js";
 import { projectDisplayName } from "../../lib/normalize.js";
 import { TEMPLATES, templateDraft } from "../../../shared/temporal-templates.js";
 import { Sheet, errorText, hashQuery } from "./ui.jsx";
+import ProjectPicker from "../ProjectPicker.jsx";
 
 const KINDS = ["issue_labeled", "issue_opened", "comment_command", "ci_failed", "pr_opened"];
 const ENGINE_LABEL = { claude: "Claude", opencode: "OpenCode", codex: "Codex", acp: "Gemini (ACP)" };
@@ -25,14 +30,16 @@ function tplDesc(tp) {
 }
 
 function useProjects(onDefault) {
-  const [state, setState] = useState({ list: null });
-  useEffect(() => {
-    api.temporalProjects().then((r) => {
-      setState({ list: r.projects ?? [] });
+  const [state, setState] = useState({ list: null, refreshing: false });
+  const load = (refresh = false) => {
+    if (refresh) setState((s) => ({ ...s, refreshing: true }));
+    api.temporalProjects(refresh ? { refresh: true } : undefined).then((r) => {
+      setState({ list: r.projects ?? [], refreshing: false });
       if (r.default) onDefault(r.default);
-    }, () => setState({ list: [] }));
-  }, []);
-  return { list: state.list ?? [], loading: state.list == null };
+    }, () => setState((s) => ({ list: s.list ?? [], refreshing: false })));
+  };
+  useEffect(() => { load(false); }, []);
+  return { list: state.list ?? [], loading: state.list == null, refreshing: state.refreshing, refresh: () => load(true) };
 }
 
 function Field({ label, children, note, as = "label" }) {
@@ -54,7 +61,7 @@ export default function TriggerForm({ capabilities = null } = {}) {
   const tplId = hashQuery().get("tpl");
   const tpl = TEMPLATES.find((x) => x.id === tplId) ?? null;
   const scheduled = !!tpl?.schedule;
-  const repos = (githubConn.value?.repos ?? []).map((r) => r.fullName);
+  const repos = (githubConn.value?.repos ?? []).map((r) => r.fullName); // подсказки из подключения (T-6)
   const isTenant = Boolean(me.value?.role && me.value.role !== "admin");
   const allSub = capabilities?.subscriptionModels ?? {};
   const allowedEngines = (isTenant ? ["opencode", "acp"] : ["claude", "opencode", "codex", "acp"])
@@ -84,7 +91,7 @@ export default function TriggerForm({ capabilities = null } = {}) {
   const [readiness, setReadiness] = useState(null);
   const [busy, setBusy] = useState(false);
   const [createErr, setCreateErr] = useState("");
-  const [created, setCreated] = useState(null);
+  const [created, setCreated] = useState(null); // триггер: {id,key,secret,hookUrl} | расписание: {schedule:true}
   const [hookNote, setHookNote] = useState("");
   const [rules, setRules] = useState(false);
   const timer = useRef(null);
@@ -100,6 +107,7 @@ export default function TriggerForm({ capabilities = null } = {}) {
     }));
   }, []);
 
+  // «Готовность» (T-9): считается на сервере, с дебаунсом на изменение полей.
   useEffect(() => {
     if (!tpl) return undefined;
     clearTimeout(timer.current);
@@ -229,12 +237,18 @@ export default function TriggerForm({ capabilities = null } = {}) {
         )}
 
         {tpl && (
-          <Field label={t("temporal.tf.dirLabel")} note={t("temporal.tf.dirNote")}>
-            <select class="t-input" value={draft.directory} disabled={projects.loading}
-              onChange={(e) => update({ directory: e.currentTarget.value })}>
-              <option value="">{projects.loading ? t("temporal.tf.loading") : t("temporal.tf.pickDir")}</option>
-              {projects.list.map((p) => <option key={p.directory} value={p.directory} selected={p.directory === draft.directory}>{projectDisplayName(p.directory)}</option>)}
-            </select>
+          <Field label={t("temporal.tf.dirLabel")} as="div" note={t("temporal.tf.dirNote")}>
+            <ProjectPicker
+              projects={projects.list}
+              value={draft.directory}
+              loading={projects.loading}
+              ariaLabel={t("temporal.tf.dirLabel")}
+              placeholder={t("temporal.tf.pickDir")}
+              showPath={!isTenant}
+              onRefresh={!isTenant ? projects.refresh : null}
+              refreshing={projects.refreshing}
+              onChange={(dir) => update({ directory: dir })}
+            />
           </Field>
         )}
         {!tpl && (

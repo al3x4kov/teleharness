@@ -14,13 +14,14 @@ import { me, refreshSessions, sessions } from "../../lib/store.js";
 import { navigate } from "../../lib/router.js";
 import { t } from "../../lib/i18n.js";
 import { dirBasename, projectDisplayName } from "../../lib/normalize.js";
-import { agoLabel, gitErrorText, hashDirectory, preselected, pushErrorView, remoteOf, rootInfo, setGitRepo, suggestErrorView, takeReviewSelection } from "../../lib/git-client.js";
+import { agoLabel, gitErrorText, gitHash, hashDirectory, preselected, pushErrorView, remoteOf, rootInfo, setGitRepo, suggestErrorView, takeReviewSelection } from "../../lib/git-client.js";
 import { filesLabel, splitPath } from "../../lib/diff.js";
 import DiffView, { FileRow } from "../git/DiffView.jsx";
 import BranchIcon from "../git/BranchIcon.jsx";
 import "../git/git.css";
 
 export const tenantNote = () => t("git.tenantNote");
+export const TENANT_NOTE = t("git.tenantNote");
 
 // The subtitle under «Git» (TASK-18.13 D10): the chat's title / the project's
 // name — never the internal folder of a tenant chat (chats\<id>) and never a
@@ -70,6 +71,12 @@ export default function GitView({ id = null, directory: dirProp = null, client =
   const session = sid ? sessions.value.find((s) => s.id === sid) : null;
 
   const [st, setSt] = useState({ phase: "loading", data: null, error: null });
+  const [branches, setBranches] = useState(null);
+  const [branchSearch, setBranchSearch] = useState("");
+  const [branchOp, setBranchOp] = useState({ busy: null, error: null }); // busy: 'fetch' | 'switch:<name>' | 'create'
+  const [newBranchOpen, setNewBranchOpen] = useState(false);
+  const [newBranchName, setNewBranchName] = useState("");
+  const [newBranchFrom, setNewBranchFrom] = useState("");
   const [preselect, setPreselect] = useState(null); // null until /me/git answered
   const [checked, setChecked] = useState(() => new Set());
   const [msg, setMsg] = useState("");
@@ -79,15 +86,31 @@ export default function GitView({ id = null, directory: dirProp = null, client =
   const [toast, setToast] = useState(null);
   const [diffAt, setDiffAt] = useState(null);
   const seeded = useRef(false);
+  const knownPaths = useRef(new Set());
   const toastTimer = useRef(0);
+
+  const loadBranches = async () => {
+    if (typeof client?.gitBranches !== "function") return;
+    try {
+      const b = await client.gitBranches(where);
+      setBranches(b && b.repo ? b : null);
+    } catch {
+      // non-fatal: status card still works even if branches endpoint is unavailable
+    }
+  };
 
   const load = async ({ reseed = false } = {}) => {
     setSt((s) => ({ ...s, phase: s.data ? "refreshing" : "loading", error: null }));
     try {
       const r = await client.gitStatus(where);
       if (sid) setGitRepo(sid, r?.repo === true, rootInfo(r));
-      if (reseed) seeded.current = false;
+      if (reseed) {
+        seeded.current = false;
+        knownPaths.current = new Set();
+      }
       setSt({ phase: "ready", data: r ?? { repo: false }, error: null });
+      if (r?.repo) loadBranches();
+      else setBranches(null);
     } catch (err) {
       setSt((s) => ({ ...s, phase: "error", error: gitErrorText(err, t("git.view.loadFailed")) }));
     }
@@ -95,6 +118,13 @@ export default function GitView({ id = null, directory: dirProp = null, client =
 
   useEffect(() => {
     seeded.current = false;
+    knownPaths.current = new Set();
+    setBranches(null);
+    setBranchOp({ busy: null, error: null });
+    setNewBranchOpen(false);
+    setNewBranchName("");
+    setNewBranchFrom("");
+    setBranchSearch("");
     load();
     client.getGitSettings().then(
       (r) => setPreselect(r?.preselect === "none" ? "none" : "modified"),
@@ -114,11 +144,20 @@ export default function GitView({ id = null, directory: dirProp = null, client =
     const paths = new Set(files.map((f) => f.path));
     if (!seeded.current) {
       seeded.current = true;
+      knownPaths.current = paths;
       // FEAT-20.1 «Принять и закоммитить»: отмечены ровно файлы принятого пункта ревью
       const fromReview = sid ? takeReviewSelection(sid) : null;
       setChecked(new Set(fromReview ? files.filter((f) => fromReview.includes(f.path) || (f.oldPath && fromReview.includes(f.oldPath))).map((f) => f.path) : preselected(files, preselect)));
     } else {
-      setChecked((prev) => new Set([...prev].filter((p) => paths.has(p))));
+      const prevKnown = knownPaths.current;
+      const added = files.filter((f) => !prevKnown.has(f.path));
+      const addedTicks = preselected(added, preselect);
+      knownPaths.current = paths;
+      setChecked((prev) => {
+        const next = new Set([...prev].filter((p) => paths.has(p)));
+        for (const p of addedTicks) next.add(p);
+        return next;
+      });
     }
   }, [st.data, preselect]);
 
@@ -188,6 +227,56 @@ export default function GitView({ id = null, directory: dirProp = null, client =
     }
   };
 
+  const doFetch = async () => {
+    if (branchOp.busy || typeof client?.gitFetch !== "function") return;
+    setBranchOp({ busy: "fetch", error: null });
+    try {
+      const r = await client.gitFetch(where);
+      if (r?.repo) setBranches(r);
+      setBranchOp({ busy: null, error: null });
+      flash(t("git.branches.fetched"));
+      await load();
+    } catch (err) {
+      setBranchOp({
+        busy: null,
+        error: {
+          text: gitErrorText(err, t("git.branches.fetchFailed")),
+          kind: err?.body?.kind ?? "unknown",
+        },
+      });
+    }
+  };
+
+  const doSwitch = async ({ branch, create = false, from = null }) => {
+    if (branchOp.busy || typeof client?.gitSwitch !== "function") return;
+    const name = String(branch ?? "").trim();
+    if (!name) return;
+    setBranchOp({ busy: create ? "create" : `switch:${name}`, error: null });
+    try {
+      const r = await client.gitSwitch(where, { branch: name, create, from: from || null });
+      setBranchOp({ busy: null, error: null });
+      if (create) {
+        setNewBranchOpen(false);
+        setNewBranchName("");
+        setNewBranchFrom("");
+        flash(t("git.branches.created", { branch: r?.branch || name }));
+      } else {
+        flash(t("git.branches.switched", { branch: r?.branch || name }));
+      }
+      await load({ reseed: true });
+    } catch (err) {
+      setBranchOp({
+        busy: null,
+        error: {
+          text: gitErrorText(err, create ? t("git.branches.createFailed") : t("git.branches.switchFailed")),
+          kind: err?.body?.kind ?? "unknown",
+          worktreePath: err?.body?.worktreePath ?? null,
+          branch: err?.body?.branch ?? name,
+        },
+      });
+    }
+  };
+
   const data = st.data;
   const folder = gitSubtitle({ sid, directory, session, data, admin: isAdmin });
   const loading = st.phase === "loading";
@@ -240,8 +329,244 @@ export default function GitView({ id = null, directory: dirProp = null, client =
           {data.lastCommit?.subject && (
             <div class="muted">{t("git.view.lastCommit", { subject: data.lastCommit.subject })}{data.lastCommit.at ? ` · ${agoLabel(data.lastCommit.at)}` : ""}</div>
           )}
-          {data.detached && <div class="muted">{t("git.view.detachedNote")}</div>}
+          {data.detached && <div class="muted">{t("git.branches.detachedNote")}</div>}
         </div>
+        {branches?.repo && (() => {
+          const canSwitch = isAdmin && branches.canSwitch !== false;
+          const canFetch = isAdmin && branches.canFetch !== false;
+          const q = branchSearch.trim().toLowerCase();
+          const allLocal = Array.isArray(branches.local) ? branches.local : [];
+          const allRemoteOnly = (Array.isArray(branches.remote) ? branches.remote : []).filter((r) => !r.hasLocal);
+          const allWorktrees = Array.isArray(branches.worktrees) ? branches.worktrees : [];
+          const filteredLocal = q ? allLocal.filter((b) => b.name.toLowerCase().includes(q) || (b.subject || "").toLowerCase().includes(q)) : allLocal;
+          const filteredRemote = q ? allRemoteOnly.filter((b) => b.name.toLowerCase().includes(q) || (b.subject || "").toLowerCase().includes(q)) : allRemoteOnly;
+          return (
+            <div class="gcard git-branches" data-feat="FEAT-23.2">
+              <div class="git-br-head">
+                <div class="br">
+                  <b>{t("git.branches.title")}</b>
+                  <em>{t("git.branches.localShort", { count: allLocal.length })}</em>
+                  {allRemoteOnly.length > 0 && <em>{t("git.branches.remoteShort", { count: allRemoteOnly.length })}</em>}
+                  {allWorktrees.length > 1 && <em>{t("git.branches.worktreesShort", { count: allWorktrees.length })}</em>}
+                </div>
+                {(canFetch || canSwitch) && (
+                  <div class="btns">
+                    {canFetch && (
+                      <button
+                        type="button"
+                        class="gbtn git-br-btn"
+                        disabled={Boolean(branchOp.busy)}
+                        aria-busy={branchOp.busy === "fetch" ? "true" : undefined}
+                        onClick={doFetch}
+                      >
+                        {branchOp.busy === "fetch" ? "Fetch…" : "↻ Fetch"}
+                      </button>
+                    )}
+                    {canSwitch && (
+                      <button
+                        type="button"
+                        class="gbtn git-br-btn"
+                        disabled={Boolean(branchOp.busy)}
+                        onClick={() => {
+                          setNewBranchOpen((v) => !v);
+                          setBranchOp((o) => ({ ...o, error: null }));
+                        }}
+                      >
+                        {newBranchOpen ? t("chat.dismiss") : t("git.branches.newBranch")}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {canSwitch && newBranchOpen && (
+                <form
+                  class="git-new-br"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    doSwitch({ branch: newBranchName, create: true, from: newBranchFrom || null });
+                  }}
+                >
+                  <input
+                    type="text"
+                    class="git-br-input"
+                    aria-label={t("git.branches.newNameAria")}
+                    placeholder="feat/new-branch"
+                    value={newBranchName}
+                    onInput={(e) => setNewBranchName(e.currentTarget.value)}
+                    disabled={Boolean(branchOp.busy)}
+                  />
+                  <select
+                    class="git-br-select"
+                    aria-label={t("git.branches.baseAria")}
+                    value={newBranchFrom}
+                    onChange={(e) => setNewBranchFrom(e.currentTarget.value)}
+                    disabled={Boolean(branchOp.busy)}
+                  >
+                    <option value="">{t("git.branches.fromCurrent", { branch: data.branch || "HEAD" })}</option>
+                    {allLocal.map((b) => (
+                      <option key={`from-l-${b.name}`} value={b.name}>{b.name}</option>
+                    ))}
+                    {allRemoteOnly.map((b) => (
+                      <option key={`from-r-${b.name}`} value={b.name}>{b.name}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="submit"
+                    class="gbtn pri git-br-btn"
+                    disabled={Boolean(branchOp.busy) || !newBranchName.trim()}
+                    aria-busy={branchOp.busy === "create" ? "true" : undefined}
+                  >
+                    {branchOp.busy === "create" ? t("git.branches.creating") : t("projects.create")}
+                  </button>
+                </form>
+              )}
+
+              {branchOp.error && (
+                <div class="gcard warn git-br-alert" role="alert" data-kind={branchOp.error.kind}>
+                  <b><i aria-hidden="true">!</i>{t("git.branches.opFailed")}</b>
+                  <div class="muted">{branchOp.error.text}</div>
+                  {branchOp.error.kind === "checked_out_elsewhere" && isAdmin && branchOp.error.worktreePath && (
+                    <div class="btns">
+                      <button
+                        type="button"
+                        class="gbtn git-br-btn"
+                        onClick={() => navigate(gitHash({ directory: branchOp.error.worktreePath }))}
+                      >
+                        {t("git.branches.openWorktree")}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {(allLocal.length + allRemoteOnly.length) > 3 && (
+                <input
+                  type="search"
+                  class="git-br-input"
+                  aria-label={t("git.branches.searchAria")}
+                  placeholder={t("git.branches.searchPlaceholder")}
+                  value={branchSearch}
+                  onInput={(e) => setBranchSearch(e.currentTarget.value)}
+                />
+              )}
+
+              <div class="git-br-list" role="list" aria-label={t("git.branches.localAria")}>
+                {filteredLocal.map((b) => (
+                  <div class={"git-br-row" + (b.current ? " is-current" : "")} role="listitem" key={`loc-${b.name}`}>
+                    <div class="git-br-info">
+                      <div class="git-br-name">
+                        <BranchIcon /> <span>{b.name}</span>
+                        {b.current && <em class="git-br-tag is-on">{t("project.worktreeCurrent")}</em>}
+                        {b.ahead > 0 && <em class="git-br-tag">↑{b.ahead}</em>}
+                        {b.behind > 0 && <em class="git-br-tag">↓{b.behind}</em>}
+                        {b.checkedOutElsewhere && <em class="git-br-tag is-wt">{t("git.branches.inOtherWorktree")}</em>}
+                      </div>
+                      {b.subject && <div class="git-br-sub">{b.subject}</div>}
+                    </div>
+                    {canSwitch && !b.current && (
+                      <div class="git-br-acts">
+                        {b.checkedOutElsewhere && b.worktreePath ? (
+                          <button
+                            type="button"
+                            class="gbtn git-br-btn"
+                            onClick={() => navigate(gitHash({ directory: b.worktreePath }))}
+                          >
+                            {t("git.branches.openWorktree")}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            class="gbtn git-br-btn"
+                            disabled={Boolean(branchOp.busy)}
+                            aria-busy={branchOp.busy === `switch:${b.name}` ? "true" : undefined}
+                            onClick={() => doSwitch({ branch: b.name })}
+                          >
+                            {branchOp.busy === `switch:${b.name}` ? "…" : t("git.branches.switch")}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ))}
+                {filteredLocal.length === 0 && filteredRemote.length === 0 && (
+                  <div class="muted">{t("git.branches.notFound")}</div>
+                )}
+              </div>
+
+              {filteredRemote.length > 0 && (
+                <div class="git-br-section">
+                  <div class="git-br-sec-title">{t("git.branches.remoteTitle")}</div>
+                  <div class="git-br-list" role="list" aria-label={t("git.branches.remoteTitle")}>
+                    {filteredRemote.map((b) => (
+                      <div class="git-br-row" role="listitem" key={`rem-${b.name}`}>
+                        <div class="git-br-info">
+                          <div class="git-br-name">
+                            <BranchIcon /> <span>{b.name}</span>
+                          </div>
+                          {b.subject && <div class="git-br-sub">{b.subject}</div>}
+                        </div>
+                        {canSwitch && (
+                          <div class="git-br-acts">
+                            <button
+                              type="button"
+                              class="gbtn git-br-btn"
+                              disabled={Boolean(branchOp.busy)}
+                              aria-busy={branchOp.busy === `switch:${b.name}` ? "true" : undefined}
+                              onClick={() => doSwitch({ branch: b.name })}
+                            >
+                              {branchOp.busy === `switch:${b.name}` ? "…" : t("git.branches.switch")}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {allWorktrees.length > 1 && (
+                <div class="git-br-section">
+                  <div class="git-br-sec-title">{t("git.branches.worktreesTitle")}</div>
+                  <div class="git-br-list" role="list" aria-label={t("project.worktrees")}>
+                    {allWorktrees.map((w, idx) => (
+                      <div class={"git-br-row" + (w.isCurrent ? " is-current" : "")} role="listitem" key={w.path || `wt-${idx}`}>
+                        <div class="git-br-info">
+                          <div class="git-br-name">
+                            <span>{w.label || (w.isMain ? t("project.worktreeMain") : t("project.worktreeIndex", { n: idx + 1 }))}</span>
+                            {w.branch && <em class="git-br-tag">{w.branch}</em>}
+                            {w.detached && <em class="git-br-tag">detached</em>}
+                            {w.isCurrent && <em class="git-br-tag is-on">{t("project.worktreeCurrent")}</em>}
+                            {w.isMain && <em class="git-br-tag">{t("project.worktreeMain")}</em>}
+                          </div>
+                          {isAdmin && w.path && <div class="git-br-sub git-br-path">{w.path}</div>}
+                        </div>
+                        {isAdmin && w.path && !w.isCurrent && (
+                          <div class="git-br-acts">
+                            <button
+                              type="button"
+                              class="gbtn git-br-btn"
+                              onClick={() => navigate(gitHash({ directory: w.path }))}
+                            >
+                              Git
+                            </button>
+                            <button
+                              type="button"
+                              class="gbtn git-br-btn"
+                              onClick={() => navigate(`/project/${encodeURIComponent(w.path)}`)}
+                            >
+                              {t("project.fallbackName")}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
         {files.length === 0 ? (
           <div class="gcard">
             <b>{t("git.noChanges")}</b>

@@ -1,84 +1,224 @@
-// Tiny dependency-free i18n: t(key, params) over flat per-language dictionaries
-// (src/lib/i18n/en.js, ru.js). The active language is a signal — t() reads it,
-// so every component that renders a t() string re-renders on a switch (no
-// reload). Choice: saved preference (localStorage 'teleharness.lang') → browser
-// language (ru* → ru, anything else → en).
+// Dependency-free i18n with English ("en") and Russian ("ru") bundled
+// synchronously and 9 additional top global AI-sphere languages lazy-loaded
+// from /teleharness/locales/<code>.json (including Arabic with RTL).
 //
-// Plurals: a dictionary value may be an object of Intl.PluralRules categories
-// ({ one, few, many, other }); t() picks the form by params.count. English
-// needs one/other, Russian one/few/many (other = fractional numbers).
+// Reactivity: t(), L(), locale(), dir() read Preact signals (`lang`, `dictTick`),
+// so switching languages re-renders every view without a page reload.
+// Persistence: localStorage["teleharness.lang"] (instant + works on LoginView)
+// synced with per-user server preference GET|PUT /teleharness/api/me/lang.
+
 import { signal } from "@preact/signals";
-import en, { NATIVE_NAME as EN_NAME } from "./i18n/en.js";
-import ru, { NATIVE_NAME as RU_NAME } from "./i18n/ru.js";
+import { DEFAULT_LANG, LANGS, LANG_IDS, LANG_MAP, isLang, langMeta } from "../../shared/i18n-langs.js";
+import en from "./i18n/en.js";
+import ru from "./i18n/ru.js";
 
+export { DEFAULT_LANG, LANGS, LANG_IDS, LANG_MAP, isLang, langMeta };
 export const LANG_KEY = "teleharness.lang";
-const DICTS = { en, ru };
-// Language selector entries — each language is shown under its own name.
-export const LANGS = [
-  { id: "en", label: EN_NAME },
-  { id: "ru", label: RU_NAME },
-];
-const LOCALES = { en: "en-US", ru: "ru-RU" };
 
-export function isLang(v) {
-  return v === "en" || v === "ru";
+const DICTS = { en, ru };
+const inflight = new Map();
+
+function matchBrowserLang(navLang) {
+  const raw = String(navLang ?? "").trim().toLowerCase();
+  if (!raw) return "en";
+  if (raw.startsWith("zh")) return "zh-CN";
+  const prefix = raw.split(/[-_]/)[0];
+  if (isLang(prefix)) return prefix;
+  return "en";
 }
 
-// Pure detection (exported for tests): pinned > stored > browser language.
-// Headless runs (Node: unit tests import src/lib directly) keep the historical
-// ru default unless a pin/preference says otherwise — browsers always follow
-// navigator.language.
+// Pure detection (exported for tests): pinned > stored > headless("ru") > browser language (fallback "en").
 export function detectLang({ pinned, stored, navLang, headless } = {}) {
   if (isLang(pinned)) return pinned;
   if (isLang(stored)) return stored;
   if (headless) return "ru";
-  return /^ru\b/i.test(String(navLang ?? "")) ? "ru" : "en";
+  return matchBrowserLang(navLang);
 }
 
-function readStored() {
+export function readStoredLang() {
   try {
-    return globalThis.localStorage?.getItem?.(LANG_KEY) ?? null;
+    const v = globalThis.localStorage?.getItem?.(LANG_KEY) ?? null;
+    return isLang(v) ? v : null;
   } catch {
     return null;
   }
 }
 
+function writeStoredLang(id) {
+  try {
+    globalThis.localStorage?.setItem?.(LANG_KEY, id);
+  } catch {}
+}
+
+function isHeadless() {
+  return typeof process !== "undefined" && !!process.versions?.node;
+}
+
 function initialLang() {
-  return detectLang({
-    // globalThis.__TELEHARNESS_LANG__: test harness pin (tests/components/helpers).
+  const detected = detectLang({
     pinned: globalThis.__TELEHARNESS_LANG__,
-    stored: readStored(),
+    stored: readStoredLang(),
     navLang: globalThis.navigator?.languages?.[0] ?? globalThis.navigator?.language,
-    headless: typeof process !== "undefined" && !!process.versions?.node,
+    headless: isHeadless(),
   });
+  return DICTS[detected] ? detected : (isHeadless() ? "ru" : "en");
 }
 
 export const lang = signal(initialLang());
+const dictTick = signal(0);
+export const langLoading = signal(null);
+export const langError = signal(null);
+
+let pendingServerSync = false;
 
 function syncDocument(id) {
+  const meta = langMeta(id);
   try {
-    if (globalThis.document?.documentElement) globalThis.document.documentElement.lang = id;
+    const root = globalThis.document?.documentElement;
+    if (root) {
+      root.lang = meta.bcp47;
+      root.dir = meta.dir;
+    }
   } catch {}
 }
 syncDocument(lang.value);
 
-export function setLang(id) {
-  if (!isLang(id)) return;
-  try {
-    globalThis.localStorage?.setItem?.(LANG_KEY, id);
-  } catch {}
-  lang.value = id;
-  syncDocument(id);
+export function registerDict(id, dict) {
+  if (!isLang(id) || !dict || typeof dict !== "object") return;
+  DICTS[id] = dict;
+  dictTick.value += 1;
 }
 
-// BCP 47 locale of the active language — for Intl.* / toLocaleString.
-export function locale() {
-  return LOCALES[lang.value] ?? "en-US";
+function localeUrl(id) {
+  return `/teleharness/locales/${encodeURIComponent(id)}.json`;
+}
+
+export async function loadDict(id) {
+  if (!isLang(id)) throw new Error(`unsupported language: ${id}`);
+  if (DICTS[id]) return DICTS[id];
+  if (inflight.has(id)) return inflight.get(id);
+
+  const p = (async () => {
+    if (typeof globalThis.__TELEHARNESS_LOAD_DICT__ === "function") {
+      const d = await globalThis.__TELEHARNESS_LOAD_DICT__(id);
+      if (d && typeof d === "object") {
+        DICTS[id] = d;
+        dictTick.value += 1;
+        return d;
+      }
+    }
+    if (typeof globalThis.fetch !== "function") {
+      throw new Error(`fetch unavailable for locale ${id}`);
+    }
+    const res = await globalThis.fetch(localeUrl(id), { credentials: "same-origin" });
+    if (!res.ok) throw new Error(`HTTP ${res.status} loading locale ${id}`);
+    const data = await res.json();
+    if (!data || typeof data !== "object") throw new Error(`invalid locale payload for ${id}`);
+    DICTS[id] = data;
+    dictTick.value += 1;
+    return data;
+  })();
+
+  inflight.set(id, p);
+  try {
+    return await p;
+  } finally {
+    inflight.delete(id);
+  }
+}
+
+async function pushLangToServer(id) {
+  if (typeof globalThis.fetch !== "function") return;
+  try {
+    const res = await globalThis.fetch("/teleharness/api/me/lang", {
+      method: "PUT",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ lang: id }),
+    });
+    if (res.status === 401) pendingServerSync = true;
+    else if (res.ok) pendingServerSync = false;
+  } catch {
+    // Offline or unauthenticated — localStorage retains the choice.
+  }
+}
+
+// Switch active UI language. For bundled en/ru updates synchronously before any
+// await; for lazy-loaded locales fetches the JSON first so UI transitions
+// atomically without a flash of untranslated keys.
+export async function setLang(id, { sync = true, persist = true } = {}) {
+  if (!isLang(id)) return false;
+  langError.value = null;
+  if (!DICTS[id]) {
+    langLoading.value = id;
+    try {
+      await loadDict(id);
+    } catch {
+      langLoading.value = null;
+      langError.value = id;
+      return false;
+    }
+    langLoading.value = null;
+  }
+  if (persist) writeStoredLang(id);
+  lang.value = id;
+  dictTick.value += 1;
+  syncDocument(id);
+  if (sync) {
+    void pushLangToServer(id);
+  }
+  return true;
+}
+
+// Boot-time initializer (called from main.jsx).
+// If the user previously saved a lazy-loaded language (or browser prefers one),
+// fetches its dictionary and activates it seamlessly during splash.
+export async function initLang() {
+  const wanted = detectLang({
+    pinned: globalThis.__TELEHARNESS_LANG__,
+    stored: readStoredLang(),
+    navLang: globalThis.navigator?.languages?.[0] ?? globalThis.navigator?.language,
+    headless: isHeadless(),
+  });
+  if (DICTS[wanted]) {
+    lang.value = wanted;
+    syncDocument(wanted);
+    return wanted;
+  }
+  const ok = await setLang(wanted, { sync: false, persist: false });
+  return ok ? wanted : (isHeadless() ? "ru" : "en");
+}
+
+// Called after GET /teleharness/api/auth/me resolves with user.lang.
+// Syncs language across devices (PC <-> phone) without overriding an explicit
+// choice the user just made on LoginView before signing in.
+export async function syncServerLang(serverLang) {
+  if (pendingServerSync) {
+    pendingServerSync = false;
+    await pushLangToServer(lang.value);
+    return lang.value;
+  }
+  const stored = readStoredLang();
+  if (!stored && isLang(serverLang) && serverLang !== lang.value) {
+    await setLang(serverLang, { sync: false, persist: true });
+    return serverLang;
+  }
+  return lang.value;
+}
+
+// BCP 47 locale of the active language — for Intl.*, toLocaleString, Speech/TTS.
+export function locale(id = lang.value) {
+  return langMeta(id).bcp47;
+}
+
+// Text direction of the active language ("ltr" or "rtl").
+export function dir(id = lang.value) {
+  return langMeta(id).dir;
 }
 
 const pluralRules = {};
 function pluralCategory(id, n) {
-  const pr = (pluralRules[id] ??= new Intl.PluralRules(LOCALES[id] ?? "en-US"));
+  const pr = (pluralRules[id] ??= new Intl.PluralRules(langMeta(id).bcp47));
   return pr.select(Number(n) || 0);
 }
 
@@ -88,31 +228,38 @@ function lookup(id, key) {
 
 export function t(key, params) {
   const id = lang.value;
+  void dictTick.value;
   let v = lookup(id, key);
-  if (v == null) v = lookup("en", key);
+  let resolvedId = id;
+  if (v == null && id !== "en") {
+    v = lookup("en", key);
+    resolvedId = "en";
+  }
+  if (v == null && id !== DEFAULT_LANG) {
+    v = lookup(DEFAULT_LANG, key);
+    resolvedId = DEFAULT_LANG;
+  }
   if (v == null) return key;
   if (typeof v === "object") {
     const n = params?.count;
-    v = v[pluralCategory(id, n)] ?? v.other ?? v.many ?? v.one ?? "";
+    v = v[pluralCategory(resolvedId, n)] ?? v.other ?? v.many ?? v.one ?? "";
   }
   if (typeof v === "function") return v(params ?? {});
   if (!params) return v;
   return v.replace(/\{(\w+)\}/g, (m, name) => (params[name] != null ? String(params[name]) : m));
 }
 
-// Has the key a translation in the language (tests / optional copy).
 export function hasKey(key, id = lang.value) {
   return lookup(id, key) != null;
 }
 
-// Locale-aware number formatting (grouping, decimals).
 export function fmtNumber(n, opts) {
   return Number(n).toLocaleString(locale(), opts);
 }
 
-// Inline bilingual helper for feature views (reads lang.value signal reactively).
-export function L(en, ru) {
-  return lang.value === "ru" ? ru : en;
+// Fallback bilingual helper (legacy compatibility; all portal UI uses t()).
+export function L(enText, ruText) {
+  return lang.value === "ru" ? ruText : enText;
 }
 
 export const DICTIONARIES = DICTS;

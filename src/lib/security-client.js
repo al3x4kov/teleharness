@@ -1,7 +1,7 @@
 // FEAT-20.5: клиентский модуль безопасности портала (песочница, сеть, запросы,
 // защищённые файлы, журнал, самопроверка, проверка Codex, SSE-сигналы).
 import { signal } from "@preact/signals";
-import { L, locale } from "./i18n.js";
+import { t } from "./i18n.js";
 
 const BASE = "/teleharness/api";
 
@@ -11,25 +11,25 @@ export const securityTick = signal(0);
 export const securityLastAlert = signal(null);
 
 export const NETWORK_MODE_LABELS = {
-  get none() { return L("Disabled", "Отключена"); },
-  get registries() { return L("Package registries & GitHub", "Реестры пакетов и GitHub"); },
-  get custom() { return L("Allowlist only", "Только список"); },
-  get internet() { return L("Internet", "Интернет"); },
+  get none() { return t("secClient.netMode.none"); },
+  get registries() { return t("secClient.netMode.registries"); },
+  get custom() { return t("secClient.netMode.custom"); },
+  get internet() { return t("secClient.netMode.internet"); },
 };
 
 export const NETWORK_MODE_HINTS = {
-  get none() { return L("Commands run without network access.", "Команды выполняются без доступа к сети."); },
-  get registries() { return L("npm, PyPI, and GitHub are allowed (plus added domains). All other addresses are blocked.", "Доступны npm, PyPI и GitHub (плюс добавленные домены). Остальные адреса заблокированы."); },
-  get custom() { return L("Only domains from the list below are allowed.", "Доступны только домены из списка ниже."); },
-  get internet() { return L("Internet access is open; internal addresses (127.0.0.1, local network, metadata) remain blocked.", "Доступ в интернет открыт; внутренние адреса (127.0.0.1, локальная сеть, метаданные) всё равно заблокированы."); },
+  get none() { return t("secClient.netHint.none"); },
+  get registries() { return t("secClient.netHint.registries"); },
+  get custom() { return t("secClient.netHint.custom"); },
+  get internet() { return t("secClient.netHint.internet"); },
 };
 
 export const EGRESS_REASON_LABELS = {
-  get "not-in-list"() { return L("Domain is not in the allowlist", "Домен не входит в разрешённый список"); },
-  get "mode-none"() { return L("Network is disabled for your account", "Сеть отключена для вашей учётной записи"); },
-  get "internal-ip"() { return L("Internal and local addresses are always blocked", "Внутренние и локальные адреса всегда запрещены"); },
-  get "bad-host"() { return L("Invalid host address", "Некорректный адрес хоста"); },
-  get "dns-error"() { return L("Failed to resolve domain IP address", "Не удалось определить IP-адрес домена"); },
+  get "not-in-list"() { return t("secClient.egress.notInList"); },
+  get "mode-none"() { return t("secClient.egress.modeNone"); },
+  get "internal-ip"() { return t("secClient.egress.internalIp"); },
+  get "bad-host"() { return t("secClient.egress.badHost"); },
+  get "dns-error"() { return t("secClient.egress.dnsError"); },
 };
 
 const DOMAIN_LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
@@ -37,31 +37,31 @@ const IPV4_RE = /^\d{1,3}(?:\.\d{1,3}){3}$/;
 
 export function validateDomainClient(raw, { allowWildcard = true } = {}) {
   const s = String(raw ?? "").trim().toLowerCase();
-  if (!s) return { ok: false, error: L("Enter a domain, e.g. api.github.com", "Введите домен, например api.github.com") };
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) return { ok: false, error: L("Enter only the domain, without http:// or https://", "Укажите только домен, без http:// или https://") };
+  if (!s) return { ok: false, error: t("secClient.domain.empty") };
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) return { ok: false, error: t("secClient.domain.scheme") };
   if (s.includes("/") || s.includes("?") || s.includes("#") || s.includes("@") || /\s/.test(s)) {
-    return { ok: false, error: L("Enter only the domain name, without path or spaces", "Укажите только имя домена, без пути и пробелов") };
+    return { ok: false, error: t("secClient.domain.pathOrSpaces") };
   }
-  if (s.includes(":")) return { ok: false, error: L("Do not include a port or IPv6 address", "Не указывайте порт или IPv6-адрес") };
-  if (s === "*" || s === "*.*") return { ok: false, error: L('Wildcard "*" is not allowed — enter a specific domain', "Шаблон «*» запрещён — укажите конкретный домен") };
+  if (s.includes(":")) return { ok: false, error: t("secClient.domain.portOrIpv6") };
+  if (s === "*" || s === "*.*") return { ok: false, error: t("secClient.domain.starAll") };
   let host = s;
   let wildcard = false;
   if (host.startsWith("*.")) {
-    if (!allowWildcard) return { ok: false, error: L("Wildcard *. is not allowed in this field", "Подстановочный шаблон *. запрещён в этом поле") };
+    if (!allowWildcard) return { ok: false, error: t("secClient.domain.wildcardForbidden") };
     wildcard = true;
     host = host.slice(2);
   } else if (host.includes("*")) {
-    return { ok: false, error: L("Wildcard is only allowed in the form *.example.com", "Подстановка разрешена только в виде *.example.com") };
+    return { ok: false, error: t("secClient.domain.wildcardFormat") };
   }
   if (host.endsWith(".")) host = host.slice(0, -1);
   if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) {
-    return { ok: false, error: L("Local and internal hostnames are not allowed", "Локальные и внутренние имена запрещены") };
+    return { ok: false, error: t("secClient.domain.local") };
   }
-  if (IPV4_RE.test(host)) return { ok: false, error: L("Enter a domain name, not an IP address", "Укажите доменное имя, а не IP-адрес") };
+  if (IPV4_RE.test(host)) return { ok: false, error: t("secClient.domain.ipv4") };
   const labels = host.split(".");
-  if (labels.length < 2 || host.length > 253) return { ok: false, error: L("Invalid domain name", "Некорректное доменное имя") };
+  if (labels.length < 2 || host.length > 253) return { ok: false, error: t("secClient.domain.invalid") };
   for (const l of labels) {
-    if (!DOMAIN_LABEL_RE.test(l)) return { ok: false, error: L("Only Latin letters, digits, hyphens, and dots are allowed", "Допустимы только латинские буквы, цифры, дефис и точки") };
+    if (!DOMAIN_LABEL_RE.test(l)) return { ok: false, error: t("secClient.domain.chars") };
   }
   return { ok: true, normalized: wildcard ? `*.${host}` : host };
 }
@@ -80,8 +80,8 @@ export function parseSecurityToolOutput(text) {
       reason,
       host,
       requestable,
-      title: L(`Access to ${host} blocked`, `Доступ к ${host} заблокирован`),
-      detail: EGRESS_REASON_LABELS[reason] || L("Request blocked by network policy.", "Запрос заблокирован политикой сети."),
+      title: t("secClient.parse.egressTitle", { host }),
+      detail: EGRESS_REASON_LABELS[reason] || t("secClient.parse.egressDefault"),
     };
   }
 
@@ -92,50 +92,50 @@ export function parseSecurityToolOutput(text) {
       return {
         kind: "sandbox_limit",
         code,
-        title: L("Command timed out", "Команда остановлена по таймауту"),
-        detail: L("Execution time expired — the sandbox container was stopped.", "Время выполнения истекло — контейнер песочницы остановлен."),
+        title: t("secClient.parse.timeoutTitle"),
+        detail: t("secClient.parse.timeoutDetail"),
       };
     }
     return {
       kind: "sandbox_failed",
       code,
-      title: L("Sandbox failed to start — command did not run", "Песочница не запустилась — команда не выполнена"),
-      detail: L(`Code: ${code}. Command did not run on the server. Contact your administrator.`, `Код: ${code}. Команда не запускалась на сервере. Сообщите администратору.`),
+      title: t("secClient.parse.sandboxFailedTitle"),
+      detail: t("secClient.parse.sandboxFailedDetail", { code }),
     };
   }
 
   if (/teleharness-security:\s*codex_builtin_shell_attempted/i.test(s)) {
     return {
       kind: "codex_builtin_shell",
-      title: L("Sandbox bypass attempt blocked", "Попытка обхода песочницы заблокирована"),
-      detail: L("Built-in Codex shell is disabled; commands run only through the sandbox.", "Встроенный shell Codex отключён; команды выполняются только через песочницу."),
+      title: t("secClient.parse.codexShellTitle"),
+      detail: t("secClient.parse.codexShellDetail"),
     };
   }
 
   if (/\.teleharness-pending|защищённый файл|protected memory/i.test(s)) {
     return {
       kind: "memory_pending",
-      title: L("Protected file edit awaiting approval", "Правка защищённого файла ждёт решения"),
-      detail: L("Open Settings → Security to review and apply or reject the change.", "Откройте «Настройки → Безопасность», чтобы просмотреть и применить или отклонить изменение."),
+      title: t("secClient.parse.memoryPendingTitle"),
+      detail: t("secClient.parse.memoryPendingDetail"),
     };
   }
 
   // Known sandbox capability limits (best-effort explanation on command errors)
   const lower = s.toLowerCase();
   if (/cannot connect to the docker daemon|docker:\s*not found|docker\.sock/.test(lower)) {
-    return { kind: "sandbox_limit", code: "docker", title: L("Sandbox limit: Docker", "Ограничение песочницы: Docker"), detail: L("Running containers inside the sandbox is disabled.", "Запуск контейнеров внутри песочницы отключён.") };
+    return { kind: "sandbox_limit", code: "docker", title: t("secClient.limit.dockerTitle"), detail: t("secClient.limit.dockerDetail") };
   }
   if (/sudo:\s*(not found|effective uid|a terminal is required|no new privileges)/.test(lower)) {
-    return { kind: "sandbox_limit", code: "sudo", title: L("Sandbox limit: sudo", "Ограничение песочницы: sudo"), detail: L("Superuser privileges are not available in the sandbox.", "Права суперпользователя недоступны в песочнице.") };
+    return { kind: "sandbox_limit", code: "sudo", title: t("secClient.limit.sudoTitle"), detail: t("secClient.limit.sudoDetail") };
   }
   if (/systemctl.*(not found|system has not been booted|failed to connect to bus)/.test(lower)) {
-    return { kind: "sandbox_limit", code: "systemctl", title: L("Sandbox limit: systemd", "Ограничение песочницы: systemd"), detail: L("Managing server services is not available from the sandbox.", "Управление службами сервера недоступно из песочницы.") };
+    return { kind: "sandbox_limit", code: "systemctl", title: t("secClient.limit.systemdTitle"), detail: t("secClient.limit.systemdDetail") };
   }
   if (/apt-get|apt:\s*not found|could not open lock file \/var\/lib\/dpkg/.test(lower)) {
-    return { kind: "sandbox_limit", code: "apt", title: L("Sandbox limit: system packages", "Ограничение песочницы: системные пакеты"), detail: L("Installing system packages is disabled. Use a local environment (.venv, node_modules).", "Установка системных пакетов отключена. Используйте локальное окружение (.venv, node_modules).") };
+    return { kind: "sandbox_limit", code: "apt", title: t("secClient.limit.aptTitle"), detail: t("secClient.limit.aptDetail") };
   }
   if (/playwright.*executable doesn't exist|chromium.*not found|failed to launch the browser/.test(lower)) {
-    return { kind: "sandbox_limit", code: "browser", title: L("Sandbox limit: browser", "Ограничение песочницы: браузер"), detail: L("Local browser and Playwright are unavailable inside the container sandbox.", "Локальный браузер и Playwright недоступны внутри контейнерной песочницы.") };
+    return { kind: "sandbox_limit", code: "browser", title: t("secClient.limit.browserTitle"), detail: t("secClient.limit.browserDetail") };
   }
   return null;
 }
@@ -297,7 +297,7 @@ export function onSecurityEvent(type, props = {}, { onNotice } = {}) {
     if (props.message && typeof onNotice === "function") onNotice(props.message, 10_000);
   }
   if (type === "teleharness.security.pending" && props.action === "staged" && typeof onNotice === "function") {
-    onNotice(L(`Edit to protected file ${props.relPath || ""} is awaiting approval in Settings → Security.`, `Правка защищённого файла ${props.relPath || ""} ждёт решения в «Настройки → Безопасность».`), 10_000);
+    onNotice(t("secClient.pendingStaged", { relPath: props.relPath || "" }), 10_000);
   }
   return true;
 }

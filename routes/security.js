@@ -50,8 +50,9 @@ export async function handleInternalEgress(req, res, url, { security, sendJson, 
 }
 
 export function securityRoutes(deps) {
-  const { sendJson, readJsonBody, security, getUser, setUserSecurity } = deps;
+  const { sendJson, readJsonBody, security, firewall = null, getUser, setUserSecurity } = deps;
   const sec = () => (typeof security === "function" ? security() : security);
+  const fw = () => (typeof firewall === "function" ? firewall() : firewall);
 
   return [
     // --- User / Tenant + Admin routes ---
@@ -391,6 +392,89 @@ export function securityRoutes(deps) {
           reason: body.enabled ? "Мои чаты переведены в песочницу" : "Мои чаты переведены вне песочницы",
         });
         sendJson(res, 200, { ok: true, adminSandbox: body.enabled });
+      },
+    },
+
+    // --- FEAT-22.2: Skill & MCP Security Firewall (строго admin-only -> 403 для тенантов) ---
+    {
+      method: "GET",
+      path: "/teleharness/api/security/firewall",
+      scope: "admin",
+      handler: ({ res, url }) => {
+        const f = fw();
+        if (!f) return sendJson(res, 503, { error: "Security Firewall не подключён" });
+        const force = url.searchParams.get("refresh") === "1";
+        sendJson(res, 200, f.scan({ force }));
+      },
+    },
+    {
+      method: "POST",
+      path: "/teleharness/api/security/firewall/scan",
+      scope: "admin",
+      handler: ({ res, user }) => {
+        const f = fw();
+        if (!f) return sendJson(res, 503, { error: "Security Firewall не подключён" });
+        sendJson(res, 200, f.scan({ force: true, actor: user }));
+      },
+    },
+    {
+      method: "POST",
+      path: "/teleharness/api/security/firewall/pin",
+      scope: "admin",
+      handler: async ({ req, res, user }) => {
+        const f = fw();
+        if (!f) return sendJson(res, 503, { error: "Security Firewall не подключён" });
+        const body = await readJsonBody(req, 16_384);
+        if (!body || typeof body !== "object") return sendJson(res, 400, { error: "Некорректное тело запроса" });
+        if (body.scope === "clean") {
+          const r = f.pinAllClean({ actor: user });
+          return sendJson(res, 200, r);
+        }
+        const r = f.pinItem({
+          kind: body.kind,
+          id: body.id,
+          acknowledgeCritical: body.acknowledgeCritical === true,
+          actor: user,
+        });
+        if (!r.ok) return sendJson(res, r.status || 400, r);
+        sendJson(res, 200, r);
+      },
+    },
+    {
+      method: "DELETE",
+      path: "/teleharness/api/security/firewall/pin",
+      scope: "admin",
+      handler: async ({ req, res, url, user }) => {
+        const f = fw();
+        if (!f) return sendJson(res, 503, { error: "Security Firewall не подключён" });
+        let kind = url.searchParams.get("kind");
+        let id = url.searchParams.get("id");
+        if (!kind || !id) {
+          const body = await readJsonBody(req, 4096).catch(() => null);
+          if (body && typeof body === "object") {
+            kind = kind || body.kind;
+            id = id || body.id;
+          }
+        }
+        const r = f.unpinItem({ kind, id, actor: user });
+        if (!r.ok) return sendJson(res, r.status || 400, r);
+        sendJson(res, 200, r);
+      },
+    },
+    {
+      method: "PUT",
+      path: "/teleharness/api/security/firewall/taint",
+      scope: "admin",
+      handler: async ({ req, res, user }) => {
+        const f = fw();
+        if (!f) return sendJson(res, 503, { error: "Security Firewall не подключён" });
+        const body = await readJsonBody(req, 4096);
+        if (!body || typeof body.enabled !== "boolean") {
+          return sendJson(res, 400, { error: "Ожидается boolean enabled" });
+        }
+        const r = f.setTaintPolicy(body.enabled, { actor: user });
+        if (!r.ok) return sendJson(res, r.status || 400, r);
+        sendJson(res, 200, r);
       },
     },
   ];

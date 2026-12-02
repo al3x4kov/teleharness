@@ -157,7 +157,19 @@ export const api = {
   attentionAwayAck: (until) => json("POST", "/attention/away-ack", until ? { until } : {}),
   getPushPrefs: () => json("GET", "/me/push-prefs"),
   setPushPrefs: (prefs) => json("PUT", "/me/push-prefs", prefs),
-  temporalProjects: () => json("GET", "/temporal/projects"), // BUG-251
+  temporalProjects: ({ refresh } = {}) => json("GET", "/temporal/projects" + (refresh ? "?refresh=1" : "")), // BUG-251 / FEAT-23.1
+  workspaces: ({ refresh } = {}) => json("GET", "/workspaces" + (refresh ? "?refresh=1" : "")),
+  workspacesConfig: () => json("GET", "/workspaces/config"),
+  workspacesSaveConfig: (roots) => json("PUT", "/workspaces/config", { roots }),
+  workspaceAddPin: (directory) => json("POST", "/workspaces/pins", { directory }),
+  workspaceRemovePin: (directory) => json("DELETE", "/workspaces/pins?directory=" + encodeURIComponent(String(directory ?? ""))),
+  workspaceBrowse: (dirPath, { hidden } = {}) => {
+    const q = new URLSearchParams();
+    if (dirPath) q.set("path", dirPath);
+    if (hidden) q.set("hidden", "1");
+    const s = q.toString();
+    return json("GET", "/workspaces/browse" + (s ? "?" + s : ""));
+  },
   temporalCapabilities: () => json("GET", "/temporal/capabilities"),
   temporalDefinitions: () => json("GET", "/temporal/definitions"),
   temporalDefinition: (id) => json("GET", "/temporal/definitions/" + idPath(id)),
@@ -418,7 +430,16 @@ export const api = {
     if (drift) q.set("drift", "1");
     return json("GET", `/specs?${q}`);
   },
-  specsOverview: ({ refresh = false } = {}) => json("GET", refresh ? "/specs/overview?refresh=1" : "/specs/overview"),
+  specsOverview: ({ refresh = false, q = "", project = "", kind = "", status = "" } = {}) => {
+    const sp = new URLSearchParams();
+    if (refresh) sp.set("refresh", "1");
+    if (q) sp.set("q", String(q));
+    if (project) sp.set("project", String(project));
+    if (kind) sp.set("kind", String(kind));
+    if (status) sp.set("status", String(status));
+    const qs = sp.toString();
+    return json("GET", qs ? `/specs/overview?${qs}` : "/specs/overview");
+  },
   specChange: (id, directory, { archived = false } = {}) => {
     const q = new URLSearchParams({ directory: String(directory ?? "") });
     if (archived) q.set("archived", "1");
@@ -435,12 +456,30 @@ export const api = {
   // FEAT-18.6: «Продолжать автоматически при лимите» — {on, order:[{providerID, modelID}]}
   getAutoRelay: () => json("GET", "/me/auto-relay"),
   setAutoRelay: (value) => json("PUT", "/me/auto-relay", value),
-  // FEAT-18.8: git of a chat folder (?sid=) or a project (?directory=) — design.md «API».
+  // FEAT-18.8 + FEAT-23.2: git of a chat folder (?sid=) or a project (?directory=).
   gitStatus: (where) => json("GET", `/git/status${gitQuery(where)}`),
   gitDiff: (where, file, { full = false } = {}) => json("GET", `/git/diff${gitQuery(where, { file, ...(full ? { full: "1" } : {}) })}`),
   gitCommit: (where, files, message) => json("POST", `/git/commit${gitQuery(where)}`, { files, message }),
   gitPush: (where) => json("POST", `/git/push${gitQuery(where)}`, {}),
+  gitBranches: (where) => json("GET", `/git/branches${gitQuery(where)}`),
+  gitFetch: (where) => json("POST", `/git/fetch${gitQuery(where)}`, {}),
+  gitSwitch: (where, { branch, create = false, from = null } = {}) =>
+    json("POST", `/git/switch${gitQuery(where)}`, { branch, create: Boolean(create), ...(from ? { from } : {}) }),
   gitSuggest: (where, files) => json("POST", `/git/suggest-message${gitQuery(where)}`, { files, lang: lang.value, ...(where?.sid ? { sid: where.sid } : {}) }),
+  devServices: ({ directory = "", refresh = false } = {}) => {
+    const sp = new URLSearchParams();
+    if (directory) sp.set("directory", String(directory));
+    if (refresh) sp.set("refresh", "1");
+    const qs = sp.toString();
+    return json("GET", qs ? `/dev-services?${qs}` : "/dev-services");
+  },
+  devServicesContext: ({ directory = "", refresh = false } = {}) => {
+    const sp = new URLSearchParams();
+    if (directory) sp.set("directory", String(directory));
+    if (refresh) sp.set("refresh", "1");
+    const qs = sp.toString();
+    return json("GET", qs ? `/dev-services/context?${qs}` : "/dev-services/context");
+  },
   getGitSettings: () => json("GET", "/me/git"),
   setGitSettings: (value) => json("PUT", "/me/git", value),
   getPins: () => json("GET", "/me/pins"),
@@ -576,6 +615,16 @@ export const api = {
   deleteMcpProfile: (id) => json("DELETE", `/mcp/control/profiles/${encodeURIComponent(id)}`),
   getMcpBackups: () => json("GET", "/mcp/control/backups"),
   restoreMcpBackup: (id) => json("POST", `/mcp/control/backups/${encodeURIComponent(id)}/restore`, {}),
+
+  // ---- Skill & MCP Security Firewall (admin-only) ----
+  getFirewallState: (refresh = false) => json("GET", `/security/firewall${refresh ? "?refresh=1" : ""}`),
+  scanFirewall: () => json("POST", "/security/firewall/scan", {}),
+  pinFirewallItem: (payload) => json("POST", "/security/firewall/pin", payload),
+  unpinFirewallItem: ({ kind, id }) => {
+    const q = new URLSearchParams({ kind: String(kind || ""), id: String(id || "") });
+    return json("DELETE", `/security/firewall/pin?${q}`);
+  },
+  setFirewallTaint: (enabled) => json("PUT", "/security/firewall/taint", { enabled: Boolean(enabled) }),
 
   // ---- FEAT-21.3 Telegram Attention Bridge (admin-only) ----
   telegramStatus: () => json("GET", "/telegram/status"),

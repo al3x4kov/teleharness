@@ -1,9 +1,11 @@
 // FEAT-21.2: Cross-CLI MCP Control Plane (admin-only UI в Настройки → MCP).
-// Профили Working Sets, бюджет токенов, 4 CLI-адаптера (Claude/Codex/OpenCode/ACP),
-// детектор дрейфа + выравнивание, write-only секреты, Live Health probe, diff-превью и снимки/откат.
+// FEAT-22.2: Встроенная вкладка «Firewall» (#/settings/mcp?tab=firewall), статус-бейджи на серверах
+// и блокировка рискованного синка с явным override.
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../../lib/api.js";
-import { L } from "../../lib/i18n.js";
+import { t } from "../../lib/i18n.js";
+import { navigate, parseQuery } from "../../lib/router.js";
+import FirewallPanel, { integrityMeta, riskMeta } from "./FirewallPanel.jsx";
 import "./mcp-control.css";
 
 const CLI_SHORT = {
@@ -13,10 +15,19 @@ const CLI_SHORT = {
   acp: "ACP",
 };
 
+function readInitialTab() {
+  try {
+    const q = parseQuery();
+    return q?.tab === "firewall" ? "firewall" : "servers";
+  } catch {
+    return "servers";
+  }
+}
+
 export function fmtTokens(n) {
   const num = Number(n || 0);
-  if (num >= 1000) return L(`~${(num / 1000).toFixed(1)}k tok.`, `~${(num / 1000).toFixed(1)}k ток.`);
-  return L(`~${num} tok.`, `~${num} ток.`);
+  if (num >= 1000) return t("mcpCtrl.tokensK", { n: (num / 1000).toFixed(1) });
+  return t("mcpCtrl.tokens", { n: num });
 }
 
 function kvEntriesFromMasked(maskedMap = {}) {
@@ -44,7 +55,9 @@ function buildWriteKv(rows) {
 }
 
 export default function McpControlPlane() {
+  const [activeTab, setActiveTab] = useState(readInitialTab);
   const [state, setState] = useState(null);
+  const [fwSummary, setFwSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
@@ -54,7 +67,7 @@ export default function McpControlPlane() {
   const [expandedTools, setExpandedTools] = useState({});
 
   // Sync preview modal
-  const [syncDraft, setSyncDraft] = useState(null); // { request, plan, title, applying, conflict, createMissing }
+  const [syncDraft, setSyncDraft] = useState(null); // { request, plan, title, applying, conflict, createMissing, allowRiskyOverride, firewallError }
 
   // Server editor / wizard modal
   const [editor, setEditor] = useState(null); // { isNew, name, transport, command, argsText, url, envRows, headerRows, targetClis, probeRes, probing }
@@ -62,14 +75,30 @@ export default function McpControlPlane() {
   // Backups modal
   const [backupsModal, setBackupsModal] = useState(null); // { list, loading, restoringId, error }
 
+  const switchTab = (nextTab) => {
+    setActiveTab(nextTab);
+    try {
+      const target = nextTab === "firewall" ? "/settings/mcp?tab=firewall" : "/settings/mcp";
+      navigate(target, { replace: true });
+    } catch {}
+  };
+
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const onHash = () => setActiveTab(readInitialTab());
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
   const loadState = async () => {
     setLoading(true);
     setError(null);
     try {
       const data = await api.getMcpControlState();
       setState(data);
+      if (data?.firewall?.counts) setFwSummary(data.firewall.counts);
     } catch (err) {
-      setError(err?.message || L("Failed to load MCP control plane.", "Не удалось загрузить панель управления MCP."));
+      setError(err?.message || t("mcpCtrl.errLoad"));
     } finally {
       setLoading(false);
     }
@@ -84,41 +113,66 @@ export default function McpControlPlane() {
     const reqWithFlag = { ...request, createMissing };
     try {
       const plan = await api.planMcpSync(reqWithFlag);
-      setSyncDraft({ request: reqWithFlag, plan, title, applying: false, conflict: null, createMissing });
+      setSyncDraft({
+        request: reqWithFlag,
+        plan,
+        title,
+        applying: false,
+        conflict: null,
+        createMissing,
+        allowRiskyOverride: false,
+        firewallError: null,
+      });
     } catch (err) {
-      setNotice({ tone: "danger", text: err?.message || L("Failed to build change plan.", "Не удалось построить план изменений.") });
+      setNotice({ tone: "danger", text: err?.message || t("mcpCtrl.errPlan") });
     }
   };
 
   const confirmApply = async () => {
     if (!syncDraft) return;
-    setSyncDraft((d) => (d ? { ...d, applying: true, conflict: null } : d));
+    setSyncDraft((d) => (d ? { ...d, applying: true, conflict: null, firewallError: null } : d));
     try {
       const res = await api.applyMcpSync({
         ...syncDraft.request,
         expectedFileHashes: syncDraft.plan.fileHashes,
+        allowRiskyOverride: Boolean(syncDraft.allowRiskyOverride),
       });
-      if (res?.state) setState(res.state);
-      else await loadState();
+      if (res?.state) {
+        setState(res.state);
+        if (res.state?.firewall?.counts) setFwSummary(res.state.firewall.counts);
+      } else {
+        await loadState();
+      }
       setSyncDraft(null);
       const writtenLabels = (res.written || []).map((c) => CLI_SHORT[c] || c).join(", ");
       setNotice({
         tone: "ok",
         text: writtenLabels
-          ? L(
-              `Sync completed (${writtenLabels}). Rollback snapshot: ${res.backupId || "created"}.`,
-              `Синк выполнен (${writtenLabels}). Снимок для отката: ${res.backupId || "создан"}.`,
-            )
-          : L("No changes needed to be written.", "Изменений для записи не потребовалось."),
+          ? t("mcpCtrl.syncDone", {
+              clis: writtenLabels,
+              backup: res.backupId || t("mcpCtrl.backupCreated"),
+            })
+          : t("mcpCtrl.syncNoChanges"),
       });
     } catch (err) {
       if (err?.status === 409) {
-        setSyncDraft((d) => (d ? { ...d, applying: false, conflict: err?.message || L("Config modified on disk", "Конфиг изменён на диске") } : d));
+        setSyncDraft((d) => (d ? { ...d, applying: false, conflict: err?.message || t("mcpCtrl.conflictDisk") } : d));
+      } else if (err?.status === 422 && err?.body?.code === "firewall_blocked") {
+        setSyncDraft((d) =>
+          d
+            ? {
+                ...d,
+                applying: false,
+                firewallError: err?.body?.error || t("firewall.syncBlockedMsg"),
+                plan: err?.body?.security ? { ...d.plan, security: err.body.security } : d.plan,
+              }
+            : d,
+        );
       } else {
         setSyncDraft(null);
         setNotice({
           tone: "danger",
-          text: err?.message || L("Sync cancelled — all files restored to their original state.", "Синк отменён — все файлы возвращены в исходное состояние."),
+          text: err?.message || t("mcpCtrl.syncCancelled"),
         });
         await loadState();
       }
@@ -144,7 +198,10 @@ export default function McpControlPlane() {
         return { ...prev, servers };
       });
     } catch (err) {
-      setNotice({ tone: "danger", text: L(`Probe failed for ${serverName}: ${err?.message || "error"}`, `Ошибка проверки ${serverName}: ${err?.message || "сбой"}`) });
+      setNotice({
+        tone: "danger",
+        text: t("mcpCtrl.probeFailed", { name: serverName, msg: err?.message || t("mcpCtrl.probeFailure") }),
+      });
     } finally {
       setProbing((p) => ({ ...p, [serverName]: false }));
     }
@@ -195,7 +252,7 @@ export default function McpControlPlane() {
       const res = await api.probeMcpServer({ server: buildEditorServerPayload(editor) });
       setEditor((e) => (e ? { ...e, probing: false, probeRes: res } : e));
     } catch (err) {
-      setEditor((e) => (e ? { ...e, probing: false, err: err?.message || L("Probe error", "Ошибка проверки") } : e));
+      setEditor((e) => (e ? { ...e, probing: false, err: err?.message || t("mcpCtrl.probeErr") } : e));
     }
   };
 
@@ -203,7 +260,7 @@ export default function McpControlPlane() {
     if (!editor) return;
     const srv = buildEditorServerPayload(editor);
     if (!srv.name) {
-      setEditor((e) => ({ ...e, err: L("Specify MCP server name", "Укажите имя MCP-сервера") }));
+      setEditor((e) => ({ ...e, err: t("mcpCtrl.errNameRequired") }));
       return;
     }
     const targetClis = editor.targetClis;
@@ -211,7 +268,7 @@ export default function McpControlPlane() {
     setEditor(null);
     await openPlanPreview(
       { mode: "upsert", server: srv, targetClis, reason: `upsert:${srv.name}` },
-      L(`Save MCP “${srv.name}”`, `Сохранить MCP «${srv.name}»`),
+      t("mcpCtrl.saveTitle", { name: srv.name }),
       createMissing,
     );
   };
@@ -222,7 +279,7 @@ export default function McpControlPlane() {
       const data = await api.getMcpBackups();
       setBackupsModal({ list: data.backups || [], loading: false, restoringId: null, error: null });
     } catch (err) {
-      setBackupsModal({ list: [], loading: false, restoringId: null, error: err?.message || L("Failed to load snapshots", "Не удалось загрузить снимки") });
+      setBackupsModal({ list: [], loading: false, restoringId: null, error: err?.message || t("mcpCtrl.errLoadBackups") });
     }
   };
 
@@ -233,25 +290,75 @@ export default function McpControlPlane() {
       if (res?.state) setState(res.state);
       else await loadState();
       setBackupsModal(null);
-      setNotice({ tone: "ok", text: L(`Snapshot ${id} restored (${(res.restored || []).join(", ")}).`, `Снимок ${id} восстановлен (${(res.restored || []).join(", ")}).`) });
+      setNotice({ tone: "ok", text: t("mcpCtrl.restoredOk", { id, list: (res.restored || []).join(", ") }) });
     } catch (err) {
-      setBackupsModal((m) => (m ? { ...m, restoringId: null, error: err?.message || L("Restore failed", "Ошибка отката") } : m));
+      setBackupsModal((m) => (m ? { ...m, restoringId: null, error: err?.message || t("mcpCtrl.errRestore") } : m));
     }
   };
 
+  const fwCounts = fwSummary || state?.firewall?.counts || null;
+  const fwIssues = fwCounts ? (fwCounts.drifted || 0) + (fwCounts.critical || 0) + (fwCounts.high || 0) : 0;
+
+  const tabsBar = (
+    <div class="mcpc-tabs" role="tablist" aria-label={t("firewall.tabsAria")} data-testid="mcp-firewall-tabs">
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeTab === "servers" ? "true" : "false"}
+        class={"mcpc-tab" + (activeTab === "servers" ? " is-active" : "")}
+        onClick={() => switchTab("servers")}
+        data-testid="mcp-tab-servers"
+      >
+        {t("firewall.tabServers")}
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeTab === "firewall" ? "true" : "false"}
+        class={"mcpc-tab" + (activeTab === "firewall" ? " is-active" : "")}
+        onClick={() => switchTab("firewall")}
+        data-testid="mcp-tab-firewall"
+      >
+        <span>{t("firewall.tabFirewall")}</span>
+        {fwIssues > 0 && (
+          <span class="mcpc-tab-badge" data-testid="mcp-tab-firewall-badge">{fwIssues}</span>
+        )}
+      </button>
+    </div>
+  );
+
+  if (activeTab === "firewall") {
+    return (
+      <div class="mcpc" data-testid="mcp-control-plane">
+        {tabsBar}
+        <FirewallPanel
+          onStateChange={(fw) => {
+            if (fw?.counts) setFwSummary(fw.counts);
+          }}
+        />
+      </div>
+    );
+  }
+
   if (loading && !state) {
     return (
-      <div class="mcpc-card" role="status">
-        {L("Loading MCP control plane…", "Загрузка панели управления MCP…")}
+      <div class="mcpc" data-testid="mcp-control-loading">
+        {tabsBar}
+        <div class="mcpc-card" role="status">
+          {t("mcpCtrl.loading")}
+        </div>
       </div>
     );
   }
 
   if (error && !state) {
     return (
-      <div class="mcpc-banner is-danger" role="alert">
-        <span>✕ {error}</span>
-        <button class="mcpc-btn is-sm" type="button" onClick={loadState}>{L("Retry", "Повторить")}</button>
+      <div class="mcpc" data-testid="mcp-control-error">
+        {tabsBar}
+        <div class="mcpc-banner is-danger" role="alert">
+          <span>✕ {error}</span>
+          <button class="mcpc-btn is-sm" type="button" onClick={loadState}>{t("mcpCtrl.retry")}</button>
+        </div>
       </div>
     );
   }
@@ -262,25 +369,26 @@ export default function McpControlPlane() {
 
   return (
     <div class="mcpc" data-testid="mcp-control-plane">
+      {tabsBar}
       {/* Шапка + Профили + Бюджет токенов */}
-      <section class="mcpc-card" aria-label={L("MCP control and token budget", "Управление MCP и бюджет токенов")}>
+      <section class="mcpc-card" aria-label={t("mcpCtrl.ariaHeader")}>
         <div class="mcpc-head">
           <div>
-            <h2 class="mcpc-title">{L("MCP Control (Cross-CLI)", "Управление MCP (Cross-CLI)")}</h2>
+            <h2 class="mcpc-title">{t("mcpCtrl.title")}</h2>
             <div class="mcpc-sub">
-              {L("Unified panel for Claude Code, Codex, OpenCode, and ACP", "Единая панель для Claude Code, Codex, OpenCode и ACP")}
-              {state.driftCount > 0 ? L(` · ⚠ Drift: ${state.driftCount}`, ` · ⚠ Дрейф: ${state.driftCount}`) : L(" · ✓ Synced", " · ✓ Синхронизировано")}
+              {t("mcpCtrl.subtitle")}
+              {state.driftCount > 0 ? t("mcpCtrl.driftCount", { count: state.driftCount }) : t("mcpCtrl.synced")}
             </div>
           </div>
           <div class="mcpc-actions">
             <button class="mcpc-btn is-primary" type="button" onClick={() => openEditorFor(null)}>
-              {L("+ Add MCP", "+ Добавить MCP")}
+              {t("mcpCtrl.addMcp")}
             </button>
             <button class="mcpc-btn" type="button" onClick={openBackups}>
-              {L("Snapshots", "Снимки")} ({state.backupsCount || 0})
+              {t("mcpCtrl.snapshots")} ({state.backupsCount || 0})
             </button>
             <button class="mcpc-btn" type="button" onClick={loadState} disabled={loading}>
-              {L("Refresh", "Обновить")}
+              {t("mcpCtrl.refresh")}
             </button>
           </div>
         </div>
@@ -289,11 +397,11 @@ export default function McpControlPlane() {
         <div class="mcpc-budget" style="margin-top:12px">
           <div class="mcpc-budget-top">
             <span>
-              {L(`Context budget (${budget.activeServerCount || 0} active MCP)`, `Бюджет контекста (${budget.activeServerCount || 0} активных MCP)`)}
+              {t("mcpCtrl.budgetLabel", { count: budget.activeServerCount || 0 })}
             </span>
             <span class={`mcpc-budget-val is-${budget.level}`} data-testid="mcp-budget-value">
               {budget.level === "danger" ? "✕ " : budget.level === "warn" ? "⚠ " : "✓ "}
-              {fmtTokens(budget.totalTokens)} / {(budget.warnThreshold / 1000).toFixed(0)}k {L("threshold", "порог")}
+              {fmtTokens(budget.totalTokens)} / {(budget.warnThreshold / 1000).toFixed(0)}k {t("mcpCtrl.threshold")}
             </span>
           </div>
           <div class="mcpc-bar" aria-hidden="true">
@@ -302,28 +410,28 @@ export default function McpControlPlane() {
           {budget.level === "danger" && (
             <div class="mcpc-banner is-danger" role="alert">
               <span>
-                {L("✕ Active MCP servers use ", "✕ Активные MCP занимают ")}{fmtTokens(budget.totalTokens)}{L(" (> 30k) — this reduces quality and hits limits faster.", " (> 30k) — это снижает качество и ускоряет лимит.")}
+                {t("mcpCtrl.budgetDanger", { tokens: fmtTokens(budget.totalTokens) })}
               </span>
               <button
                 class="mcpc-btn is-sm"
                 type="button"
-                onClick={() => openPlanPreview({ mode: "profile", profileId: "minimal" }, L("Profile “Minimal”", "Профиль «Минимальный»"))}
+                onClick={() => openPlanPreview({ mode: "profile", profileId: "minimal" }, t("mcpCtrl.profileMinimal"))}
               >
-                {L("Switch to Minimal", "Переключить на Минимальный")}
+                {t("mcpCtrl.switchMinimal")}
               </button>
             </div>
           )}
         </div>
 
         {/* Чипы профилей (Working Sets) */}
-        <div class="mcpc-profiles" style="margin-top:12px" role="group" aria-label={L("MCP profiles", "Профили MCP")}>
+        <div class="mcpc-profiles" style="margin-top:12px" role="group" aria-label={t("mcpCtrl.profilesAria")}>
           {(state.profiles || []).map((p) => (
             <button
               key={p.id}
               type="button"
               class={"mcpc-chip" + (state.activeProfileId === p.id ? " is-active" : "")}
               title={p.description || p.name}
-              onClick={() => openPlanPreview({ mode: "profile", profileId: p.id }, L(`Profile “${p.name}”`, `Профиль «${p.name}»`))}
+              onClick={() => openPlanPreview({ mode: "profile", profileId: p.id }, t("mcpCtrl.profileTitle", { name: p.name }))}
             >
               <span>{p.name}</span>
               <span style="opacity:.75">({(p.enabledServers || []).length})</span>
@@ -336,7 +444,7 @@ export default function McpControlPlane() {
       {notice && (
         <div class={`mcpc-banner is-${notice.tone}`} role="status">
           <span>{notice.text}</span>
-          <button class="mcpc-btn is-sm" type="button" onClick={() => setNotice(null)}>{L("Close", "Закрыть")}</button>
+          <button class="mcpc-btn is-sm" type="button" onClick={() => setNotice(null)}>{t("mcpCtrl.close")}</button>
         </div>
       )}
 
@@ -344,24 +452,24 @@ export default function McpControlPlane() {
       {brokenAdapters.map((a) => (
         <div key={a.cli} class="mcpc-banner is-danger" role="alert" data-testid={`mcp-broken-${a.cli}`}>
           <span>
-            ✕ <strong>{a.label}</strong>{L(`: Parse error (line ${a.line || 1}) — writing is locked. `, `: Ошибка разбора (строка ${a.line || 1}) — запись заблокирована. `)}{a.message}
+            ✕ <strong>{a.label}</strong>{t("mcpCtrl.parseErrLocked", { line: a.line || 1 })}{a.message}
           </span>
           <button class="mcpc-btn is-sm" type="button" onClick={openBackups}>
-            {L("Restore from snapshot", "Восстановить из снимка")}
+            {t("mcpCtrl.restoreFromSnap")}
           </button>
         </div>
       ))}
 
       {/* Статус 4 CLI-файлов */}
-      <section class="mcpc-card" aria-label={L("CLI configs on server", "Конфиги CLI на сервере")}>
+      <section class="mcpc-card" aria-label={t("mcpCtrl.cliConfigsAria")}>
         <div class="mcpc-adapters">
           {(state.cliOrder || []).map((cli) => {
             const a = state.adapters[cli];
             const statusText = a.status === "ok"
               ? `✓ ${a.serverCount} MCP`
               : a.status === "missing"
-                ? L("— Not configured", "— Не настроен")
-                : L(`✕ Error (line ${a.line || 1})`, `✕ Ошибка (стр. ${a.line || 1})`);
+                ? t("mcpCtrl.notConfigured")
+                : t("mcpCtrl.errLine", { line: a.line || 1 });
             return (
               <div key={cli} class={"mcpc-adapter" + (a.writeLocked ? " is-bad" : "")}>
                 <div class="mcpc-adapter-name">{a.label}</div>
@@ -373,21 +481,28 @@ export default function McpControlPlane() {
       </section>
 
       {/* Единый каталог серверов */}
-      <section class="mcpc-card" aria-label={L("MCP server catalog", "Каталог MCP-серверов")}>
+      <section class="mcpc-card" aria-label={t("mcpCtrl.catalogAria")}>
         <div class="mcpc-head" style="margin-bottom:10px">
           <div>
-            <h3 class="mcpc-title" style="font-size:15px">{L(`Servers in CLI configs (${(state.servers || []).length})`, `Серверы в конфигах CLI (${(state.servers || []).length})`)}</h3>
-            <div class="mcpc-sub">{L("Click a CLI to enable or disable a server (applied only after preview).", "Нажмите на CLI, чтобы включить или выключить сервер (применяется только после предпросмотра).")}</div>
+            <h3 class="mcpc-title" style="font-size:15px">{t("mcpCtrl.serversTitle", { count: (state.servers || []).length })}</h3>
+            <div class="mcpc-sub">{t("mcpCtrl.serversSub")}</div>
           </div>
         </div>
         {(state.servers || []).length === 0 ? (
-          <div class="mcpc-sub">{L("No MCP servers found in any CLI. Click “+ Add MCP”.", "MCP-серверы не найдены ни в одном CLI. Нажмите «+ Добавить MCP».")}</div>
+          <div class="mcpc-sub">{t("mcpCtrl.noServers")}</div>
         ) : (
           <div class="mcpc-server-list">
             {state.servers.map((srv) => {
               const firstPresentCli = (state.cliOrder || []).find((c) => srv.perCli?.[c]?.present);
               const probe = srv.lastProbe;
               const toolsOpen = Boolean(expandedTools[srv.name]);
+              const fwInfo = state.firewall?.mcpByName?.[srv.name] || null;
+              const fwRisk = fwInfo?.riskLevel || fwInfo?.risk || "clean";
+              const fwBadge = fwInfo
+                ? (fwRisk === "critical" || fwRisk === "high"
+                    ? riskMeta(fwRisk)
+                    : integrityMeta(fwInfo.integrity))
+                : null;
               return (
                 <article key={srv.name} class={"mcpc-srv" + (srv.drift ? " is-drift" : "")} data-testid={`mcp-srv-${srv.name}`}>
                   <div class="mcpc-srv-top">
@@ -395,12 +510,23 @@ export default function McpControlPlane() {
                       <span class="mcpc-srv-name">{srv.name}</span>
                       <span class="mcpc-badge">{srv.transport}</span>
                       <span class="mcpc-badge">{fmtTokens(srv.estimatedTokens)}</span>
-                      {srv.drift && <span class="mcpc-badge is-warn">{L("⚠ Drift", "⚠ Дрейф")}</span>}
+                      {srv.drift && <span class="mcpc-badge is-warn">{t("mcpCtrl.driftBadge")}</span>}
+                      {fwBadge && (
+                        <button
+                          type="button"
+                          class={`mcpc-badge mcpc-badge-btn is-${fwBadge.tone}`}
+                          title={t("firewall.openForServer")}
+                          onClick={() => switchTab("firewall")}
+                          data-testid={`mcp-srv-fw-${srv.name}`}
+                        >
+                          <span aria-hidden="true">{fwBadge.icon}</span> {fwBadge.label}
+                        </button>
+                      )}
                       {probe && (
                         <span class={"mcpc-badge " + (probe.ok ? "is-ok" : "is-bad")}>
                           {probe.ok
-                            ? L(`✓ ${probe.latencyMs} ms · ${probe.toolCount} tools`, `✓ ${probe.latencyMs} мс · ${probe.toolCount} инстр.`)
-                            : `✕ ${probe.code === "timeout" ? L("Timeout", "Таймаут") : probe.code === "enoent" ? L("Binary not found", "Нет бинарника") : L("Error", "Ошибка")}`}
+                            ? t("mcpCtrl.probeOkBadge", { ms: probe.latencyMs, count: probe.toolCount })
+                            : `✕ ${probe.code === "timeout" ? t("mcpCtrl.probeTimeout") : probe.code === "enoent" ? t("mcpCtrl.probeNoBin") : t("mcpCtrl.probeFailShort")}`}
                         </span>
                       )}
                     </div>
@@ -411,7 +537,7 @@ export default function McpControlPlane() {
                         disabled={Boolean(probing[srv.name])}
                         onClick={() => handleProbe(srv.name)}
                       >
-                        {probing[srv.name] ? L("Probing…", "Проверяю…") : L("Probe", "Проверить")}
+                        {probing[srv.name] ? t("mcpCtrl.probing") : t("mcpCtrl.probe")}
                       </button>
                       {srv.drift && firstPresentCli && (
                         <button
@@ -425,15 +551,15 @@ export default function McpControlPlane() {
                                 sourceCli: firstPresentCli,
                                 targetClis: (state.cliOrder || []).filter((c) => state.adapters[c]?.status === "ok" && c !== firstPresentCli),
                               },
-                              L(`Align “${srv.name}” to ${CLI_SHORT[firstPresentCli]}`, `Выровнять «${srv.name}» по ${CLI_SHORT[firstPresentCli]}`),
+                              t("mcpCtrl.alignTitle", { name: srv.name, cli: CLI_SHORT[firstPresentCli] }),
                             )
                           }
                         >
-                          {L("Align to reference", "Выровнять по эталону")}
+                          {t("mcpCtrl.alignBtn")}
                         </button>
                       )}
                       <button class="mcpc-btn is-sm" type="button" onClick={() => openEditorFor(srv)}>
-                        {L("Edit", "Редактировать")}
+                        {t("mcpCtrl.edit")}
                       </button>
                     </div>
                   </div>
@@ -462,29 +588,26 @@ export default function McpControlPlane() {
                           disabled={locked || configMissing}
                           title={
                             locked
-                              ? L("Config locked due to parse error", "Конфиг заблокирован из-за ошибки разбора")
+                              ? t("mcpCtrl.cliLockedTitle")
                               : configMissing
-                                ? L(
-                                    `${CLI_SHORT[cli]} config not found on server — configure this CLI or add a server via “+ Add MCP”`,
-                                    `Конфиг ${CLI_SHORT[cli]} не найден на сервере — настройте этот CLI или добавьте сервер через «+ Добавить MCP»`,
-                                  )
+                                ? t("mcpCtrl.cliMissingTitle", { cli: CLI_SHORT[cli] })
                                 : cell?.present
-                                  ? `${CLI_SHORT[cli]}: ${cell.enabled ? L("enabled (click to disable)", "включён (нажмите, чтобы выключить)") : L("disabled (click to enable)", "выключен (нажмите, чтобы включить)")}`
-                                  : L(`Add “${srv.name}” to ${CLI_SHORT[cli]}`, `Добавить «${srv.name}» в ${CLI_SHORT[cli]}`)
+                                  ? `${CLI_SHORT[cli]}: ${cell.enabled ? t("mcpCtrl.cliEnabledHint") : t("mcpCtrl.cliDisabledHint")}`
+                                  : t("mcpCtrl.addToCliTitle", { name: srv.name, cli: CLI_SHORT[cli] })
                           }
                           onClick={() => {
                             if (cell?.present) {
                               openPlanPreview(
                                 { mode: "toggle", serverName: srv.name, cli, targetClis: [cli], enabled: !cell.enabled },
-                                L(
-                                  `${!cell.enabled ? "Enable" : "Disable"} “${srv.name}” in ${CLI_SHORT[cli]}`,
-                                  `${!cell.enabled ? "Включить" : "Выключить"} «${srv.name}» в ${CLI_SHORT[cli]}`,
-                                ),
+                                t(!cell.enabled ? "mcpCtrl.enableInCli" : "mcpCtrl.disableInCli", {
+                                  name: srv.name,
+                                  cli: CLI_SHORT[cli],
+                                }),
                               );
                             } else if (firstPresentCli) {
                               openPlanPreview(
                                 { mode: "align", serverName: srv.name, sourceCli: firstPresentCli, targetClis: [cli] },
-                                L(`Add “${srv.name}” to ${CLI_SHORT[cli]}`, `Добавить «${srv.name}» в ${CLI_SHORT[cli]}`),
+                                t("mcpCtrl.addToCliTitle", { name: srv.name, cli: CLI_SHORT[cli] }),
                               );
                             }
                           }}
@@ -498,7 +621,7 @@ export default function McpControlPlane() {
 
                   {srv.drift && srv.driftReasons?.length > 0 && (
                     <div class="mcpc-drift-note">
-                      {L("⚠ Drift:", "⚠ Расхождение:")} {srv.driftReasons.join(" · ")}
+                      {t("mcpCtrl.driftNote")} {srv.driftReasons.join(" · ")}
                     </div>
                   )}
 
@@ -507,10 +630,11 @@ export default function McpControlPlane() {
                       {probe.ok ? (
                         <>
                           <div>
-                            {L(
-                              `✓ Connected (${probe.latencyMs} ms · ${probe.toolCount} tools · ${fmtTokens(probe.estimatedTokens)})`,
-                              `✓ Подключено (${probe.latencyMs} мс · ${probe.toolCount} инструментов · ${fmtTokens(probe.estimatedTokens)})`,
-                            )}
+                            {t("mcpCtrl.probeConnected", {
+                              ms: probe.latencyMs,
+                              count: probe.toolCount,
+                              tokens: fmtTokens(probe.estimatedTokens),
+                            })}
                             {probe.tools?.length > 0 && (
                               <button
                                 class="mcpc-btn is-sm"
@@ -518,15 +642,15 @@ export default function McpControlPlane() {
                                 style="margin-left:8px;min-height:32px"
                                 onClick={() => setExpandedTools((m) => ({ ...m, [srv.name]: !m[srv.name] }))}
                               >
-                                {toolsOpen ? L("Hide tools", "Скрыть инструменты") : L("Show tools", "Показать инструменты")}
+                                {toolsOpen ? t("mcpCtrl.hideTools") : t("mcpCtrl.showTools")}
                               </button>
                             )}
                           </div>
                           {toolsOpen && (
                             <ul class="mcpc-tools">
-                              {probe.tools.map((t) => (
-                                <li key={t.name}>
-                                  <strong>{t.name}</strong>{t.description ? ` — ${t.description}` : ""}
+                              {probe.tools.map((tool) => (
+                                <li key={tool.name}>
+                                  <strong>{tool.name}</strong>{tool.description ? ` — ${tool.description}` : ""}
                                 </li>
                               ))}
                             </ul>
@@ -534,7 +658,7 @@ export default function McpControlPlane() {
                         </>
                       ) : (
                         <div>
-                          ✕ {probe.error || L("Probe error", "Ошибка проверки")}
+                          ✕ {probe.error || t("mcpCtrl.probeErr")}
                           {probe.stderr && <pre class="mcpc-diff-pre">{probe.stderr}</pre>}
                         </div>
                       )}
@@ -549,7 +673,7 @@ export default function McpControlPlane() {
 
       {/* Модалка превью diff и применения синка */}
       {syncDraft && (
-        <div class="mcpc-modal-backdrop" role="dialog" aria-modal="true" aria-label={L("MCP change plan", "План изменений MCP")}>
+        <div class="mcpc-modal-backdrop" role="dialog" aria-modal="true" aria-label={t("mcpCtrl.planAria")}>
           <div class="mcpc-modal">
             <div class="mcpc-head">
               <h3 class="mcpc-title">{syncDraft.title}</h3>
@@ -564,7 +688,7 @@ export default function McpControlPlane() {
                   type="button"
                   onClick={() => openPlanPreview(syncDraft.request, syncDraft.title, syncDraft.createMissing)}
                 >
-                  {L("Reload from disk", "Перечитать с диска")}
+                  {t("mcpCtrl.reloadDisk")}
                 </button>
               </div>
             )}
@@ -581,50 +705,98 @@ export default function McpControlPlane() {
               </div>
             ))}
 
+            {(() => {
+              const secBlocked =
+                syncDraft.plan.security?.status === "blocked" ||
+                (syncDraft.plan.security?.blockedServers || []).length > 0 ||
+                Boolean(syncDraft.firewallError);
+              if (!secBlocked) return null;
+              return (
+                <div class="fw-sync-block" role="alert" data-testid="mcp-sync-firewall-block">
+                  <div class="fw-crit-title">🛡 {t("firewall.syncBlockedTitle")}</div>
+                  <div class="mcpc-sub">{syncDraft.firewallError || t("firewall.syncBlockedMsg")}</div>
+                  {(syncDraft.plan.security?.blockedServers || []).length > 0 && (
+                    <ul class="fw-sync-list">
+                      {syncDraft.plan.security.blockedServers.map((bs) => (
+                        <li key={bs.name}>
+                          <code>{bs.name}</code> — {bs.reason || (bs.reasons || []).join(", ")}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <label class="fw-crit-check">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(syncDraft.allowRiskyOverride)}
+                      onChange={(e) =>
+                        setSyncDraft((d) => (d ? { ...d, allowRiskyOverride: e.currentTarget.checked } : d))
+                      }
+                      data-testid="mcp-sync-override-check"
+                    />
+                    <span>{t("firewall.syncOverrideLabel")}</span>
+                  </label>
+                </div>
+              );
+            })()}
+
             <div class="mcpc-sub">
-              {L("Token budget:", "Бюджет токенов:")} <strong>{fmtTokens(syncDraft.plan.budgetBefore?.totalTokens)}</strong> →{" "}
+              {t("mcpCtrl.tokenBudget")} <strong>{fmtTokens(syncDraft.plan.budgetBefore?.totalTokens)}</strong> →{" "}
               <strong>{fmtTokens(syncDraft.plan.budgetAfter?.totalTokens)}</strong>
             </div>
 
             <div>
-              {(syncDraft.plan.targetChanges || []).map((t) => (
-                <div key={t.cli} style="margin-bottom:8px">
+              {(syncDraft.plan.targetChanges || []).map((tc) => (
+                <div key={tc.cli} style="margin-bottom:8px">
                   <div style="font-size:13px;font-weight:600">
-                    {t.label} — {t.summary}
+                    {tc.label} — {tc.summary}
                   </div>
-                  {t.diffLines?.length > 0 && (
-                    <pre class="mcpc-diff-pre">{t.diffLines.join("\n")}</pre>
+                  {tc.diffLines?.length > 0 && (
+                    <pre class="mcpc-diff-pre">{tc.diffLines.join("\n")}</pre>
                   )}
                 </div>
               ))}
             </div>
 
-            {(syncDraft.plan.targetChanges || []).some((t) => t.action === "skip_missing") && (
+            {(syncDraft.plan.targetChanges || []).some((tc) => tc.action === "skip_missing") && (
               <label style="display:flex;align-items:center;gap:8px;font-size:13px;min-height:44px">
                 <input
                   type="checkbox"
                   checked={syncDraft.createMissing}
                   onChange={(e) => openPlanPreview(syncDraft.request, syncDraft.title, e.currentTarget.checked)}
                 />
-                {L("Create missing CLI configs", "Создать отсутствующие конфиги CLI")}
+                {t("mcpCtrl.createMissing")}
               </label>
             )}
 
             <div class="mcpc-actions" style="justify-content:flex-end">
               <button class="mcpc-btn" type="button" onClick={() => setSyncDraft(null)} disabled={syncDraft.applying}>
-                {L("Cancel", "Отмена")}
+                {t("mcpCtrl.cancel")}
               </button>
-              <button
-                class="mcpc-btn is-primary"
-                type="button"
-                disabled={
-                  syncDraft.applying ||
-                  !(syncDraft.plan.targetChanges || []).some((t) => t.action === "update" || t.action === "create")
-                }
-                onClick={confirmApply}
-              >
-                {syncDraft.applying ? L("Applying…", "Применяю…") : L("Apply", "Применить")}
-              </button>
+              {(() => {
+                const secBlocked =
+                  syncDraft.plan.security?.status === "blocked" ||
+                  (syncDraft.plan.security?.blockedServers || []).length > 0 ||
+                  Boolean(syncDraft.firewallError);
+                return (
+                  <button
+                    class={"mcpc-btn " + (secBlocked ? "is-danger" : "is-primary")}
+                    type="button"
+                    disabled={
+                      syncDraft.applying ||
+                      !(syncDraft.plan.targetChanges || []).some((tc) => tc.action === "update" || tc.action === "create") ||
+                      (secBlocked && !syncDraft.allowRiskyOverride)
+                    }
+                    onClick={confirmApply}
+                    data-testid="mcp-sync-apply-btn"
+                  >
+                    {syncDraft.applying
+                      ? t("mcpCtrl.applying")
+                      : secBlocked
+                        ? t("firewall.syncOverrideApply")
+                        : t("mcpCtrl.apply")}
+                  </button>
+                );
+              })()}
             </div>
           </div>
         </div>
@@ -632,36 +804,36 @@ export default function McpControlPlane() {
 
       {/* Модалка добавления / редактирования MCP с write-only секретами */}
       {editor && (
-        <div class="mcpc-modal-backdrop" role="dialog" aria-modal="true" aria-label={editor.isNew ? L("Add MCP", "Добавить MCP") : L("Edit MCP", "Редактировать MCP")}>
+        <div class="mcpc-modal-backdrop" role="dialog" aria-modal="true" aria-label={editor.isNew ? t("mcpCtrl.addAria") : t("mcpCtrl.editAria")}>
           <div class="mcpc-modal">
             <div class="mcpc-head">
-              <h3 class="mcpc-title">{editor.isNew ? L("Add MCP server", "Добавить MCP-сервер") : L(`Edit “${editor.name}”`, `Редактировать «${editor.name}»`)}</h3>
+              <h3 class="mcpc-title">{editor.isNew ? t("mcpCtrl.addServerTitle") : t("mcpCtrl.editServerTitle", { name: editor.name })}</h3>
               <button class="mcpc-btn is-sm" type="button" onClick={() => setEditor(null)}>✕</button>
             </div>
 
             {editor.err && <div class="mcpc-banner is-danger" role="alert">✕ {editor.err}</div>}
 
             <div class="mcpc-field">
-              <label for="mcpc-name">{L("Server name", "Имя сервера")}</label>
+              <label for="mcpc-name">{t("mcpCtrl.serverName")}</label>
               <input
                 id="mcpc-name"
                 class="mcpc-input is-mono"
                 value={editor.name}
                 disabled={!editor.isNew}
-                placeholder={L("e.g. context7", "например: context7")}
+                placeholder={t("mcpCtrl.serverNamePh")}
                 onInput={(e) => setEditor((x) => ({ ...x, name: e.currentTarget.value }))}
               />
             </div>
 
             <div class="mcpc-field">
-              <label for="mcpc-transport">{L("Transport", "Транспорт")}</label>
+              <label for="mcpc-transport">{t("mcpCtrl.transport")}</label>
               <select
                 id="mcpc-transport"
                 class="mcpc-input"
                 value={editor.transport}
                 onChange={(e) => setEditor((x) => ({ ...x, transport: e.currentTarget.value }))}
               >
-                <option value="stdio">{L("stdio (local process)", "stdio (локальный процесс)")}</option>
+                <option value="stdio">{t("mcpCtrl.transportStdio")}</option>
                 <option value="http">http (Streamable HTTP)</option>
                 <option value="sse">sse (Server-Sent Events)</option>
               </select>
@@ -670,7 +842,7 @@ export default function McpControlPlane() {
             {editor.transport === "stdio" ? (
               <>
                 <div class="mcpc-field">
-                  <label for="mcpc-cmd">{L("Command", "Команда")}</label>
+                  <label for="mcpc-cmd">{t("mcpCtrl.command")}</label>
                   <input
                     id="mcpc-cmd"
                     class="mcpc-input is-mono"
@@ -680,7 +852,7 @@ export default function McpControlPlane() {
                   />
                 </div>
                 <div class="mcpc-field">
-                  <label for="mcpc-args">{L("Arguments (space-separated)", "Аргументы (через пробел)")}</label>
+                  <label for="mcpc-args">{t("mcpCtrl.args")}</label>
                   <input
                     id="mcpc-args"
                     class="mcpc-input is-mono"
@@ -692,7 +864,7 @@ export default function McpControlPlane() {
               </>
             ) : (
               <div class="mcpc-field">
-                <label for="mcpc-url">{L("Server URL", "URL сервера")}</label>
+                <label for="mcpc-url">{t("mcpCtrl.serverUrl")}</label>
                 <input
                   id="mcpc-url"
                   class="mcpc-input is-mono"
@@ -706,7 +878,7 @@ export default function McpControlPlane() {
             {/* Env / Headers с write-only секретами */}
             <div class="mcpc-field">
               <label>
-                {editor.transport === "stdio" ? L("Environment variables (env)", "Переменные окружения (env)") : L("HTTP headers", "HTTP-заголовки")} · {L("supports", "поддерживается")} {"${ENV_VAR}"}
+                {editor.transport === "stdio" ? t("mcpCtrl.envVars") : t("mcpCtrl.httpHeaders")} · {t("mcpCtrl.supports")} {"${ENV_VAR}"}
               </label>
               {(editor.transport === "stdio" ? editor.envRows : editor.headerRows).map((row, idx) => {
                 const listKey = editor.transport === "stdio" ? "envRows" : "headerRows";
@@ -730,11 +902,8 @@ export default function McpControlPlane() {
                       type={row.isSecret ? "password" : "text"}
                       placeholder={
                         row.isSecret && row.keep
-                          ? L(
-                              `${row.hint || "••••"} saved (leave blank to keep)`,
-                              `${row.hint || "••••"} сохранено (оставьте пустым, чтобы не менять)`,
-                            )
-                          : L("value or ${ENV_VAR}", "значение или ${ENV_VAR}")
+                          ? t("mcpCtrl.secretSavedPh", { hint: row.hint || "••••" })
+                          : t("mcpCtrl.valueOrEnvPh")
                       }
                       value={row.value}
                       onInput={(e) => {
@@ -753,7 +922,7 @@ export default function McpControlPlane() {
                         setEditor((x) => ({ ...x, [listKey]: x[listKey].filter((_, j) => j !== idx) }))
                       }
                     >
-                      {L("Remove", "Удалить")}
+                      {t("mcpCtrl.remove")}
                     </button>
                   </div>
                 );
@@ -769,13 +938,13 @@ export default function McpControlPlane() {
                   }));
                 }}
               >
-                {L("+ Add variable", "+ Добавить переменную")}
+                {t("mcpCtrl.addVar")}
               </button>
             </div>
 
             {/* Выбор целевых CLI */}
             <div class="mcpc-field">
-              <label>{L("Target CLIs", "Целевые CLI")}</label>
+              <label>{t("mcpCtrl.targetClis")}</label>
               <div class="mcpc-profiles">
                 {(state.cliOrder || []).map((cli) => {
                   const checked = editor.targetClis.includes(cli);
@@ -801,22 +970,23 @@ export default function McpControlPlane() {
             {editor.probeRes && (
               <div class={"mcpc-banner " + (editor.probeRes.ok ? "is-ok" : "is-danger")}>
                 {editor.probeRes.ok
-                  ? L(
-                      `✓ Connection OK: ${editor.probeRes.latencyMs} ms · ${editor.probeRes.toolCount} tools · ${fmtTokens(editor.probeRes.estimatedTokens)}`,
-                      `✓ Подключение OK: ${editor.probeRes.latencyMs} мс · ${editor.probeRes.toolCount} инстр. · ${fmtTokens(editor.probeRes.estimatedTokens)}`,
-                    )
-                  : `✕ ${editor.probeRes.error || L("Probe error", "Ошибка проверки")}`}
+                  ? t("mcpCtrl.editorProbeOk", {
+                      ms: editor.probeRes.latencyMs,
+                      count: editor.probeRes.toolCount,
+                      tokens: fmtTokens(editor.probeRes.estimatedTokens),
+                    })
+                  : `✕ ${editor.probeRes.error || t("mcpCtrl.probeErr")}`}
               </div>
             )}
 
             <div class="mcpc-actions" style="justify-content:space-between">
               <button class="mcpc-btn" type="button" disabled={editor.probing} onClick={probeInEditor}>
-                {editor.probing ? L("Probing…", "Проверяю…") : L("Test connection", "Проверить подключение")}
+                {editor.probing ? t("mcpCtrl.probing") : t("mcpCtrl.testConn")}
               </button>
               <div class="mcpc-actions">
-                <button class="mcpc-btn" type="button" onClick={() => setEditor(null)}>{L("Cancel", "Отмена")}</button>
+                <button class="mcpc-btn" type="button" onClick={() => setEditor(null)}>{t("mcpCtrl.cancel")}</button>
                 <button class="mcpc-btn is-primary" type="button" onClick={saveEditorToPlan}>
-                  {L("Show change plan", "Показать план изменений")}
+                  {t("mcpCtrl.showPlan")}
                 </button>
               </div>
             </div>
@@ -826,17 +996,17 @@ export default function McpControlPlane() {
 
       {/* Модалка снимков и отката */}
       {backupsModal && (
-        <div class="mcpc-modal-backdrop" role="dialog" aria-modal="true" aria-label={L("MCP snapshots and rollback", "Снимки и откат MCP")}>
+        <div class="mcpc-modal-backdrop" role="dialog" aria-modal="true" aria-label={t("mcpCtrl.backupsAria")}>
           <div class="mcpc-modal">
             <div class="mcpc-head">
-              <h3 class="mcpc-title">{L("Snapshots and rollback", "Снимки и откат")}</h3>
+              <h3 class="mcpc-title">{t("mcpCtrl.backupsTitle")}</h3>
               <button class="mcpc-btn is-sm" type="button" onClick={() => setBackupsModal(null)}>✕</button>
             </div>
             {backupsModal.error && <div class="mcpc-banner is-danger" role="alert">✕ {backupsModal.error}</div>}
             {backupsModal.loading ? (
-              <div class="mcpc-sub">{L("Loading snapshots…", "Загрузка снимков…")}</div>
+              <div class="mcpc-sub">{t("mcpCtrl.backupsLoading")}</div>
             ) : backupsModal.list.length === 0 ? (
-              <div class="mcpc-sub">{L("No snapshots yet. They are created automatically before each sync (last 10 are kept).", "Снимков пока нет. Они создаются автоматически перед каждым синком (хранятся последние 10).")}</div>
+              <div class="mcpc-sub">{t("mcpCtrl.backupsEmpty")}</div>
             ) : (
               <div class="mcpc-server-list">
                 {backupsModal.list.map((b) => (
@@ -845,7 +1015,7 @@ export default function McpControlPlane() {
                       <div>
                         <div class="mcpc-srv-name">{b.id}</div>
                         <div class="mcpc-sub">
-                          {b.reason || "sync"} · {L("files:", "файлы:")} {(b.targets || []).map((t) => CLI_SHORT[t.cli] || t.cli).join(", ")}
+                          {b.reason || "sync"} · {t("mcpCtrl.files")} {(b.targets || []).map((tg) => CLI_SHORT[tg.cli] || tg.cli).join(", ")}
                         </div>
                       </div>
                       <button
@@ -854,7 +1024,7 @@ export default function McpControlPlane() {
                         disabled={backupsModal.restoringId === b.id}
                         onClick={() => handleRestore(b.id)}
                       >
-                        {backupsModal.restoringId === b.id ? L("Restoring…", "Откат…") : L("Restore snapshot", "Восстановить снимок")}
+                        {backupsModal.restoringId === b.id ? t("mcpCtrl.restoring") : t("mcpCtrl.restoreSnap")}
                       </button>
                     </div>
                   </div>

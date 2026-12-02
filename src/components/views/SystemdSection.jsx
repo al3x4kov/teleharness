@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import "./systemd.css";
 import { api } from "../../lib/api.js";
-import { L } from "../../lib/i18n.js";
+import { t } from "../../lib/i18n.js";
 import { createAndOpen, send } from "../../lib/store.js";
 import { Modal } from "./HomeView.jsx";
 
@@ -13,40 +13,40 @@ const MAX_DOM_LINES = 500;
 
 export function fmtBytes(bytes) {
   if (bytes == null || !Number.isFinite(bytes)) return null;
-  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} ${L("GB", "ГБ")}`;
-  if (bytes >= 1024 ** 2) return `${Math.round(bytes / 1024 ** 2)} ${L("MB", "МБ")}`;
-  if (bytes >= 1024) return `${Math.round(bytes / 1024)} ${L("KB", "КБ")}`;
-  return `${bytes} ${L("B", "Б")}`;
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} ${t("systemd.unitGb")}`;
+  if (bytes >= 1024 ** 2) return `${Math.round(bytes / 1024 ** 2)} ${t("systemd.unitMb")}`;
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} ${t("systemd.unitKb")}`;
+  return `${bytes} ${t("systemd.unitB")}`;
 }
 
 export function fmtDurationSec(sec) {
   if (sec == null || !Number.isFinite(sec)) return "—";
   const abs = Math.abs(Math.round(sec));
-  if (abs < 60) return `${abs} ${L("s", "с")}`;
+  if (abs < 60) return t("systemd.durSec", { n: abs });
   const m = Math.floor(abs / 60);
-  if (m < 60) return `${m} ${L("min", "мин")}`;
+  if (m < 60) return t("systemd.durMin", { n: m });
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h} ${L("h", "ч")} ${m % 60} ${L("min", "мин")}`;
+  if (h < 24) return t("systemd.durHrMin", { h, m: m % 60 });
   const d = Math.floor(h / 24);
-  return `${d} ${L("d", "дн.")} ${h % 24} ${L("h", "ч")}`;
+  return t("systemd.durDayHr", { d, h: h % 24 });
 }
 
 function getSubStates() {
   return {
-    running: L("running", "работает"),
-    exited: L("exited", "завершена"),
-    dead: L("stopped", "остановлена"),
-    failed: L("failed", "сбой"),
-    listening: L("listening", "ожидает подключений"),
-    waiting: L("waiting", "ожидание"),
-    "auto-restart": L("restarting", "перезапуск"),
-    start: L("starting", "запуск"),
-    "start-pre": L("preparing to start", "подготовка к запуску"),
-    "start-post": L("starting", "запуск"),
-    stop: L("stopping", "остановка"),
-    "stop-sigterm": L("stopping", "остановка"),
-    "stop-sigkill": L("force stopping", "принудительная остановка"),
-    reload: L("reloading", "перезагрузка"),
+    running: t("systemd.sub.running"),
+    exited: t("systemd.sub.exited"),
+    dead: t("systemd.sub.dead"),
+    failed: t("systemd.sub.failed"),
+    listening: t("systemd.sub.listening"),
+    waiting: t("systemd.sub.waiting"),
+    "auto-restart": t("systemd.sub.autoRestart"),
+    start: t("systemd.sub.start"),
+    "start-pre": t("systemd.sub.startPre"),
+    "start-post": t("systemd.sub.start"),
+    stop: t("systemd.sub.stop"),
+    "stop-sigterm": t("systemd.sub.stop"),
+    "stop-sigkill": t("systemd.sub.stopSigkill"),
+    reload: t("systemd.sub.reload"),
   };
 }
 
@@ -56,10 +56,10 @@ function fmtSubState(sub) {
 }
 
 function unitStatusView(u) {
-  if (u.active === "failed") return { cls: "is-fail", icon: "✕", label: L("Failed", "Упала") };
-  if (u.active === "active") return { cls: "is-ok", icon: "●", label: u.sub === "exited" ? L("Active", "Активна") : L("Running", "Работает") };
-  if (u.active === "activating" || u.active === "reloading") return { cls: "is-idle", icon: "◐", label: L("Starting", "Запускается") };
-  return { cls: "is-idle", icon: "○", label: L("Stopped", "Остановлена") };
+  if (u.active === "failed") return { cls: "is-fail", icon: "✕", label: t("systemd.statusFailed") };
+  if (u.active === "active") return { cls: "is-ok", icon: "●", label: u.sub === "exited" ? t("systemd.statusActive") : t("systemd.statusRunning") };
+  if (u.active === "activating" || u.active === "reloading") return { cls: "is-idle", icon: "◐", label: t("systemd.statusStarting") };
+  return { cls: "is-idle", icon: "○", label: t("systemd.statusStopped") };
 }
 
 function renderRedactedText(text) {
@@ -75,13 +75,13 @@ function renderRedactedText(text) {
 
 export function ComputerTabs({ active = "resources", failedCount = 0, onPick }) {
   const items = [
-    { id: "resources", label: L("Resources", "Ресурсы") },
-    { id: "services", label: L("Services", "Службы"), badge: failedCount > 0 ? failedCount : 0 },
-    { id: "timers", label: L("Timers", "Таймеры") },
-    { id: "logs", label: L("Logs", "Журнал") },
+    { id: "resources", label: t("systemd.tabResources") },
+    { id: "services", label: t("systemd.tabServices"), badge: failedCount > 0 ? failedCount : 0 },
+    { id: "timers", label: t("systemd.tabTimers") },
+    { id: "logs", label: t("systemd.tabLogs") },
   ];
   return (
-    <div class="sd-tabs" role="tablist" aria-label={L("Computer sections", "Разделы компьютера")} data-feat="FEAT-21.5">
+    <div class="sd-tabs" role="tablist" aria-label={t("systemd.tabsAria")} data-feat="FEAT-21.5">
       {items.map((it) => (
         <button
           key={it.id}
@@ -93,7 +93,7 @@ export function ComputerTabs({ active = "resources", failedCount = 0, onPick }) 
         >
           <span>{it.label}</span>
           {it.badge > 0 && (
-            <span class="sd-tab-badge" aria-label={L(`Failed services: ${it.badge}`, `Упавших служб: ${it.badge}`)}>
+            <span class="sd-tab-badge" aria-label={t("systemd.failedCountAria", { count: it.badge })}>
               {it.badge}
             </span>
           )}
@@ -121,7 +121,7 @@ function ServicesTab({ onOpenLogs, onFailedCount }) {
       setData(r);
       onFailedCount?.(r?.failedCount ?? 0);
     } catch (err) {
-      setError(err?.message || L("Failed to load services list", "Не удалось загрузить список служб"));
+      setError(err?.message || t("systemd.errLoadServices"));
     } finally {
       setLoading(false);
     }
@@ -139,12 +139,12 @@ function ServicesTab({ onOpenLogs, onFailedCount }) {
     setActFeedback(null);
     try {
       await api.systemdAction(unit, action);
-      setActFeedback({ kind: "ok", text: L(`Command ${action} completed for ${unit}.`, `Команда ${action} для ${unit} выполнена.`) });
+      setActFeedback({ kind: "ok", text: t("systemd.cmdDone", { action, unit }) });
       await load(showAll);
     } catch (err) {
       setActFeedback({
         kind: "err",
-        text: err?.message || L(`Failed to ${action} ${unit}`, `Ошибка ${action} для ${unit}`),
+        text: err?.message || t("systemd.cmdErr", { action, unit }),
         tail: Array.isArray(err?.body?.tail) ? err.body.tail : [],
       });
     } finally {
@@ -176,20 +176,20 @@ function ServicesTab({ onOpenLogs, onFailedCount }) {
           </span>
         </div>
         <div class="sd-meta">
-          {u.uptimeS != null && <span>{L("Uptime:", "Аптайм:")} {fmtDurationSec(u.uptimeS)}</span>}
-          {mem && <span>{L("Memory:", "Память:")} {mem}</span>}
-          {u.restarts > 0 && <span>{L("Restarts:", "Рестартов:")} {u.restarts}</span>}
-          {u.sub && <span title={u.sub}>{L("State:", "Состояние:")} {fmtSubState(u.sub)}</span>}
+          {u.uptimeS != null && <span>{t("systemd.uptime")} {fmtDurationSec(u.uptimeS)}</span>}
+          {mem && <span>{t("systemd.memory")} {mem}</span>}
+          {u.restarts > 0 && <span>{t("systemd.restarts")} {u.restarts}</span>}
+          {u.sub && <span title={u.sub}>{t("systemd.state")} {fmtSubState(u.sub)}</span>}
         </div>
         {u.selfProtected && (
           <div class="sd-shield" data-self-protected="1">
             <span aria-hidden="true">🛡</span>
-            <span>{L("Protected against session disconnect — restart runs via deferred deploy", "Защищено от обрыва сессии — перезапуск выполняется отложенным деплоем")}</span>
+            <span>{t("systemd.selfProtected")}</span>
           </div>
         )}
         <div class="sd-actions">
           <button type="button" class="sd-btn" onClick={() => onOpenLogs(u.unit)}>
-            {L("Logs", "Журнал")}
+            {t("systemd.tabLogs")}
           </button>
           {u.canManage && !u.selfProtected && (
             <>
@@ -199,7 +199,7 @@ function ServicesTab({ onOpenLogs, onFailedCount }) {
                 disabled={busyUnit === u.unit}
                 onClick={() => setConfirmAct({ unit: u.unit, action: "restart" })}
               >
-                {busyUnit === u.unit ? L("Running…", "Выполняется…") : L("Restart", "Перезапустить")}
+                {busyUnit === u.unit ? t("systemd.running") : t("systemd.restart")}
               </button>
               {u.active === "active" ? (
                 <button
@@ -208,7 +208,7 @@ function ServicesTab({ onOpenLogs, onFailedCount }) {
                   disabled={busyUnit === u.unit}
                   onClick={() => setConfirmAct({ unit: u.unit, action: "stop" })}
                 >
-                  {L("Stop", "Остановить")}
+                  {t("systemd.stop")}
                 </button>
               ) : (
                 <button
@@ -217,7 +217,7 @@ function ServicesTab({ onOpenLogs, onFailedCount }) {
                   disabled={busyUnit === u.unit}
                   onClick={() => setConfirmAct({ unit: u.unit, action: "start" })}
                 >
-                  {L("Start", "Запустить")}
+                  {t("systemd.start")}
                 </button>
               )}
             </>
@@ -227,14 +227,14 @@ function ServicesTab({ onOpenLogs, onFailedCount }) {
     );
   };
 
-  if (loading && !data) return <div class="sd-empty" role="status">{L("Loading systemd services…", "Загрузка служб systemd…")}</div>;
+  if (loading && !data) return <div class="sd-empty" role="status">{t("systemd.loadingServices")}</div>;
   if (error) {
     return (
       <div class="sd-banner is-danger" role="alert">
-        <div class="sd-banner-title">{L("Failed to load services", "Не удалось загрузить службы")}</div>
+        <div class="sd-banner-title">{t("systemd.errLoadServicesTitle")}</div>
         <p class="sd-banner-text">{error}</p>
         <div class="sd-actions">
-          <button type="button" class="sd-btn" onClick={() => load(showAll)}>{L("Retry", "Повторить")}</button>
+          <button type="button" class="sd-btn" onClick={() => load(showAll)}>{t("systemd.retry")}</button>
         </div>
       </div>
     );
@@ -248,22 +248,22 @@ function ServicesTab({ onOpenLogs, onFailedCount }) {
           data-read-only={data?.readOnly ? "1" : "0"}
           title={
             data?.readOnly
-              ? L("Start, stop, and restart are disabled by default. To enable, set TELEHARNESS_SYSTEMD_MANAGE_ALLOWLIST on the server.", "Запуск, остановка и перезапуск отключены по умолчанию. Для включения задайте TELEHARNESS_SYSTEMD_MANAGE_ALLOWLIST на сервере.")
-              : L("Actions are allowed only for units in TELEHARNESS_SYSTEMD_MANAGE_ALLOWLIST.", "Действия разрешены только для юнитов из TELEHARNESS_SYSTEMD_MANAGE_ALLOWLIST.")
+              ? t("systemd.readOnlyHint")
+              : t("systemd.allowlistHint")
           }
         >
           {data?.readOnly
-            ? L("Read-only mode", "Режим только чтения")
-            : L(`Management allowed (${data?.allowlist?.length ?? 0})`, `Управление разрешено (${data?.allowlist?.length ?? 0})`)}
+            ? t("systemd.readOnlyMode")
+            : t("systemd.manageAllowed", { count: data?.allowlist?.length ?? 0 })}
         </span>
         <button type="button" class="sd-btn" onClick={() => load(showAll)} disabled={loading}>
-          {loading ? L("Refreshing…", "Обновляем…") : L("Refresh", "Обновить")}
+          {loading ? t("systemd.refreshing") : t("systemd.refresh")}
         </button>
       </div>
 
       {actFeedback && (
         <div class={"sd-banner " + (actFeedback.kind === "err" ? "is-danger" : "")} role="status">
-          <div class="sd-banner-title">{actFeedback.kind === "err" ? L("Command error", "Ошибка команды") : L("Done", "Готово")}</div>
+          <div class="sd-banner-title">{actFeedback.kind === "err" ? t("systemd.cmdErrTitle") : t("systemd.doneTitle")}</div>
           <p class="sd-banner-text">{actFeedback.text}</p>
           {actFeedback.tail?.length > 0 && (
             <div class="sd-log-box is-wrap">
@@ -280,7 +280,7 @@ function ServicesTab({ onOpenLogs, onFailedCount }) {
       {failed.length > 0 && (
         <div class="sd-banner is-danger" role="alert" data-failed-banner="1">
           <div class="sd-banner-head">
-            <span class="sd-banner-title">{L(`Failed units (${failed.length})`, `Упавшие юниты (${failed.length})`)}</span>
+            <span class="sd-banner-title">{t("systemd.failedUnits", { count: failed.length })}</span>
           </div>
           <ul class="sd-list">
             {failed.map((u) => (
@@ -291,7 +291,7 @@ function ServicesTab({ onOpenLogs, onFailedCount }) {
                     {u.description && <div class="sd-unit-desc">{u.description}</div>}
                   </div>
                   <button type="button" class="sd-btn" onClick={() => onOpenLogs(u.unit)}>
-                    {L("Logs", "Журнал")}
+                    {t("systemd.tabLogs")}
                   </button>
                 </div>
               </li>
@@ -304,8 +304,8 @@ function ServicesTab({ onOpenLogs, onFailedCount }) {
         <input
           class="sd-input"
           type="search"
-          placeholder={L("Search service…", "Поиск службы…")}
-          aria-label={L("Search service", "Поиск службы")}
+          placeholder={t("systemd.searchPh")}
+          aria-label={t("systemd.searchAria")}
           value={query}
           onInput={(e) => setQuery((e.target ?? e.currentTarget)?.value ?? "")}
         />
@@ -315,22 +315,22 @@ function ServicesTab({ onOpenLogs, onFailedCount }) {
           aria-pressed={showAll ? "true" : "false"}
           onClick={() => setShowAll((v) => !v)}
         >
-          {showAll ? L("All services ✓", "Все службы ✓") : L("Show all services", "Показать все службы")}
+          {showAll ? t("systemd.allServicesChecked") : t("systemd.showAllServices")}
         </button>
       </div>
 
-      <div class="sd-group-title">{L(`Teleharness stack (${stack.length})`, `Стек Teleharness (${stack.length})`)}</div>
+      <div class="sd-group-title">{t("systemd.stackGroup", { count: stack.length })}</div>
       {stack.length === 0 ? (
-        <div class="sd-empty">{L("No stack services match the filter.", "Службы стека не найдены по фильтру.")}</div>
+        <div class="sd-empty">{t("systemd.stackEmpty")}</div>
       ) : (
         <ul class="sd-list">{stack.map(renderUnitCard)}</ul>
       )}
 
       {showAll && (
         <>
-          <div class="sd-group-title">{L(`System services (${otherAll.length})`, `Системные службы (${otherAll.length})`)}</div>
+          <div class="sd-group-title">{t("systemd.systemGroup", { count: otherAll.length })}</div>
           {otherAll.length === 0 ? (
-            <div class="sd-empty">{L("No other services match the filter.", "Других служб по фильтру не найдено.")}</div>
+            <div class="sd-empty">{t("systemd.systemEmpty")}</div>
           ) : (
             <ul class="sd-list">{otherAll.map(renderUnitCard)}</ul>
           )}
@@ -338,13 +338,13 @@ function ServicesTab({ onOpenLogs, onFailedCount }) {
       )}
 
       {confirmAct && (
-        <Modal title={L("Confirm action", "Подтверждение действия")} onClose={() => setConfirmAct(null)}>
+        <Modal title={t("systemd.confirmTitle")} onClose={() => setConfirmAct(null)}>
           <p class="sd-banner-text">
-            {L("Run ", "Выполнить ")}<b>{confirmAct.action}</b>{L(" for unit ", " для юнита ")}<code>{confirmAct.unit}</code>?
+            {t("systemd.confirmRunPrefix")}<b>{confirmAct.action}</b>{t("systemd.confirmForUnit")}<code>{confirmAct.unit}</code>?
           </p>
           <div class="sd-actions" style="margin-top: 12px; justify-content: flex-end">
-            <button type="button" class="sd-btn" onClick={() => setConfirmAct(null)}>{L("Cancel", "Отмена")}</button>
-            <button type="button" class="sd-btn is-primary" onClick={runAction}>{L("Confirm", "Подтвердить")}</button>
+            <button type="button" class="sd-btn" onClick={() => setConfirmAct(null)}>{t("systemd.cancel")}</button>
+            <button type="button" class="sd-btn is-primary" onClick={runAction}>{t("systemd.confirm")}</button>
           </div>
         </Modal>
       )}
@@ -364,7 +364,7 @@ function TimersTab({ onOpenLogs }) {
     try {
       setData(await api.systemdTimers());
     } catch (err) {
-      setError(err?.message || L("Failed to load timers", "Не удалось загрузить таймеры"));
+      setError(err?.message || t("systemd.errLoadTimers"));
     } finally {
       setLoading(false);
     }
@@ -374,21 +374,21 @@ function TimersTab({ onOpenLogs }) {
     load();
   }, []);
 
-  if (loading && !data) return <div class="sd-empty" role="status">{L("Loading systemd timers…", "Загрузка таймеров systemd…")}</div>;
+  if (loading && !data) return <div class="sd-empty" role="status">{t("systemd.loadingTimers")}</div>;
   if (error) {
     return (
       <div class="sd-banner is-danger" role="alert">
-        <div class="sd-banner-title">{L("Failed to load timers", "Не удалось загрузить таймеры")}</div>
+        <div class="sd-banner-title">{t("systemd.errLoadTimers")}</div>
         <p class="sd-banner-text">{error}</p>
         <div class="sd-actions">
-          <button type="button" class="sd-btn" onClick={load}>{L("Retry", "Повторить")}</button>
+          <button type="button" class="sd-btn" onClick={load}>{t("systemd.retry")}</button>
         </div>
       </div>
     );
   }
 
   const all = data?.timers ?? [];
-  const list = onlyStack ? all.filter((t) => t.isStack) : all;
+  const list = onlyStack ? all.filter((tm) => tm.isStack) : all;
 
   return (
     <div class="sd-wrap">
@@ -399,41 +399,41 @@ function TimersTab({ onOpenLogs }) {
           aria-pressed={onlyStack ? "true" : "false"}
           onClick={() => setOnlyStack((v) => !v)}
         >
-          {onlyStack ? L("Teleharness only ✓", "Только Teleharness ✓") : L("Teleharness only", "Только Teleharness")}
+          {onlyStack ? t("systemd.onlyStackChecked") : t("systemd.onlyStack")}
         </button>
         <button type="button" class="sd-btn" onClick={load} disabled={loading}>
-          {loading ? L("Refreshing…", "Обновляем…") : L("Refresh", "Обновить")}
+          {loading ? t("systemd.refreshing") : t("systemd.refresh")}
         </button>
       </div>
 
       {list.length === 0 ? (
-        <div class="sd-empty">{L("No active timers found.", "Активных таймеров не найдено.")}</div>
+        <div class="sd-empty">{t("systemd.noTimers")}</div>
       ) : (
         <ul class="sd-list">
-          {list.map((t) => (
-            <li key={t.unit} class={"sd-card" + (t.lastFailed ? " is-failed" : "")}>
+          {list.map((tm) => (
+            <li key={tm.unit} class={"sd-card" + (tm.lastFailed ? " is-failed" : "")}>
               <div class="sd-card-top">
                 <div class="sd-unit-info">
                   <div class="sd-unit-name">
-                    {t.unit}
-                    {t.isStack && <span class="sd-tag-stack">Teleharness</span>}
+                    {tm.unit}
+                    {tm.isStack && <span class="sd-tag-stack">Teleharness</span>}
                   </div>
-                  {t.description && <div class="sd-unit-desc">{t.description}</div>}
+                  {tm.description && <div class="sd-unit-desc">{tm.description}</div>}
                 </div>
-                <span class={"sd-status " + (t.lastFailed ? "is-fail" : "is-ok")}>
-                  <span aria-hidden="true">{t.lastFailed ? "✕" : "✓"}</span>
-                  <span>{t.lastFailed ? L("Error", "Ошибка") : L("Succeeded", "Успешно")}</span>
+                <span class={"sd-status " + (tm.lastFailed ? "is-fail" : "is-ok")}>
+                  <span aria-hidden="true">{tm.lastFailed ? "✕" : "✓"}</span>
+                  <span>{tm.lastFailed ? t("systemd.timerErr") : t("systemd.timerOk")}</span>
                 </span>
               </div>
               <div class="sd-meta">
-                <span>{L("Last run:", "Последний запуск:")} {t.lastAgoS != null ? L(`${fmtDurationSec(t.lastAgoS)} ago`, `${fmtDurationSec(t.lastAgoS)} назад`) : "—"}</span>
-                <span>{L("Next:", "Следующий:")} {t.nextInS != null ? (t.nextInS <= 0 ? L("now", "сейчас") : L(`in ${fmtDurationSec(t.nextInS)}`, `через ${fmtDurationSec(t.nextInS)}`)) : "—"}</span>
-                {t.activates && <span>{L("Service:", "Служба:")} {t.activates}</span>}
+                <span>{t("systemd.lastRun")} {tm.lastAgoS != null ? t("systemd.ago", { dur: fmtDurationSec(tm.lastAgoS) }) : "—"}</span>
+                <span>{t("systemd.nextRun")} {tm.nextInS != null ? (tm.nextInS <= 0 ? t("systemd.now") : t("systemd.inDur", { dur: fmtDurationSec(tm.nextInS) })) : "—"}</span>
+                {tm.activates && <span>{t("systemd.serviceLabel")} {tm.activates}</span>}
               </div>
-              {t.activates && (
+              {tm.activates && (
                 <div class="sd-actions">
-                  <button type="button" class="sd-btn" onClick={() => onOpenLogs(t.activates)}>
-                    {L("Service logs", "Журнал службы")}
+                  <button type="button" class="sd-btn" onClick={() => onOpenLogs(tm.activates)}>
+                    {t("systemd.serviceLogs")}
                   </button>
                 </div>
               )}
@@ -516,7 +516,7 @@ function LogsTab({ initialUnit = "" }) {
         setLines(Array.isArray(r?.lines) ? r.lines : []);
       }
     } catch (err) {
-      setError(err?.message || L("Failed to read journal", "Не удалось прочитать журнал"));
+      setError(err?.message || t("systemd.errReadJournal"));
     } finally {
       setLoading(false);
     }
@@ -570,7 +570,7 @@ function LogsTab({ initialUnit = "" }) {
     });
 
     es.onerror = () => {
-      setError(L("Live stream interrupted (check permissions or stream limit).", "Живой поток прерван (проверьте права или лимит стримов)."));
+      setError(t("systemd.streamInterrupted"));
       stopLive();
     };
   };
@@ -589,30 +589,18 @@ function LogsTab({ initialUnit = "" }) {
     try {
       const tail = lines.slice(-60).map((l) => l.text).join("\n");
       const prompt = [
-        L(
-          `Help diagnose the systemd service journal for \`${unit}\` (window: ${since}, filter: ${priority}).`,
-          `Помоги разобрать журнал systemd-службы \`${unit}\` (окно: ${since}, фильтр: ${priority}).`
-        ),
+        t("systemd.diagHeader", { unit, since, priority }),
         tail
-          ? L(
-              `\nRecent lines (secrets redacted):\n\`\`\`\n${tail}\n\`\`\``,
-              `\nПоследние строки (секреты отредактированы):\n\`\`\`\n${tail}\n\`\`\``
-            )
-          : L(
-              "\nNo journal lines found (or no access to systemd-journal). Check the service status and explain the cause.",
-              "\nСтрок в журнале не найдено (или нет доступа к systemd-journal). Проверь состояние службы и подскажи причину."
-            ),
-        L(
-          "\nIdentify the root cause and suggest safe remediation steps.",
-          "\nОпредели первопричину и предложи безопасные шаги исправления."
-        ),
+          ? t("systemd.diagTail", { tail })
+          : t("systemd.diagEmpty"),
+        t("systemd.diagFooter"),
       ].join("");
       const session = await createAndOpen();
       if (session?.id) {
         await send({ text: prompt, sessionId: session.id });
       }
     } catch (err) {
-      setError(err?.message || L("Failed to create agent chat", "Не удалось создать чат с агентом"));
+      setError(err?.message || t("systemd.errCreateChat"));
     } finally {
       setDiagnosing(false);
     }
@@ -629,7 +617,7 @@ function LogsTab({ initialUnit = "" }) {
       <div class="sd-controls">
         <select
           class="sd-select"
-          aria-label={L("Service for journal", "Служба для журнала")}
+          aria-label={t("systemd.serviceForLogAria")}
           value={unit}
           onChange={(e) => setUnit((e.target ?? e.currentTarget)?.value ?? unit)}
         >
@@ -641,25 +629,25 @@ function LogsTab({ initialUnit = "" }) {
         <select
           class="sd-select"
           style="flex: 0 1 130px"
-          aria-label={L("Time window", "Окно времени")}
+          aria-label={t("systemd.timeWindowAria")}
           value={since}
           disabled={live}
           onChange={(e) => setSince((e.target ?? e.currentTarget)?.value ?? "1h")}
         >
-          <option value="15m">{L("15 min", "15 мин")}</option>
-          <option value="1h">{L("1 hour", "1 час")}</option>
-          <option value="6h">{L("6 hours", "6 часов")}</option>
-          <option value="24h">{L("24 hours", "24 часа")}</option>
-          <option value="7d">{L("7 days", "7 дней")}</option>
+          <option value="15m">{t("systemd.win15m")}</option>
+          <option value="1h">{t("systemd.win1h")}</option>
+          <option value="6h">{t("systemd.win6h")}</option>
+          <option value="24h">{t("systemd.win24h")}</option>
+          <option value="7d">{t("systemd.win7d")}</option>
         </select>
       </div>
 
       <div class="sd-controls">
-        <div class="sd-pills" role="group" aria-label={L("Journal level", "Уровень журнала")}>
+        <div class="sd-pills" role="group" aria-label={t("systemd.logLevelAria")}>
           {[
-            { id: "all", label: L("All", "Все") },
-            { id: "warn", label: L("Warn+", "Предупр.+") },
-            { id: "err", label: L("Errors", "Ошибки") },
+            { id: "all", label: t("systemd.levelAll") },
+            { id: "warn", label: t("systemd.levelWarn") },
+            { id: "err", label: t("systemd.levelErr") },
           ].map((p) => (
             <button
               key={p.id}
@@ -675,8 +663,8 @@ function LogsTab({ initialUnit = "" }) {
         <input
           class="sd-input"
           type="search"
-          placeholder={L("Filter by text…", "Фильтр по тексту…")}
-          aria-label={L("Filter journal text", "Фильтр по тексту журнала")}
+          placeholder={t("systemd.filterTextPh")}
+          aria-label={t("systemd.filterTextAria")}
           value={query}
           onInput={(e) => setQuery((e.target ?? e.currentTarget)?.value ?? "")}
         />
@@ -685,7 +673,7 @@ function LogsTab({ initialUnit = "" }) {
       <div class="sd-actions">
         {!live ? (
           <button type="button" class="sd-btn" onClick={startLive}>
-            {L("● Live stream", "● Живой поток")}
+            {t("systemd.liveStream")}
           </button>
         ) : (
           <>
@@ -694,15 +682,15 @@ function LogsTab({ initialUnit = "" }) {
               class={"sd-btn " + (paused ? "" : "is-live")}
               onClick={() => setPaused((v) => !v)}
             >
-              {paused ? L("Resume", "Продолжить") : L("Pause", "Пауза")}
+              {paused ? t("systemd.resume") : t("systemd.pause")}
             </button>
             <button type="button" class="sd-btn is-danger" onClick={stopLive}>
-              {L("Stop", "Остановить")}
+              {t("systemd.stop")}
             </button>
           </>
         )}
         <button type="button" class="sd-btn" onClick={() => loadSnapshot(unit, since, priority, query)} disabled={loading}>
-          {L("Refresh", "Обновить")}
+          {t("systemd.refresh")}
         </button>
         <button
           type="button"
@@ -710,7 +698,7 @@ function LogsTab({ initialUnit = "" }) {
           aria-pressed={wrap ? "true" : "false"}
           onClick={() => setWrap((v) => !v)}
         >
-          {L("Wrap lines", "Перенос строк")}
+          {t("systemd.wrapLines")}
         </button>
         <button
           type="button"
@@ -718,7 +706,7 @@ function LogsTab({ initialUnit = "" }) {
           disabled={visibleLines.length === 0}
           onClick={() => copyText(visibleLines.map((l) => l.text).join("\n"), "log")}
         >
-          {copied === "log" ? L("Copied ✓", "Скопировано ✓") : L("Copy", "Скопировать")}
+          {copied === "log" ? t("systemd.copied") : t("systemd.copy")}
         </button>
         <button
           type="button"
@@ -726,26 +714,26 @@ function LogsTab({ initialUnit = "" }) {
           disabled={diagnosing}
           onClick={diagnoseWithAgent}
         >
-          {diagnosing ? L("Opening chat…", "Открываем чат…") : L("Diagnose with agent", "Разобрать с агентом")}
+          {diagnosing ? t("systemd.openingChat") : t("systemd.diagnose")}
         </button>
       </div>
 
       {dropped > 0 && (
         <div class="sd-mode-pill" role="status">
-          {L(`Dropped ${dropped} lines (stream rate limit)`, `Пропущено ${dropped} строк (ограничение потока)`)}
+          {t("systemd.droppedLines", { count: dropped })}
         </div>
       )}
 
       {accessDeniedCmd && (
         <div class="sd-banner is-warn" role="alert" data-journal-denied="1">
-          <div class="sd-banner-title">{L("No permission to read system journal", "Нет прав на чтение системного журнала")}</div>
+          <div class="sd-banner-title">{t("systemd.noJournalPermTitle")}</div>
           <p class="sd-banner-text">
-            {L("The service user is not in the ", "Пользователь сервиса не входит в группу ")}<code>systemd-journal</code>{L(" group. Run on the server for read-only log access:", ". Выполните на сервере для read-only доступа к логам:")}
+            {t("systemd.noJournalPermPrefix")}<code>systemd-journal</code>{t("systemd.noJournalPermSuffix")}
           </p>
           <div class="sd-code-row">
             <code class="sd-cmd">{accessDeniedCmd}</code>
             <button type="button" class="sd-btn" onClick={() => copyText(accessDeniedCmd, "cmd")}>
-              {copied === "cmd" ? L("Copied ✓", "Скопировано ✓") : L("Copy command", "Скопировать команду")}
+              {copied === "cmd" ? t("systemd.copied") : t("systemd.copyCmd")}
             </button>
           </div>
         </div>
@@ -753,17 +741,17 @@ function LogsTab({ initialUnit = "" }) {
 
       {error && (
         <div class="sd-banner is-danger" role="alert">
-          <div class="sd-banner-title">{L("Journal error", "Ошибка журнала")}</div>
+          <div class="sd-banner-title">{t("systemd.journalErrTitle")}</div>
           <p class="sd-banner-text">{error}</p>
         </div>
       )}
 
       {loading && visibleLines.length === 0 ? (
-        <div class="sd-empty" role="status">{L("Loading journal…", "Загрузка журнала…")}</div>
+        <div class="sd-empty" role="status">{t("systemd.loadingJournal")}</div>
       ) : visibleLines.length === 0 && !accessDeniedCmd ? (
-        <div class="sd-empty">{L("No entries for the selected period.", "Записей за выбранный период нет.")}</div>
+        <div class="sd-empty">{t("systemd.noJournalEntries")}</div>
       ) : visibleLines.length > 0 ? (
-        <div class={"sd-log-box" + (wrap ? " is-wrap" : "")} role="log" aria-label={L(`Journal ${unit}`, `Журнал ${unit}`)}>
+        <div class={"sd-log-box" + (wrap ? " is-wrap" : "")} role="log" aria-label={t("systemd.journalAria", { unit })}>
           {visibleLines.map((l, idx) => (
             <div key={idx} class={"sd-log-line is-" + (l.level || "info")}>
               {renderRedactedText(l.text)}

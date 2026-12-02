@@ -28,7 +28,7 @@
 //         getGitSettings, setGitSettings, cleanGitSettings,
 //         suggest: {claudeBin, codexShim, token, oc, timeoutMs?} }
 import path from "node:path";
-import { GitError, diffForPrompt, gitCommit, gitDiff, gitPush, gitStatus, openRepo, sanitize } from "../lib/git.js";
+import { GitError, diffForPrompt, gitBranches, gitCommit, gitDiff, gitFetch, gitPush, gitStatus, gitSwitch, openRepo, sanitize } from "../lib/git.js";
 import { OneshotError, ONESHOT_DIFF_MAX, cleanCommitMessage, commitPrompt, runAcpOneshot, runClaudeOneshot, runCodexOneshot, runOpencodeOneshot, suggestFailure } from "../lib/oneshot.js";
 import { ACP_PROVIDERS } from "../shared/engine.js";
 import { realpathSync } from "node:fs";
@@ -48,6 +48,27 @@ export function publicStatus(st, base, admin) {
   const rootRel = rel != null && !path.isAbsolute(rel) ? rel : null;
   const name = path.basename(base || st.root) || null;
   return { ...st, root: admin ? st.root : null, rootRel, name };
+}
+
+export function publicBranches(info, admin) {
+  if (!info || !info.repo) return { repo: false, canSwitch: false, canFetch: false, local: [], remote: [], worktrees: [] };
+  const isAdmin = Boolean(admin);
+  return {
+    ...info,
+    root: isAdmin ? info.root : null,
+    canSwitch: isAdmin,
+    canFetch: isAdmin,
+    local: (info.local ?? []).map((b) => ({
+      ...b,
+      worktreePath: isAdmin ? b.worktreePath : null,
+    })),
+    remote: info.remote ?? [],
+    worktrees: (info.worktrees ?? []).map((w) => ({
+      ...w,
+      label: w.path ? (path.basename(w.path) || w.path) : "",
+      path: isAdmin ? w.path : null,
+    })),
+  };
 }
 
 export function gitRoutes(deps) {
@@ -206,6 +227,66 @@ export function gitRoutes(deps) {
           const repo = await withRepo(ctx);
           if (!repo) return;
           return sendJson(res, 200, await gitPush(repo));
+        } catch (err) {
+          return gitFail(res, err);
+        }
+      },
+    },
+    {
+      method: "GET",
+      path: "/teleharness/api/git/branches",
+      scope: "user",
+      handler: async (ctx) => {
+        const { res, admin } = ctx;
+        try {
+          const r = await repoOf(ctx);
+          if (r.status) return sendJson(res, r.status, { error: r.error });
+          if (!r.repo) return sendJson(res, 200, publicBranches({ repo: false }, admin));
+          return sendJson(res, 200, publicBranches(await gitBranches(r.repo), admin));
+        } catch (err) {
+          return gitFail(res, err);
+        }
+      },
+    },
+    {
+      method: "POST",
+      path: "/teleharness/api/git/fetch",
+      scope: "user",
+      handler: async (ctx) => {
+        const { req, res, admin } = ctx;
+        req.resume();
+        if (!admin) return sendJson(res, 403, { error: "fetch доступен только администратору", kind: "forbidden" });
+        try {
+          const repo = await withRepo(ctx);
+          if (!repo) return;
+          const info = await gitFetch(repo);
+          return sendJson(res, 200, { ok: true, ...publicBranches(info, admin) });
+        } catch (err) {
+          return gitFail(res, err);
+        }
+      },
+    },
+    {
+      method: "POST",
+      path: "/teleharness/api/git/switch",
+      scope: "user",
+      handler: async (ctx) => {
+        const { req, res, admin } = ctx;
+        if (!admin) {
+          req.resume();
+          return sendJson(res, 403, { error: "переключение веток доступно только администратору", kind: "forbidden" });
+        }
+        const body = await deps.readJsonBody(req, 16 * 1024);
+        if (!body || typeof body !== "object" || Array.isArray(body)) return sendJson(res, 400, { error: "bad json body" });
+        try {
+          const repo = await withRepo(ctx);
+          if (!repo) return;
+          const out = await gitSwitch(repo, {
+            branch: body.branch,
+            create: Boolean(body.create),
+            from: typeof body.from === "string" ? body.from : null,
+          });
+          return sendJson(res, 200, out);
         } catch (err) {
           return gitFail(res, err);
         }

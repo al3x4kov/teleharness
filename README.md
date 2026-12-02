@@ -82,13 +82,14 @@ Teleharness launches the **real local CLIs** installed on your machine (keeping 
 
 ## What it does
 
-- **Four CLI families in one window:** Claude Code, Codex, Gemini/Copilot (ACP), and opencode run side by side with live tool steps, subagent cards, an MCP/Skills/Plan side panel, SQLite FTS5 search, Office/PPTX preview, Obsidian vault cache, and optional local CPU voice.
+- **Four CLI families in one window (11 languages + Arabic RTL):** Claude Code, Codex, Gemini/Copilot (ACP), and opencode run side by side with live tool steps, subagent cards, an MCP/Skills/Plan/Dev Services side panel, SQLite FTS5 search, Office/PPTX preview, Obsidian vault cache, optional local CPU voice, and 11 UI languages (`en`, `ru`, `zh-CN`, `ja`, `ko`, `de`, `fr`, `es`, `pt`, `hi`, `ar` with RTL) synced per user across devices.
+- **Multi-Repo Developer Workspace & Dev Services Radar:** server-side Workspace Registry auto-discovers Git/OpenSpec repositories (with Rust/Cargo, Node, Python, Go, Docker stack hints) and disambiguates duplicate folder names; multi-branch Git (`fetch`/switch/create) + cross-repo OpenSpec overview; admin-only Dev Services & Debugger Radar (`tokio-console`, LLDB/GDB, Rust `target/debug`, Node Inspector, Docker, `.teleharness/services.json`) with one-click SSH tunnels and IDE attach snippets.
 - **Attention Board, Diff Review, Adversarial Verification & Plan-First:** all sessions and runs are grouped into *Waiting*, *Working*, *Done*, and *Failed* with a side preview pane, inline diff comments by line range, read-only plan approval before files are edited, and one-click **Adversarial Cross-Model Verification** (an independent CLI family checks the diff in an ephemeral read-only context against optional OpenSpec criteria, returning a fail-closed `pass`/`fail`/`needs_human` verdict with findings you can turn into inline review comments).
 - **Git worktrees and cost accounting:** parallel chats work in separate git worktrees with file-overlap warnings and dry-run conflict checks. Cost tracking compares API-equivalent token spend against your flat subscriptions.
 - **Cross-CLI Relay (manual and automatic):** when a Claude or Codex quota limit hits mid-task, continue the same thread in the same folder on another CLI or fallback model. ([Details](docs/cross-cli-handoff.md))
-- **OpenSpec Workbench + Beads & Cross-CLI MCP Control Plane:** track OpenSpec changes, canonical specs, drift, and toggle `tasks.md` checklists from the UI; manage MCP servers across Claude Code, Codex, OpenCode, and ACP with drift diffing, live token budget meter, profiles, and snapshot rollbacks.
+- **OpenSpec Workbench + Beads & Cross-CLI MCP Control Plane:** track OpenSpec changes, canonical specs, drift, and toggle `tasks.md` checklists across repositories from the UI; manage MCP servers across Claude Code, Codex, OpenCode, and ACP with drift diffing, live token budget meter, profiles, and snapshot rollbacks.
 - **Mobile Web Terminal (PTY), Telegram Bridge & Systemd Lite UI:** admin-only interactive browser shell (WebSocket + SSE fallback, mobile modifier bar), one-tap Telegram approval/question notifications with secret redaction & danger guard, and Linux systemd units/timers/journald inspection.
-- **Shared Portal Security:** fail-closed tenant OS sandbox (Linux Docker / macOS Seatbelt), host egress proxy with domain approval workflow, Memory Guard for protected instruction files, 11-probe sandbox selftest, Codex gate, and redacted audit journal.
+- **Shared Portal Security & Skill/MCP Firewall:** fail-closed tenant OS sandbox (Linux Docker / macOS Seatbelt), host egress proxy with domain approval workflow, Memory Guard for protected instruction files, 11-probe sandbox selftest, Codex gate, redacted audit journal, plus **Skill & MCP Security Firewall** (15-rule static scanner for BiDi/zero-width/prompt-injection/curl-pipe/secret-harvest, SHA-256 lockfile rug-pull detection, MCP sync gate, and external GitHub trigger **Taint Mode** approval gates).
 - **Temporal pipelines, Adversarial Verify Gate, Self-Healing Supervisor & GitHub background agents (optional):** chain Claude, Codex, Gemini (ACP), opencode, allowlisted shell commands, cross-family **Verify** gates (`block` / `approve` + rework loop / `report`), and human approval gates into durable workflows that survive restarts, resume from any step, and trigger from GitHub issues or failed CI. An optional detached **Pipeline Supervisor Agent** (`TeleharnessPipelineSupervisorV1`) watches each run with zero LLM quota usage while healthy; on `FAILED`/`TIMED_OUT` it opens a scoped healing agent chat, diagnoses and fixes the root cause, and automatically resumes from the failed step (1–5 attempts, recursion-guarded, one-click Stop) or escalates to the Attention Board, Telegram, and Web Push. ([Details](docs/temporal.md))
 
 Full screen-by-screen walkthrough and feature table: **[Visual Tour (`docs/tour.md`)](docs/tour.md)**.
@@ -128,7 +129,7 @@ Checks Node, stores state in `~/.teleharness`, serves the prebuilt UI bundle (or
 <summary><b>macOS / Linux</b></summary>
 
 ```bash
-git clone --branch v2.21.2 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.24.1 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci && npm run build
 
@@ -146,7 +147,7 @@ claude setup-token                 # put token into .env as CLAUDE_CODE_OAUTH_TO
 <summary><b>Windows (PowerShell)</b></summary>
 
 ```powershell
-git clone --branch v2.21.2 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.24.1 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci; npm run build
 
@@ -167,7 +168,7 @@ node server.js                     # → http://127.0.0.1:4170/teleharness/
 <summary><b>Docker (full self-hosted stack)</b></summary>
 
 ```bash
-git clone --branch v2.21.2 https://github.com/al3x4kov/teleharness.git && cd teleharness
+git clone --branch v2.24.1 https://github.com/al3x4kov/teleharness.git && cd teleharness
 docker compose --profile selfhosted up -d --build
 docker compose --profile selfhosted logs teleharness | grep -i "admin token"
 # → http://127.0.0.1:4170/teleharness/  (Temporal UI: http://127.0.0.1:8233)

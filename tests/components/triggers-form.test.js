@@ -59,7 +59,7 @@ test("шаблон: поля, готовность зелёная → созда
   const calls = routes();
   const h = t$.mount(ui.TriggerForm, { capabilities: CAPS });
   await t$.waitFor(() => byText(h.root, "h2", "Задача → PR"));
-  await t$.waitFor(() => $(h.root, "select.t-input")?.value === "/srv/projects/app", { tries: 60 });
+  await t$.waitFor(() => $(h.root, '[role="combobox"][aria-label="Папка проекта"]')?.textContent?.includes("app"), { tries: 60 });
   const repo = $(h.root, 'input[placeholder="owner/repo"]');
   t$.typeInto(repo, "acme/app");
   await settle(h, () => byText(h.root, ".t-ready", "Готово к созданию"));

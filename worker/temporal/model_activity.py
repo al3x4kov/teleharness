@@ -367,19 +367,28 @@ async def portal_step_pr(arg: dict) -> dict:
 
 
 @activity.defn(name="TeleharnessPortalCommandV1")
-async def portal_step_command(step_id: str) -> dict:
+async def portal_step_command(step_arg) -> dict:
     """Execute a pipeline command step (exec / temporal-workflow) via the portal Unix socket.
 
-    Does not require PostgreSQL. Sends heartbeats every 10s (or heartbeat_timeout / 3)
-    and returns only compact metadata (never raw stdout or secrets).
+    Does not require PostgreSQL. Sends heartbeats every 10s (or heartbeat_timeout / 3),
+    supports taint approval (needs_approval) and accepts either str (legacy) or {"stepId", "approved"}.
     """
     info = activity.info()
+    approved = None
+    if isinstance(step_arg, dict):
+        step_id = step_arg.get("stepId")
+        if isinstance(step_arg.get("approved"), bool):
+            approved = step_arg.get("approved")
+    else:
+        step_id = step_arg
     if not isinstance(step_id, str) or not step_id:
         raise ApplicationError("Invalid command step id", type="InvalidPortalCommand", non_retryable=True)
     deadline_ms = int((info.started_time + info.start_to_close_timeout).timestamp() * 1000)
     hb_interval = min(2.0, info.heartbeat_timeout.total_seconds() / 3.0) if info.heartbeat_timeout else 2.0
     hb_interval = max(0.2, hb_interval)
     request = {"workflowId": info.workflow_id, "stepId": step_id}
+    if approved is not None:
+        request["approved"] = approved
     cancel_signal = CancelSignal()
     task = asyncio.create_task(asyncio.to_thread(portal, "step", request, deadline_ms, cancel_signal))
     try:
@@ -397,6 +406,8 @@ async def portal_step_command(step_id: str) -> dict:
     if state == "failed":
         detail = str(reply.get("error") or reply.get("reason") or "Command step failed")[:500]
         raise ApplicationError(detail, type="CommandFailed", non_retryable=bool(reply.get("nonRetryable")))
+    if state == "needs_approval":
+        return {"state": "needs_approval", "reason": str(reply.get("reason") or "tainted_run")[:120]}
     if state == "slot_wait":
         return {"state": "slot_wait", "reason": str(reply.get("reason") or "command_slots_busy")[:120]}
     if state != "done":

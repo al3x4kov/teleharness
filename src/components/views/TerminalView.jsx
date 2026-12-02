@@ -4,12 +4,13 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import "./terminal.css";
 import { api } from "../../lib/api.js";
-import { L } from "../../lib/i18n.js";
 import { createAnsiScreen, splitUrls } from "../../lib/ansi.js";
+import { t } from "../../lib/i18n.js";
 import { me } from "../../lib/store.js";
 import { navigate, useRoute } from "../../lib/router.js";
 import { MenuButton } from "../Menu.jsx";
 import { Modal } from "./HomeView.jsx";
+import ProjectPicker from "../ProjectPicker.jsx";
 
 const FONT_KEY = "teleharness.terminal.fontSize";
 const MIN_FONT = 11;
@@ -51,9 +52,9 @@ function estimateGrid(el, fontSize) {
 
 function getQuickCommands() {
   return [
-    { id: "claude-login", label: L("Sign in to Claude", "Войти в Claude"), cmd: "claude auth login\r", sub: "claude auth login" },
-    { id: "codex-login", label: L("Sign in to Codex", "Войти в Codex"), cmd: "codex login\r", sub: "codex login" },
-    { id: "git-status", label: L("Check git status", "Проверить git status"), cmd: "git status\r", sub: "git status" },
+    { id: "claude-login", label: t("term.quick.claudeLogin"), cmd: "claude auth login\r", sub: "claude auth login" },
+    { id: "codex-login", label: t("term.quick.codexLogin"), cmd: "codex login\r", sub: "codex login" },
+    { id: "git-status", label: t("term.quick.gitStatus"), cmd: "git status\r", sub: "git status" },
   ];
 }
 
@@ -63,14 +64,14 @@ function getSpecialKeys() {
     { id: "tab", label: "Tab", seq: "\t" },
     { id: "ctrl", label: "Ctrl", sticky: true },
     { id: "ctrl-c", label: "Ctrl+C", seq: "\x03", danger: true },
-    { id: "up", label: "↑", seq: "\x1b[A", aria: L("Up arrow", "Стрелка вверх") },
-    { id: "down", label: "↓", seq: "\x1b[B", aria: L("Down arrow", "Стрелка вниз") },
-    { id: "left", label: "←", seq: "\x1b[D", aria: L("Left arrow", "Стрелка влево") },
-    { id: "right", label: "→", seq: "\x1b[C", aria: L("Right arrow", "Стрелка вправо") },
+    { id: "up", label: "↑", seq: "\x1b[A", aria: t("term.key.up") },
+    { id: "down", label: "↓", seq: "\x1b[B", aria: t("term.key.down") },
+    { id: "left", label: "←", seq: "\x1b[D", aria: t("term.key.left") },
+    { id: "right", label: "→", seq: "\x1b[C", aria: t("term.key.right") },
     { id: "pipe", label: "|", seq: "|" },
     { id: "slash", label: "/", seq: "/" },
     { id: "tilde", label: "~", seq: "~" },
-    { id: "paste", label: L("Paste", "Вставить"), paste: true },
+    { id: "paste", label: t("term.key.paste"), paste: true },
   ];
 }
 
@@ -100,6 +101,10 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
   const [quickOpen, setQuickOpen] = useState(false);
   const [confirmClose, setConfirmClose] = useState(null); // session obj
   const [lines, setLines] = useState([[]]);
+  const [pickProjectOpen, setPickProjectOpen] = useState(false);
+  const [wsProjects, setWsProjects] = useState(null);
+  const [wsLoading, setWsLoading] = useState(false);
+  const [pickedDir, setPickedDir] = useState("");
 
   const screensRef = useRef(new Map()); // sessionId -> createAnsiScreen()
   const wsRef = useRef(null);
@@ -157,25 +162,44 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
     } catch (err) {
       const code = err?.body?.code;
       if (err?.status === 503 || code === "terminal_disabled") {
-        setDisabledInfo({ reason: code || "terminal_disabled", message: err?.body?.error || L("Terminal is disabled on the server (TELEHARNESS_TERMINAL=0)", "Терминал отключён на сервере (TELEHARNESS_TERMINAL=0)") });
+        setDisabledInfo({ reason: code || "terminal_disabled", message: err?.body?.error || t("term.disabledEnv") });
       } else if (err?.status === 429 || code === "max_sessions") {
         if (Array.isArray(err?.body?.sessions)) setSessions(err.body.sessions);
         setBanner({
           tone: "warn",
-          text: err?.body?.error || L(`Maximum of ${maxSessions} sessions reached. Close one to open a new one.`, `Открыто максимум ${maxSessions} сессии. Закройте одну, чтобы открыть новую.`),
+          text: err?.body?.error || t("term.maxSessions", { n: maxSessions }),
         });
       } else if (code === "cwd_not_found") {
         const fb = err?.body?.fallbackDir || defaultDir;
         setBanner({
           tone: "error",
-          text: err?.body?.error || L("Directory not found on server.", "Папка не найдена на сервере."),
-          action: fb ? { label: L("Open in home directory", "Открыть в домашней папке"), run: () => createSession(fb) } : null,
+          text: err?.body?.error || t("term.cwdNotFound"),
+          action: fb ? { label: t("term.openHome"), run: () => createSession(fb) } : null,
         });
       } else {
-        setBanner({ tone: "error", text: err?.body?.error || err?.message || L("Failed to open terminal", "Не удалось открыть терминал") });
+        setBanner({ tone: "error", text: err?.body?.error || err?.message || t("term.openFailed") });
       }
       return null;
     }
+  };
+
+  const loadWorkspaces = async (refresh = false) => {
+    if (!isAdmin) return;
+    setWsLoading(true);
+    try {
+      const r = await api.workspaces(refresh ? { refresh: true } : undefined);
+      setWsProjects(Array.isArray(r?.projects) ? r.projects : []);
+    } catch {
+      setWsProjects((prev) => prev ?? []);
+    } finally {
+      setWsLoading(false);
+    }
+  };
+
+  const openProjectPicker = () => {
+    setPickedDir(activeSession?.cwd || requestedDir || defaultDir || "");
+    setPickProjectOpen(true);
+    if (wsProjects === null) void loadWorkspaces(false);
   };
 
   // Boot: load existing sessions & auto-open requested directory or first session
@@ -188,7 +212,7 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
         const data = await api.terminalSessions();
         if (cancelled) return;
         if (data?.enabled === false) {
-          setDisabledInfo({ reason: data.reason || "terminal_disabled", message: data.message || L("Terminal is disabled on the server", "Терминал отключён на сервере") });
+          setDisabledInfo({ reason: data.reason || "terminal_disabled", message: data.message || t("term.disabledServer") });
           setLoading(false);
           return;
         }
@@ -214,9 +238,9 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
       } catch (err) {
         if (cancelled) return;
         if (err?.status === 503) {
-          setDisabledInfo({ reason: "terminal_disabled", message: err?.body?.error || L("Terminal is disabled on the server", "Терминал отключён на сервере") });
+          setDisabledInfo({ reason: "terminal_disabled", message: err?.body?.error || t("term.disabledServer") });
         } else {
-          setBanner({ tone: "error", text: err?.body?.error || L("Failed to load terminal sessions", "Не удалось загрузить сессии терминала") });
+          setBanner({ tone: "error", text: err?.body?.error || t("term.loadFailed") });
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -281,9 +305,9 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
         setSessions((prev) => prev.map((s) => (s.id === activeId ? { ...s, ...(meta || {}), alive: false, exitCode: code, hasForegroundChild: false, foregroundProcess: null } : s)));
         setBanner({
           tone: "warn",
-          text: L(`Session exited (code ${code}).`, `Сессия завершена (код ${code}).`),
+          text: t("term.exited", { code }),
           action: {
-            label: L("Open new in this folder", "Открыть новую в этой папке"),
+            label: t("term.openNewHere"),
             run: () => {
               const cur = sessions.find((s) => s.id === activeId);
               createSession(meta?.cwd || cur?.cwd || defaultDir);
@@ -346,9 +370,9 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
           setSessions((prev) => prev.map((s) => (s.id === activeId ? { ...s, alive: false } : s)));
           setBanner({
             tone: "warn",
-            text: L("Session ended after server restart.", "Сессия завершена после перезапуска сервера."),
+            text: t("term.endedRestart"),
             action: {
-              label: L("Open new in this folder", "Открыть новую в этой папке"),
+              label: t("term.openNewHere"),
               run: () => {
                 const cur = sessions.find((s) => s.id === activeId);
                 createSession(cur?.cwd || defaultDir);
@@ -407,7 +431,7 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
         if (!opened) {
           startSse();
         } else {
-          setTransport((t) => (t === "closed" ? "closed" : "reconnecting"));
+          setTransport((cur) => (cur === "closed" ? "closed" : "reconnecting"));
           startSse();
         }
       };
@@ -480,9 +504,9 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
         setTransport("closed");
         setBanner({
           tone: "warn",
-          text: L("Session ended after server restart.", "Сессия завершена после перезапуска сервера."),
+          text: t("term.endedRestart"),
           action: {
-            label: L("Open new in this folder", "Открыть новую в этой папке"),
+            label: t("term.openNewHere"),
             run: () => createSession(activeSession?.cwd || defaultDir),
           },
         });
@@ -593,7 +617,7 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
         const text = await navigator.clipboard?.readText?.();
         if (text) await sendData(text);
       } catch {
-        setBanner({ tone: "warn", text: L("Clipboard access was denied by the browser — paste text into the input field.", "Доступ к буферу обмена запрещён браузером — вставьте текст в поле ввода.") });
+        setBanner({ tone: "warn", text: t("term.clipboardDenied") });
       }
       inputRef.current?.focus?.();
       return;
@@ -605,9 +629,9 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
   const transportLabel =
     transport === "ws" ? "WS"
     : transport === "sse" ? "SSE"
-    : transport === "reconnecting" ? L("Reconnecting…", "Переподключение…")
-    : transport === "closed" ? L("Closed", "Завершена")
-    : L("Connecting…", "Подключение…");
+    : transport === "reconnecting" ? t("term.reconnecting")
+    : transport === "closed" ? t("term.closed")
+    : t("term.connecting");
 
   const transportClass =
     transport === "ws" ? "is-ws"
@@ -618,19 +642,19 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
   return (
     <div class="term-page" data-feat="FEAT-21.4">
       <header class="term-topbar">
-        <button class="icon-btn" type="button" onClick={back} aria-label={L("Back", "Назад")}>
+        <button class="icon-btn" type="button" onClick={back} aria-label={t("common.back")}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M15 18l-6-6 6-6" />
           </svg>
         </button>
         <div class="term-title-wrap">
-          <h1 class="term-title">{L("Terminal", "Терминал")}</h1>
+          <h1 class="term-title">{t("term.title")}</h1>
         </div>
         <div class="term-head-actions">
-          <button class="term-btn" type="button" onClick={() => changeFont(-1)} disabled={fontSize <= MIN_FONT} aria-label={L("Decrease font size", "Уменьшить шрифт")}>
+          <button class="term-btn" type="button" onClick={() => changeFont(-1)} disabled={fontSize <= MIN_FONT} aria-label={t("term.fontDecrease")}>
             A−
           </button>
-          <button class="term-btn" type="button" onClick={() => changeFont(1)} disabled={fontSize >= MAX_FONT} aria-label={L("Increase font size", "Увеличить шрифт")}>
+          <button class="term-btn" type="button" onClick={() => changeFont(1)} disabled={fontSize >= MAX_FONT} aria-label={t("term.fontIncrease")}>
             A+
           </button>
           <div class="term-quick-wrap" ref={quickRef}>
@@ -642,10 +666,10 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
               disabled={!activeSession?.alive}
               onClick={() => setQuickOpen((v) => !v)}
             >
-              {L("Commands ▾", "Команды ▾")}
+              {t("term.commandsBtn")}
             </button>
             {quickOpen && (
-              <div class="term-quick-menu" role="menu" aria-label={L("Quick commands", "Быстрые команды")}>
+              <div class="term-quick-menu" role="menu" aria-label={t("term.quickMenuAria")}>
                 {getQuickCommands().map((q) => (
                   <button
                     key={q.id}
@@ -674,7 +698,7 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
                     }
                   }}
                 >
-                  <span>{L("Clear screen", "Очистить экран")}</span>
+                  <span>{t("term.clearScreen")}</span>
                   <span class="term-quick-sub">Ctrl+L</span>
                 </button>
                 <button
@@ -686,8 +710,8 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
                     sendSignal("SIGKILL");
                   }}
                 >
-                  <span>{L("Force kill (SIGKILL)", "Принудительно завершить (SIGKILL)")}</span>
-                  <span class="term-quick-sub">{L("Stop a hung process", "Остановить зависший процесс")}</span>
+                  <span>{t("term.sigkill")}</span>
+                  <span class="term-quick-sub">{t("term.sigkillSub")}</span>
                 </button>
               </div>
             )}
@@ -697,13 +721,13 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
 
       {disabledInfo ? (
         <div class="term-empty-state" role="status">
-          <h2>{L("Terminal is disabled on the server", "Терминал отключён на сервере")}</h2>
+          <h2>{t("term.disabledServer")}</h2>
           <p>{disabledInfo.message}</p>
-          <p>{L("To enable the web terminal, remove the environment variable ", "Чтобы включить веб-терминал, уберите переменную окружения ")}<code>TELEHARNESS_TERMINAL=0</code>{L(" and restart the server.", " и перезапустите сервер.")}</p>
+          <p>{t("term.disabledHintBefore")}<code>TELEHARNESS_TERMINAL=0</code>{t("term.disabledHintAfter")}</p>
         </div>
       ) : (
         <>
-          <div class="term-tabs-bar" role="tablist" aria-label={L("Terminal sessions", "Сессии терминала")}>
+          <div class="term-tabs-bar" role="tablist" aria-label={t("term.sessionsAria")}>
             {sessions.map((s) => {
               const isActive = s.id === activeId;
               const dotClass = !s.alive ? "is-dead" : s.hasForegroundChild ? "is-busy" : "";
@@ -726,7 +750,7 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
                   <button
                     type="button"
                     class="term-tab-close"
-                    aria-label={L(`Close session ${s.name || s.id}`, `Закрыть сессию ${s.name || s.id}`)}
+                    aria-label={t("term.closeSessionAria", { name: s.name || s.id })}
                     onClick={() => requestClose(s)}
                   >
                     ×
@@ -737,11 +761,20 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
             <button
               type="button"
               class="term-btn"
-              aria-label={L("New terminal session", "Новая сессия терминала")}
+              aria-label={t("term.newSessionAria")}
               disabled={sessions.filter((s) => s.alive).length >= maxSessions}
               onClick={() => createSession(activeSession?.cwd || requestedDir || defaultDir)}
             >
-              {L("+ New", "+ Новая")}
+              {t("term.newSessionBtn")}
+            </button>
+            <button
+              type="button"
+              class="term-btn"
+              aria-label={t("term.openInProjectAria")}
+              disabled={sessions.filter((s) => s.alive).length >= maxSessions}
+              onClick={openProjectPicker}
+            >
+              {t("term.openInProjectBtn")}
             </button>
           </div>
 
@@ -758,14 +791,14 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
 
           {loading ? (
             <div class="term-empty-state" role="status">
-              <p>{L("Connecting to terminal…", "Подключение к терминалу…")}</p>
+              <p>{t("term.connectingState")}</p>
             </div>
           ) : !activeSession ? (
             <div class="term-empty-state">
-              <h2>{L("No active sessions", "Нет активных сессий")}</h2>
-              <p>{L("Open a shell session on the server host. Input and output are not saved to disk.", "Откройте shell-сессию на хосте сервера. Ввод и вывод не сохраняются на диск.")}</p>
+              <h2>{t("term.noSessions")}</h2>
+              <p>{t("term.noSessionsHint")}</p>
               <button type="button" class="term-btn is-primary" onClick={() => createSession(requestedDir || defaultDir)}>
-                {L("Open terminal", "Открыть терминал")}
+                {t("term.openTerminal")}
               </button>
             </div>
           ) : (
@@ -775,10 +808,10 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
                   <span class={"term-pill " + transportClass} data-transport={transport}>{transportLabel}</span>
                   <span class="term-cwd" title={activeSession.cwd}>{activeSession.cwd}</span>
                   {activeSession.foregroundProcess && (
-                    <span class="term-pill is-warn" title={L("Active process", "Активный процесс")}>{activeSession.foregroundProcess}</span>
+                    <span class="term-pill is-warn" title={t("term.activeProcess")}>{activeSession.foregroundProcess}</span>
                   )}
                 </div>
-                <span class="term-privacy">{L("Input and output are not saved to disk", "Ввод и вывод не сохраняются на диск")}</span>
+                <span class="term-privacy">{t("term.privacy")}</span>
               </div>
 
               <div
@@ -820,8 +853,8 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
                   autocapitalize="off"
                   spellcheck={false}
                   disabled={!activeSession.alive}
-                  placeholder={ctrlSticky ? L("Ctrl mode: press a letter (e.g. c, d, l)…", "Режим Ctrl: нажмите букву (например c, d, l)…") : L("Type a command and press Enter…", "Введите команду и нажмите Enter…")}
-                  aria-label={L("Terminal command input", "Ввод команды в терминал")}
+                  placeholder={ctrlSticky ? t("term.placeholderCtrl") : t("term.placeholder")}
+                  aria-label={t("term.inputAria")}
                   onInput={(e) => {
                     const val = (e.target ?? e.currentTarget)?.value ?? "";
                     if (ctrlSticky && val.length === 1) {
@@ -838,7 +871,7 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
                 </button>
               </form>
 
-              <div class="term-keys-bar" role="toolbar" aria-label={L("Terminal special keys", "Спецклавиши терминала")} data-testid="term-keys-bar">
+              <div class="term-keys-bar" role="toolbar" aria-label={t("term.keysAria")} data-testid="term-keys-bar">
                 {getSpecialKeys().map((k) => (
                   <button
                     key={k.id}
@@ -849,7 +882,7 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
                     disabled={!activeSession.alive && !k.sticky}
                     onClick={() => handleSpecialKey(k)}
                   >
-                    {k.sticky && ctrlSticky ? L("Ctrl (on)", "Ctrl (вкл)") : k.label}
+                    {k.sticky && ctrlSticky ? t("term.key.ctrlOn") : k.label}
                   </button>
                 ))}
               </div>
@@ -859,14 +892,45 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
       )}
 
       {confirmClose && (
-        <Modal title={L("Close active session?", "Закрыть активную сессию?")} onClose={() => setConfirmClose(null)}>
+        <Modal title={t("term.confirmCloseTitle")} onClose={() => setConfirmClose(null)}>
           <p class="modal-text">
-            {L(`Terminal "${confirmClose.name}" is running `, `В терминале «${confirmClose.name}» запущен процесс `)}<code>{confirmClose.foregroundProcess || L("child process", "дочерний процесс")}</code>{L(". Close the session and terminate the process?", ". Закрыть сессию и завершить процесс?")}
+            {t("term.confirmCloseBefore", { name: confirmClose.name })}<code>{confirmClose.foregroundProcess || t("term.childProcess")}</code>{t("term.confirmCloseAfter")}
           </p>
           <div class="modal-actions">
-            <button class="btn" type="button" onClick={() => setConfirmClose(null)}>{L("Cancel", "Отмена")}</button>
+            <button class="btn" type="button" onClick={() => setConfirmClose(null)}>{t("common.cancel")}</button>
             <button class="btn-danger" type="button" onClick={() => doCloseSession(confirmClose, true)}>
-              {L("Close and terminate", "Закрыть и завершить")}
+              {t("term.closeAndTerminate")}
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {pickProjectOpen && (
+        <Modal title={t("term.pickProjectTitle")} onClose={() => setPickProjectOpen(false)}>
+          <p class="modal-text">{t("term.pickProjectDesc")}</p>
+          <ProjectPicker
+            projects={wsProjects ?? []}
+            value={pickedDir}
+            loading={wsLoading && wsProjects === null}
+            refreshing={wsLoading}
+            ariaLabel={t("term.pickProjectAria")}
+            showPath={true}
+            onRefresh={() => loadWorkspaces(true)}
+            onChange={(dir) => setPickedDir(dir)}
+          />
+          <div class="modal-actions">
+            <button class="btn" type="button" onClick={() => setPickProjectOpen(false)}>{t("common.cancel")}</button>
+            <button
+              class="btn-primary"
+              type="button"
+              disabled={!pickedDir}
+              onClick={() => {
+                const target = pickedDir;
+                setPickProjectOpen(false);
+                if (target) void createSession(target);
+              }}
+            >
+              {t("term.openTab")}
             </button>
           </div>
         </Modal>

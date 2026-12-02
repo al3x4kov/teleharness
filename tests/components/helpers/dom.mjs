@@ -8,7 +8,12 @@
 // Сеть: fetch подменяется фейком (installFetch), EventSource — заглушкой;
 // реальных запросов из тестов не бывает.
 import { after } from "node:test";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { Window } from "happy-dom";
+
+const LOCALES_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "src", "lib", "i18n", "locales");
 
 let win = null;
 
@@ -128,6 +133,9 @@ export function setupDom({ url = "https://teleharness.test/teleharness/" } = {})
   // Без SpeechRecognition = «не secure context»: голосовой режим выключен.
   delete globalThis.SpeechRecognition;
   delete globalThis.webkitSpeechRecognition;
+
+  // FEAT-03.30: load lazy locale JSONs directly from src/lib/i18n/locales/ in happy-dom tests.
+  define("__TELEHARNESS_LOAD_DICT__", (id) => JSON.parse(readFileSync(path.join(LOCALES_DIR, `${id}.json`), "utf8")));
 
   installFetch();
 

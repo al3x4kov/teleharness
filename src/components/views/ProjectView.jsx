@@ -5,11 +5,12 @@
 // added via «Добавить проект» can be removed from the list here (their chats
 // stay in history); auto-projects (folders with chats) have no trash can.
 // Chats opened here remember the project as their «Назад» target.
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import "../views.css";
 import {
-  busyMap, createAndOpen, deleteChat, explainApiError, removeUserProject, renameSession, agents, sessions, setNotice, userProjects, me
+  busyMap, createAndOpen, deleteChat, explainApiError, me, removeUserProject, renameSession, agents, sessions, setNotice, userProjects,
 } from "../../lib/store.js";
+import { api } from "../../lib/api.js";
 import { dirBasename, groupSessionsByDate, isPipelineStepSession, isSubagentSession, projectDisplayName } from "../../lib/normalize.js";
 import { navigate } from "../../lib/router.js";
 import { gitHash } from "../../lib/git-client.js"; // FEAT-18.8
@@ -17,6 +18,7 @@ import BranchIcon from "../git/BranchIcon.jsx"; // TASK-18.13 D9
 import "../git/git.css";
 import { Glyph } from "../Pickers.jsx";
 import { ProjectCost } from "./ProjectCost.jsx"; // FEAT-20.6
+import DevServicesCard from "../DevServicesCard.jsx"; // FEAT-23.3
 import {
   DeleteModal, LoadError, Modal, RenameModal, SessionRow, useSessionList,
 } from "./HomeView.jsx";
@@ -27,9 +29,11 @@ function normDir(p) {
   return /^[a-zA-Z]:/.test(s) ? s.toLowerCase() : s;
 }
 
-export default function ProjectView({ id }) {
+export default function ProjectView({ id, client = api }) {
   const [loadState, retry] = useSessionList();
   const [creating, setCreating] = useState(false);
+  const [creatingWt, setCreatingWt] = useState(null);
+  const [branchInfo, setBranchInfo] = useState(null);
   const [removing, setRemoving] = useState(false);
   const [openId, setOpenId] = useState(null);
   const [renaming, setRenaming] = useState(null);
@@ -45,17 +49,30 @@ export default function ProjectView({ id }) {
   const groups = groupSessionsByDate(items);
   const isUserAdded = userProjects.value.some((x) => normDir(x) === dirKey);
   const name = projectDisplayName(dir) || t("project.fallbackName");
+  const isAdmin = me.value?.role === "admin";
 
-  async function newChat() {
-    if (creating) return;
-    setCreating(true);
+  useEffect(() => {
+    setBranchInfo(null);
+    if (!dir || typeof client?.gitBranches !== "function") return undefined;
+    let alive = true;
+    client.gitBranches({ directory: dir }).then((r) => {
+      if (alive && r?.repo) setBranchInfo(r);
+    }, () => {});
+    return () => { alive = false; };
+  }, [dir]);
+
+  async function newChat(targetDir = dir) {
+    if (creating || creatingWt) return;
+    if (targetDir === dir) setCreating(true);
+    else setCreatingWt(targetDir);
     try {
-      await createAndOpen({ directory: dir }); // navigates into the chat
+      await createAndOpen({ directory: targetDir }); // navigates into the chat
     } catch (err) {
       // Same honesty as Home (BUG-01.40): a silent reset reads as a dead
       // button; policy refusals are named (ISSUE-002).
       setCreating(false);
-      setNotice(explainApiError(err, t("project.createFailed", { name })), 10_000);
+      setCreatingWt(null);
+      setNotice(explainApiError(err, t("project.createFailed", { name: projectDisplayName(targetDir) || name })), 10_000);
     }
   }
 
@@ -78,7 +95,7 @@ export default function ProjectView({ id }) {
           </button>
         )}
       </header>
-      <button class="btn-primary project-new" type="button" onClick={newChat} disabled={creating || !dir} aria-busy={creating ? "true" : undefined}>
+      <button class="btn-primary project-new" type="button" onClick={() => newChat(dir)} disabled={creating || Boolean(creatingWt) || !dir} aria-busy={creating ? "true" : undefined}>
         {creating ? <span class="btn-spin" aria-hidden="true" /> : <Glyph name="plus" />}
         {creating ? t("home.creating") : t("project.newChat", { name })}
       </button>
@@ -105,8 +122,8 @@ export default function ProjectView({ id }) {
           {t("project.specs")}
         </button>
       )}
-      {/* FEAT-21.4: admin-only web terminal in project folder */}
-      {dir && me.value?.role === "admin" && (
+      {/* FEAT-21.4: admin-only веб-терминал в папке проекта */}
+      {dir && isAdmin && (
         <button class="gbtn git-open" type="button" data-feat="FEAT-21.4" onClick={() => navigate(`/terminal?${new URLSearchParams({ directory: dir })}`)}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="m4 17 6-6-6-6" />
@@ -115,6 +132,52 @@ export default function ProjectView({ id }) {
           {t("project.terminal")}
         </button>
       )}
+      {/* FEAT-23.2: компактная полоса веток и существующих git worktree */}
+      {branchInfo?.repo && ((branchInfo.worktrees?.length ?? 0) > 1 || (branchInfo.local?.length ?? 0) > 1) && (
+        <section class="proj-wt-strip" data-feat="FEAT-23.2" aria-label={t("project.branchesAria")}>
+          <div class="proj-wt-head">
+            <span>
+              <BranchIcon /> {t("project.branchesCount", { count: branchInfo.local?.length ?? 0 })}
+              {(branchInfo.worktrees?.length ?? 0) > 1 ? ` · ${t("project.worktreesCount", { count: branchInfo.worktrees.length })}` : ""}
+            </span>
+            <button type="button" class="gbtn git-br-btn" onClick={() => navigate(gitHash({ directory: dir }))}>
+              {t("project.manageBranches")}
+            </button>
+          </div>
+          {(branchInfo.worktrees?.length ?? 0) > 1 && branchInfo.worktrees.map((w, idx) => (
+            <div class="proj-wt-row" key={w.path || `pwt-${idx}`}>
+              <div class="proj-wt-meta">
+                <b>{w.label || (w.isMain ? t("project.worktreeMain") : t("project.worktreeIndex", { n: idx + 1 }))}</b>
+                {w.branch && <em class="git-br-tag">{w.branch}</em>}
+                {w.isCurrent && <em class="git-br-tag is-on">{t("project.worktreeCurrent")}</em>}
+              </div>
+              {isAdmin && w.path && (
+                <div class="proj-wt-actions">
+                  <button
+                    type="button"
+                    class="gbtn git-br-btn"
+                    disabled={creating || Boolean(creatingWt)}
+                    aria-busy={creatingWt === w.path ? "true" : undefined}
+                    onClick={() => newChat(w.path)}
+                  >
+                    {creatingWt === w.path ? t("home.creating") : t("project.chatInWorktree")}
+                  </button>
+                  {!w.isCurrent && (
+                    <button
+                      type="button"
+                      class="gbtn git-br-btn"
+                      onClick={() => navigate(gitHash({ directory: w.path }))}
+                    >
+                      Git
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
+      {dir && isAdmin && <DevServicesCard directory={dir} client={client} />}
       {dir && <ProjectCost dir={dir} />}
       {loadState === "loading" ? (
         <div class="sk-list" role="status" aria-label={t("project.loading")}>
@@ -187,6 +250,7 @@ export default function ProjectView({ id }) {
               class="btn-danger" type="button"
               onClick={() => {
                 removeUserProject(dir);
+                api.workspaceRemovePin(dir).catch(() => {});
                 setRemoving(false);
                 navigate("/projects");
               }}

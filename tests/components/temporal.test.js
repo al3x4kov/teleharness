@@ -66,6 +66,27 @@ test("Temporal не отвечает: незавершённые запуски 
  const t=h.mount(ui.TemporalView);await h.waitFor(()=>t.root.textContent.includes("Temporal не отвечает"));
  assert(!t.root.textContent.includes("teleharness-temporal"));ui.store.me.value={id:"admin",role:"admin"};
 });
+test("BUG-342: истекшие (>14 дн.) запуски kind=expired не показывают баннер «Temporal не отвечает» и не попадают в «Ошибки»",async()=>{
+ installFetch([
+  {path:"/teleharness/api/temporal/capabilities",reply:()=>caps},
+  {path:"/teleharness/api/temporal/runs",reply:()=>[run("w-old","expired"),run("w-ok","ok"),run("w-err","err")]},
+ ]);
+ const {root}=h.mount(ui.TemporalView);
+ await h.waitFor(()=>root.textContent.includes("Архив (>14 дн.)"));
+ assert(!root.textContent.includes("Temporal не отвечает"),"expired must not trigger Temporal down banner");
+ assert(root.textContent.includes("Ошибки · 1"),"expired must not be counted in Errors filter");
+ assert(root.textContent.includes("Завершены · 2"),"expired must be counted in Finished filter");
+ h.cleanup();
+ installFetch([
+  {path:"/teleharness/api/temporal/runs/w-old",reply:()=>({
+   workflowId:"w-old",runId:null,status:"EXPIRED",name:"Старый пайп",version:1,definitionId:"a",source:"manual",
+   steps:[{id:"s1",name:"Шаг",type:"timer"}],resultSteps:[],state:null,summary:{kind:"expired",status:"EXPIRED",stepsTotal:1,current:null,waiting:false},
+  })},
+ ]);
+ const d=h.mount(ui.RunDetail,{workflowId:"w-old"});
+ await h.waitFor(()=>d.root.textContent.includes("История запуска истекла в Temporal"));
+ assert(!d.root.textContent.includes("Temporal не отвечает"));
+});
 test("недоступный runtime не отображается пустым списком запусков",async()=>{
  installFetch([{path:"/teleharness/api/temporal/capabilities",reply:()=>({...caps,runListAvailable:false,execution:{available:false,reason:"Исполнение Temporal ещё не подключено"}})}]);
  const {root}=h.mount(ui.TemporalView);await h.waitFor(()=>root.textContent.includes("ещё не подключено"));
@@ -226,8 +247,11 @@ test("тенант видит только свои проекты с серве
  ui.store.me.value={id:"t",role:"tenant",directories:["/home/t/proj"]};
  installFetch([{path:"/teleharness/api/temporal/projects",reply:()=>({projects:[{directory:"/home/t/proj",name:"proj"}],default:"/home/t/proj"})}]);
  const {root}=h.mount(ui.DefinitionEditor,{engines:["claude","codex"],codexTextOnly:true,subscriptionModels:{codex:["gpt"]}});
- await h.waitFor(()=>$$(root,'[aria-label="Проект"] option').length===2);
- const opts=$$(root,'[aria-label="Проект"] option').map(o=>o.textContent);
+ await h.waitFor(()=>$(root,'[role="combobox"][aria-label="Проект"]')&&!$(root,'[role="combobox"][aria-label="Проект"]').disabled);
+ const trig=$(root,'[role="combobox"][aria-label="Проект"]');
+ assert(trig.textContent.includes("proj"));assert(!trig.textContent.includes("/home/t"));
+ h.click(trig);await h.flush();
+ const opts=$$(root,'[role="option"]').map(o=>o.textContent);
  assert(opts.some(o=>o.includes("proj")));assert(!opts.some(o=>o.includes("/home/t")));assert.equal($(root,'[aria-label="Папка проекта"]'),null);
  h.click(byText(root,"Добавить шаг"));await h.flush();h.click($(root,'[data-type="model"]'));await h.flush();
  assert(root.textContent.includes("Codex отвечает только текстом"));

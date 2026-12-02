@@ -13,9 +13,10 @@ import { validateDefinition, sameDefinition } from "../../../shared/temporal-def
 import { isCrossFamily, recommendVerifier } from "../../../shared/verify-common.js";
 import { Banner, Sheet, STEP_TYPES_UI, errorText, hashQuery } from "./ui.jsx";
 import { unsupportedReasons } from "./readiness.js";
-import { CommandFormSheet } from "./CommandsList.jsx";
 import { inputToken, stepToken } from "../../../shared/temporal-template.js";
 import { TEMPLATES } from "./PipesList.jsx";
+import { CommandFormSheet } from "./CommandsList.jsx";
+import ProjectPicker from "../ProjectPicker.jsx";
 
 const blank = () => ({ name: "", directory: "", inputs: [], steps: [] });
 const UNITS = [[1, "sec"], [60, "min"], [3600, "hour"], [86400, "day"]];
@@ -30,29 +31,35 @@ function unitOf(seconds) { return [...UNITS].reverse().find(([u]) => seconds >= 
 const ENGINE_LABELS = { claude: "Claude", codex: "Codex", acp: "Gemini (ACP)", opencode: "OpenCode" };
 const engineLabel = (e) => ENGINE_LABELS[e] ?? e;
 
-function stepSummary(step, steps, modelLabels = {}) {
+function stepSummary(step, steps, modelLabels = {}, commands = []) {
   const label = STEP_TYPES_UI[step.type]?.label ?? step.type;
   const after = step.dependsOn?.length ? t("temporal.ed.after", { list: step.dependsOn.map((d) => t("temporal.quote", { text: steps.find((x) => x.id === d)?.name || d })).join(", ") }) : t("temporal.ed.atStart");
   if (step.type === "timer") { const u = unitOf(step.seconds || 1); return `${label} · ${t("temporal.ed.waitFor", { count: (step.seconds || 0) / u, unit: unitLabel(u) })} · ${after}`; }
   if (step.type === "model" || step.type === "verify") return `${label} · ${engineLabel(step.engine)} · ${modelLabels[step.model] ?? step.model} · ${after}`;
+  if (step.type === "command") {
+    const cmd = commands.find((c) => c.id === step.command);
+    return `${label} · ${cmd?.name || step.command || t("temporal.ed.cmd.notPicked")} · ${after}`;
+  }
   return `${label} · ${after}`;
 }
 
-// BUG-251: projects come from the server (the user's own, no typed paths).
+// BUG-251 + FEAT-23.1: projects come from the server (Workspace Registry + user's sessions).
 function useProjects(current, onDefault) {
-  const [state, setState] = useState({ list: null, error: null });
-  useEffect(() => {
-    api.temporalProjects().then((r) => {
-      setState({ list: r.projects ?? [], error: null });
+  const [state, setState] = useState({ list: null, error: null, refreshing: false });
+  const load = (refresh = false) => {
+    if (refresh) setState((s) => ({ ...s, refreshing: true }));
+    api.temporalProjects(refresh ? { refresh: true } : undefined).then((r) => {
+      setState({ list: r.projects ?? [], error: null, refreshing: false });
       if (!current && r.default) onDefault(r.default);
-    }, (e) => setState({ list: [], error: e }));
-  }, []);
+    }, (e) => setState((s) => ({ list: s.list ?? [], error: e, refreshing: false })));
+  };
+  useEffect(() => { load(false); }, []);
   const list = state.list ?? [];
   const withCurrent = current && !list.some((p) => p.directory === current) ? [{ directory: current, name: projectDisplayName(current) }, ...list] : list;
-  return { list: withCurrent, loading: state.list === null, error: state.error };
+  return { list: withCurrent, loading: state.list === null, refreshing: state.refreshing, error: state.error, refresh: () => load(true) };
 }
 
-// Numeric input that lets users clear the field while editing without writing 0/NaN to the draft.
+// Безопасный числовой ввод: позволяет стереть поле при редактировании без записи 0/NaN в черновик.
 function NumInput({ value, onNumber, class: cls = "t-input", ...rest }) {
   const [text, setText] = useState(() => (value == null ? "" : String(value)));
   const focused = useRef(false);
@@ -84,16 +91,25 @@ function NumInput({ value, onNumber, class: cls = "t-input", ...rest }) {
   );
 }
 
-function StepCard({ step, index, steps, open, onToggle, onChange, onMove, onRemove, errors, engines, subscriptionModels, modelLabels = {}, inputs = [], codexTextOnly = false, commands = [], commandsLoading = false, commandsError = null, isAdmin = false, ledger = "postgres", onCreateCommand = null, verifyAvailable, verifyModels }) {
+function StepCard({
+  step, index, steps, open, onToggle, onChange, onMove, onRemove, errors,
+  engines, subscriptionModels, modelLabels = {}, inputs = [], codexTextOnly = false,
+  commands = [], commandsLoading = false, commandsError = null, isAdmin = false, ledger = "postgres", onCreateCommand,
+  verifyAvailable, verifyModels, openspecChanges = [],
+}) {
   const ty = STEP_TYPES_UI[step.type] ?? { icon: "?", label: step.type };
-  const unsupported = unsupportedReasons({ inputs: [], steps: [step] }, subscriptionModels, { ledger, commands: commandsLoading ? undefined : commands, verifyAvailable, verifyModels });
-  const selectedCmd = step.type === "command" ? commands.find((c) => c.id === step.command) ?? null : null;
+  const unsupported = unsupportedReasons(
+    { inputs: [], steps: [step] },
+    subscriptionModels,
+    { ledger, commands: commandsLoading ? undefined : commands, verifyAvailable, verifyModels },
+  );
   const bad = errors.length > 0;
   const earlier = steps.slice(0, index);
   const outputSteps = earlier.filter((x) => x.type === "model" || x.type === "command");
   const modelAncestors = earlier.filter((x) => x.type === "model");
   const cmdAncestors = earlier.filter((x) => x.type === "command");
   const unit = unitOf(step.seconds || 60);
+  const selectedCmd = step.type === "command" ? commands.find((c) => c.id === step.command) ?? null : null;
   const effVerifyModels = verifyModels && Object.keys(verifyModels).length ? verifyModels : (subscriptionModels ?? {});
   const targetStepObj = step.type === "verify" && step.targetStep ? modelAncestors.find((x) => x.id === step.targetStep) ?? null : null;
   const verifyCross = targetStepObj ? isCrossFamily(targetStepObj.engine, step.engine) : null;
@@ -102,7 +118,7 @@ function StepCard({ step, index, steps, open, onToggle, onChange, onMove, onRemo
       <div class="t-row t-nowrap">
         <span class="t-typeic" aria-hidden="true">{ty.icon}</span>
         <button type="button" class="t-stepc-head" aria-expanded={open} onClick={onToggle}>
-          <b>{step.name || t("temporal.untitled")}</b><span class="t-meta">{stepSummary(step, steps, modelLabels)}</span>
+          <b>{step.name || t("temporal.untitled")}</b><span class="t-meta">{stepSummary(step, steps, modelLabels, commands)}</span>
         </button>
         <button type="button" class="t-iconbtn" aria-label={t("temporal.ed.up", { name: step.name || index + 1 })} disabled={index === 0} onClick={() => onMove(-1)}>↑</button>
         <button type="button" class="t-iconbtn" aria-label={t("temporal.ed.down", { name: step.name || index + 1 })} disabled={index === steps.length - 1} onClick={() => onMove(1)}>↓</button>
@@ -122,6 +138,39 @@ function StepCard({ step, index, steps, open, onToggle, onChange, onMove, onRemo
                 <select class="t-input t-auto" aria-label={t("temporal.ed.waitUnit")} value={unit} onChange={(e) => onChange({ seconds: Math.round((step.seconds || 0) / unit * Number(e.currentTarget.value)) })}>
                   {UNITS.map(([u]) => <option key={u} value={u}>{unitLabel(u)}</option>)}</select>
               </div><span class="t-help">{t("temporal.ed.waitHelp")}</span></div>
+          )}
+          {step.type === "model" && (
+            <>
+              <div class="t-two">
+                <label class="t-field"><span>{t("temporal.ed.engine")}</span>
+                  <select class="t-input" aria-label={t("temporal.ed.engine")} value={step.engine} onChange={(e) => onChange({ engine: e.currentTarget.value, model: subscriptionModels?.[e.currentTarget.value]?.[0] ?? step.model })}>
+                    {[...new Set([...engines, step.engine])].map((x) => <option key={x} value={x} disabled={!engines.includes(x)}>{engineLabel(x)}{engines.includes(x) ? "" : t("temporal.ed.unavailable")}</option>)}</select></label>
+                <label class="t-field"><span>{t("temporal.ed.subModel")}</span>
+                  <select class="t-input" aria-label={t("temporal.ed.subModel")} value={step.model} onChange={(e) => onChange({ model: e.currentTarget.value })}>
+                    {[...new Set([...(subscriptionModels?.[step.engine] ?? []), step.model])].map((m) => <option key={m} value={m} disabled={!subscriptionModels?.[step.engine]?.includes(m)}>{modelLabels[m] ?? m}</option>)}</select></label>
+              </div>
+              <label class="t-field"><span>{t("temporal.ed.instrLabel")}</span>
+                <textarea class="t-input" rows="5" maxLength={16000} aria-label={t("temporal.ed.instrAria")} placeholder={t("temporal.ed.instrPh")} value={step.instruction} onInput={(e) => onChange({ instruction: e.currentTarget.value })} /></label>
+              {(inputs.length > 0 || outputSteps.length > 0) && (
+                <div class="t-field"><span class="t-small">{t("temporal.ed.insert")}</span>
+                  <div class="t-tokens">
+                    {inputs.map((x) => <button key={x.name} type="button" class="t-token" onClick={() => onChange({ instruction: (step.instruction || "") + inputToken(x.name) })}>{t("temporal.ed.tokInput", { name: x.name })}</button>)}
+                    {outputSteps.map((x) => <button key={x.id} type="button" class="t-token" onClick={() => onChange({ instruction: (step.instruction || "") + stepToken(x.id) })}>{t(x.type === "command" ? "temporal.ed.cmd.tokOutput" : "temporal.ed.tokAnswer", { name: x.name || x.id })}</button>)}
+                  </div></div>)}
+              <p class="t-help">{t("temporal.ed.modelHelp")}{step.engine === "codex" && codexTextOnly ? t("temporal.ed.codexText") : ""}{step.engine === "acp" && codexTextOnly ? t("temporal.ed.acpTenantText") : ""}</p>
+              {/* FEAT-20.7: шаг в отдельной рабочей копии запуска */}
+              <label class="t-field wt-check" data-req="FEAT-20.7">
+                <input type="checkbox" aria-label={t("temporal.ed.worktree")} checked={Boolean(step.worktree)} disabled={step.engine === "codex" && codexTextOnly}
+                  onChange={(e) => onChange({ worktree: e.currentTarget.checked })} />
+                <span>{t("temporal.ed.worktree")} <small class="t-help">{step.engine === "codex" && codexTextOnly ? t("temporal.ed.worktreeCodexRo") : t("temporal.ed.worktreeHelp")}</small></span>
+              </label>
+              <div class="t-two">
+                <label class="t-field"><span>{t("temporal.ed.timeout")}</span>
+                  <NumInput min="1" max="60" aria-label={t("temporal.ed.timeoutAria")} value={Math.round((step.timeoutSeconds || 60) / 60)} onNumber={(n) => onChange({ timeoutSeconds: Math.round(n * 60) })} /></label>
+                <label class="t-field"><span>{t("temporal.ed.attempts")}</span>
+                  <NumInput min="1" max="10" aria-label={t("temporal.ed.attempts")} value={step.maxAttempts} onNumber={(n) => onChange({ maxAttempts: Math.round(n) })} /></label>
+              </div>
+            </>
           )}
           {step.type === "verify" && (
             <>
@@ -198,9 +247,35 @@ function StepCard({ step, index, steps, open, onToggle, onChange, onMove, onRemo
                       onNumber={(n) => onChange({ maxReworks: Math.min(3, Math.max(1, Math.round(n))) })} /></label>
                 )}
               </div>
-              <label class="t-field"><span>{t("temporal.verify.openspec")} <span class="t-muted t-small">{t("temporal.sup.optional")}</span></span>
-                <input class="t-input t-mono" maxLength={120} aria-label={t("temporal.verify.openspec")} placeholder={t("temporal.verify.openspecPlaceholder")} value={step.openspecChange ?? ""}
-                  onInput={(e) => onChange({ openspecChange: e.currentTarget.value.trim() || undefined })} /></label>
+              <div class="t-field">
+                <label class="t-field" style="margin:0"><span>{t("temporal.verify.openspec")} <span class="t-muted t-small">{t("temporal.sup.optional")}</span></span>
+                  <input class="t-input t-mono" maxLength={120} aria-label={t("temporal.verify.openspec")}
+                    list={`openspec-changes-${step.id}`}
+                    placeholder={t("temporal.verify.openspecPlaceholder")}
+                    value={step.openspecChange ?? ""}
+                    onInput={(e) => onChange({ openspecChange: e.currentTarget.value.trim() || undefined })} /></label>
+                {openspecChanges.length > 0 && (
+                  <>
+                    <datalist id={`openspec-changes-${step.id}`}>
+                      {openspecChanges.map((ch) => (
+                        <option key={ch.id} value={ch.id}>{ch.title ? `${ch.id} — ${ch.title}` : ch.id}</option>
+                      ))}
+                    </datalist>
+                    <div class="t-tokens" role="group" aria-label={t("temporal.verify.openspecActiveAria")}>
+                      <button type="button" class={"t-token" + (!step.openspecChange ? " is-on" : "")}
+                        onClick={() => onChange({ openspecChange: undefined })}>{t("temporal.verify.openspecAuto")}</button>
+                      {openspecChanges.slice(0, 8).map((ch) => (
+                        <button key={ch.id} type="button"
+                          class={"t-token" + (step.openspecChange === ch.id ? " is-on" : "")}
+                          title={ch.title || ch.id}
+                          onClick={() => onChange({ openspecChange: ch.id })}>
+                          {ch.id}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
               <label class="t-field"><span>{t("temporal.verify.criteria")} <span class="t-muted t-small">{t("temporal.sup.optional")}</span></span>
                 <textarea class="t-input" rows="3" maxLength={4000} aria-label={t("temporal.verify.criteriaAria")} placeholder={t("temporal.verify.criteriaPlaceholder")} value={step.criteria ?? ""}
                   onInput={(e) => onChange({ criteria: e.currentTarget.value })} /></label>
@@ -210,19 +285,19 @@ function StepCard({ step, index, steps, open, onToggle, onChange, onMove, onRemo
                     {inputs.map((x) => <button key={x.name} type="button" class="t-token" onClick={() => onChange({ criteria: (step.criteria || "") + inputToken(x.name) })}>{t("temporal.ed.tokInput", { name: x.name })}</button>)}
                     {outputSteps.map((x) => <button key={x.id} type="button" class="t-token" onClick={() => onChange({ criteria: (step.criteria || "") + stepToken(x.id) })}>{t(x.type === "command" ? "temporal.ed.cmd.tokOutput" : "temporal.ed.tokAnswer", { name: x.name || x.id })}</button>)}
                   </div></div>)}
-              <p class="t-help">{t("temporal.verify.addHelp")}</p>
+              <p class="t-help">{t("temporal.verify.stepHelp")}</p>
               <div class="t-two">
-                <label class="t-field"><span>{t("temporal.ed.timeout")}</span>
-                  <NumInput min="1" max="30" aria-label={t("temporal.ed.timeoutAria")} value={Math.round((step.timeoutSeconds || 300) / 60)} onNumber={(n) => onChange({ timeoutSeconds: Math.round(n * 60) })} /></label>
+                <label class="t-field"><span>{t("temporal.verify.timeoutMin")}</span>
+                  <NumInput min="1" max="30" aria-label={t("temporal.verify.timeoutAria")} value={Math.round((step.timeoutSeconds || 300) / 60)} onNumber={(n) => onChange({ timeoutSeconds: Math.round(n * 60) })} /></label>
                 <label class="t-field"><span>{t("temporal.ed.attempts")}</span>
-                  <NumInput min="1" max="5" aria-label={t("temporal.ed.attempts")} value={step.maxAttempts ?? 2} onNumber={(n) => onChange({ maxAttempts: Math.round(n) })} /></label>
+                  <NumInput min="1" max="5" aria-label={t("temporal.verify.attemptsAria")} value={step.maxAttempts ?? 2} onNumber={(n) => onChange({ maxAttempts: Math.round(n) })} /></label>
               </div>
             </>
           )}
           {step.type === "command" && (
             <>
               {commandsError && (
-                <Banner tone="err" icon="⚠" title={t("temporal.ed.cmd.loadErr")}>
+                <Banner tone="err" icon="⚠" title={t("temporal.ed.cmd.catalogUnavailable")}>
                   {errorText(commandsError)}
                 </Banner>
               )}
@@ -230,7 +305,9 @@ function StepCard({ step, index, steps, open, onToggle, onChange, onMove, onRemo
                 <div class="t-cmd-empty" data-testid="command-empty-catalog">
                   <b>{isAdmin ? t("temporal.cmd.empty") : t("temporal.ed.cmd.noAvail")}</b>
                   <p class="t-help">
-                    {isAdmin ? t("temporal.ed.cmd.emptyAdmin") : t("temporal.ed.cmd.emptyUser")}
+                    {isAdmin
+                      ? t("temporal.ed.cmd.emptyAdmin")
+                      : t("temporal.ed.cmd.emptyUser")}
                   </p>
                   {isAdmin && (
                     <div class="t-row">
@@ -300,7 +377,6 @@ function StepCard({ step, index, steps, open, onToggle, onChange, onMove, onRemo
                       {selectedCmd.params.map((p) => {
                         const val = step.args?.[p.name] ?? "";
                         const setVal = (next) => onChange({ args: { ...(step.args ?? {}), [p.name]: next } });
-                        const outputSteps = earlier.filter((x) => x.type === "model" || x.type === "command");
                         return (
                           <div class="t-field" key={p.name}>
                             <span>
@@ -350,46 +426,13 @@ function StepCard({ step, index, steps, open, onToggle, onChange, onMove, onRemo
               </label>
             </>
           )}
-          {step.type === "model" && (
-            <>
-              <div class="t-two">
-                <label class="t-field"><span>{t("temporal.ed.engine")}</span>
-                  <select class="t-input" aria-label={t("temporal.ed.engine")} value={step.engine} onChange={(e) => onChange({ engine: e.currentTarget.value, model: subscriptionModels?.[e.currentTarget.value]?.[0] ?? step.model })}>
-                    {[...new Set([...engines, step.engine])].map((x) => <option key={x} value={x} disabled={!engines.includes(x)}>{engineLabel(x)}{engines.includes(x) ? "" : t("temporal.ed.unavailable")}</option>)}</select></label>
-                <label class="t-field"><span>{t("temporal.ed.subModel")}</span>
-                  <select class="t-input" aria-label={t("temporal.ed.subModel")} value={step.model} onChange={(e) => onChange({ model: e.currentTarget.value })}>
-                    {[...new Set([...(subscriptionModels?.[step.engine] ?? []), step.model])].map((m) => <option key={m} value={m} disabled={!subscriptionModels?.[step.engine]?.includes(m)}>{modelLabels[m] ?? m}</option>)}</select></label>
-              </div>
-              <label class="t-field"><span>{t("temporal.ed.instrLabel")}</span>
-                <textarea class="t-input" rows="5" maxLength={16000} aria-label={t("temporal.ed.instrAria")} placeholder={t("temporal.ed.instrPh")} value={step.instruction} onInput={(e) => onChange({ instruction: e.currentTarget.value })} /></label>
-              {(inputs.length > 0 || earlier.some((x) => x.type === "model" || x.type === "command")) && (
-                <div class="t-field"><span class="t-small">{t("temporal.ed.insert")}</span>
-                  <div class="t-tokens">
-                    {inputs.map((x) => <button key={x.name} type="button" class="t-token" onClick={() => onChange({ instruction: (step.instruction || "") + inputToken(x.name) })}>{t("temporal.ed.tokInput", { name: x.name })}</button>)}
-                    {earlier.filter((x) => x.type === "model" || x.type === "command").map((x) => <button key={x.id} type="button" class="t-token" onClick={() => onChange({ instruction: (step.instruction || "") + stepToken(x.id) })}>{t("temporal.ed.tokAnswer", { name: x.name || x.id })}</button>)}
-                  </div></div>)}
-              <p class="t-help">{t("temporal.ed.modelHelp")}{step.engine === "codex" && codexTextOnly ? t("temporal.ed.codexText") : ""}{step.engine === "acp" && codexTextOnly ? t("temporal.ed.acpTenantText") : ""}</p>
-              {/* FEAT-20.7 */}
-              <label class="t-field wt-check" data-req="FEAT-20.7">
-                <input type="checkbox" aria-label={t("temporal.ed.worktree")} checked={Boolean(step.worktree)} disabled={step.engine === "codex" && codexTextOnly}
-                  onChange={(e) => onChange({ worktree: e.currentTarget.checked })} />
-                <span>{t("temporal.ed.worktree")} <small class="t-help">{step.engine === "codex" && codexTextOnly ? t("temporal.ed.worktreeCodexRo") : t("temporal.ed.worktreeHelp")}</small></span>
-              </label>
-              <div class="t-two">
-                <label class="t-field"><span>{t("temporal.ed.timeout")}</span>
-                  <NumInput min="1" max="60" aria-label={t("temporal.ed.timeoutAria")} value={Math.round((step.timeoutSeconds || 60) / 60)} onNumber={(n) => onChange({ timeoutSeconds: Math.round(n * 60) })} /></label>
-                <label class="t-field"><span>{t("temporal.ed.attempts")}</span>
-                  <NumInput min="1" max="10" aria-label={t("temporal.ed.attempts")} value={step.maxAttempts} onNumber={(n) => onChange({ maxAttempts: Math.round(n) })} /></label>
-              </div>
-            </>
-          )}
           {step.type === "condition" && (
             <div class="t-two">
               <label class="t-field"><span>{t("temporal.ed.check")}</span>
                 <select class="t-input" aria-label={t("temporal.ed.check")} value={(step.check?.source ?? "step") + ":" + (step.check?.ref ?? "")}
                   onChange={(e) => { const [source, ref] = e.currentTarget.value.split(":"); onChange({ check: { op: "contains", value: "", ...step.check, source, ref } }); }}>
                   <option value="step:" disabled>{t("temporal.ed.choose")}</option>
-                  {earlier.filter((x) => x.type === "model" || x.type === "command").map((x) => <option key={x.id} value={"step:" + x.id}>{t("temporal.ed.answerOf", { name: x.name || x.id })}</option>)}
+                  {outputSteps.map((x) => <option key={x.id} value={"step:" + x.id}>{t("temporal.ed.outputOf", { name: x.name || x.id })}</option>)}
                   {inputs.map((x) => <option key={x.name} value={"input:" + x.name}>{t("temporal.ed.inputOf", { name: x.name })}</option>)}
                 </select></label>
               <label class="t-field"><span>{t("temporal.ed.condition")}</span>
@@ -405,7 +448,7 @@ function StepCard({ step, index, steps, open, onToggle, onChange, onMove, onRemo
               <label class="t-field"><span>{t("temporal.ed.saveAnswer")}</span>
                 <select class="t-input" aria-label={t("temporal.ed.saveAnswerAria")} value={step.source ?? ""} onChange={(e) => onChange({ source: e.currentTarget.value })}>
                   <option value="" disabled>{t("temporal.ed.chooseStep")}</option>
-                  {earlier.filter((x) => x.type === "model" || x.type === "command").map((x) => <option key={x.id} value={x.id}>{t("temporal.quote", { text: x.name || x.id })}</option>)}
+                  {outputSteps.map((x) => <option key={x.id} value={x.id}>{t("temporal.quote", { text: x.name || x.id })}</option>)}
                 </select></label>
               <label class="t-field"><span>{t("temporal.ed.fileName")}</span>
                 <input class="t-input" aria-label={t("temporal.ed.fileName")} maxLength={100} placeholder={t("temporal.ed.defaultFile")} value={step.filename ?? ""} onInput={(e) => onChange({ filename: e.currentTarget.value })} />
@@ -454,6 +497,11 @@ function StepCard({ step, index, steps, open, onToggle, onChange, onMove, onRemo
 
 function AddMenu({ onAdd, onClose, engines, subscriptionModels, ledger = "postgres", verifyAvailable, verifyModels }) {
   const noModels = ledger === "none" || !engines.some((e) => subscriptionModels?.[e]?.length);
+  const modelHelp = ledger === "none"
+    ? t("temporal.ed.add.modelNoLedgerFull")
+    : noModels
+      ? t("temporal.ed.add.modelOff")
+      : t("temporal.ed.add.modelWithGemini");
   const effVerifyModels = verifyModels && Object.keys(verifyModels).length ? verifyModels : (subscriptionModels ?? {});
   const noVerify = verifyAvailable === false || (!engines.some((e) => effVerifyModels?.[e]?.length) && !engines.includes("opencode"));
   const verifyHelp = verifyAvailable === false
@@ -472,10 +520,10 @@ function AddMenu({ onAdd, onClose, engines, subscriptionModels, ledger = "postgr
     <div class="t-addmenu">
       <h3>{t("temporal.ed.addWhich")}</h3>
       <div class="t-tiles">
+        {opt("command", t("temporal.ed.add.commandCatalog"))}
         {opt("timer", t("temporal.ed.add.timer"))}
         {opt("approval", t("temporal.ed.add.approval"))}
-        {opt("command", t("temporal.ed.add.command"))}
-        {opt("model", ledger === "none" ? t("temporal.ed.add.modelNoLedger") : noModels ? t("temporal.ed.add.modelOff") : t("temporal.ed.add.model"), noModels)}
+        {opt("model", modelHelp, noModels)}
         {opt("verify", verifyHelp, noVerify)}
         {opt("parallel", t("temporal.ed.add.parallel"))}
         {opt("condition", t("temporal.ed.add.condition"))}
@@ -486,7 +534,11 @@ function AddMenu({ onAdd, onClose, engines, subscriptionModels, ledger = "postgr
   );
 }
 
-export default function DefinitionEditor({ record = null, engines = [], pipelineAvailable = false, schedulesAvailable = false, subscriptionModels, modelLabels = {}, codexTextOnly = false, ledger = "postgres", verifyAvailable, verifyModels }) {
+export default function DefinitionEditor({
+  record = null, engines = [], pipelineAvailable = false, schedulesAvailable = false,
+  subscriptionModels, modelLabels = {}, codexTextOnly = false, ledger = "postgres",
+  verifyAvailable, verifyModels,
+}) {
   const [saved, setSaved] = useState(record);
   const [draft, setDraft] = useState(() => structuredClone(record?.draft ?? fromTemplate(hashQuery().get("template"))));
   const [dirty, setDirty] = useState(!record && !!hashQuery().get("template"));
@@ -495,26 +547,56 @@ export default function DefinitionEditor({ record = null, engines = [], pipeline
   const [open, setOpen] = useState(() => (record ? null : draft.steps[0]?.id ?? null)), [adding, setAdding] = useState(false);
   const [showIssues, setShowIssues] = useState(false), [removed, setRemoved] = useState(null);
   const [deleting, setDeleting] = useState(null); // BUG-264 п.6: null | { busy, error, gone }
+  const [cmdState, setCmdState] = useState({ list: null, error: null });
+  const [creatingCmdFor, setCreatingCmdFor] = useState(null); // stepId | null
+  const [allowedRoots, setAllowedRoots] = useState([]);
+  const [openspecChanges, setOpenspecChanges] = useState([]);
+  const openspecCache = useRef(new Map());
   const savedAt = useRef(record ? new Date() : null);
   const latest = useRef({ draft, saved, dirty });
   latest.current = { draft, saved, dirty };
   const modelEngines = engines.filter((e) => subscriptionModels?.[e]?.length);
   const effVerifyModels = verifyModels && Object.keys(verifyModels).length ? verifyModels : (subscriptionModels ?? {});
   const isAdmin = me.value?.role === "admin";
-  const [cmdState, setCmdState] = useState({ items: null, allowedRoots: [], error: null });
-  const [creatingCmdFor, setCreatingCmdFor] = useState(null);
+  const hasVerifyStep = draft.steps.some((s) => s.type === "verify");
+
+  useEffect(() => {
+    const dir = draft.directory?.trim();
+    if (!hasVerifyStep || !dir) {
+      setOpenspecChanges([]);
+      return undefined;
+    }
+    if (openspecCache.current.has(dir)) {
+      setOpenspecChanges(openspecCache.current.get(dir));
+      return undefined;
+    }
+    let alive = true;
+    api.specsList(dir, { drift: false }).then((r) => {
+      const list = Array.isArray(r?.changes) ? r.changes : [];
+      openspecCache.current.set(dir, list);
+      if (alive) setOpenspecChanges(list);
+    }, () => {
+      if (alive) setOpenspecChanges([]);
+    });
+    return () => { alive = false; };
+  }, [hasVerifyStep, draft.directory]);
+
   function loadCommands() {
-    const req = api.temporalCommands();
-    req.then(
-      (r) => setCmdState({ items: r.items ?? [], allowedRoots: r.allowedRoots ?? [], error: null }),
-      (e) => setCmdState((prev) => ({ items: prev.items ?? [], allowedRoots: prev.allowedRoots, error: e }))
+    api.temporalCommands().then(
+      (r) => setCmdState({ list: r?.items ?? [], error: null }),
+      (e) => setCmdState({ list: [], error: e }),
     );
   }
-  useEffect(() => { loadCommands(); }, [isAdmin]);
-  const commands = cmdState.items ?? [];
-  const commandsLoading = cmdState.items === null && !cmdState.error;
-  const allowedRoots = cmdState.allowedRoots ?? [];
-  const openQuickCreateCommand = (stepId) => setCreatingCmdFor(stepId);
+  useEffect(() => { loadCommands(); }, []);
+
+  function openQuickCreateCommand(stepId) {
+    setCreatingCmdFor(stepId);
+    if (isAdmin && !allowedRoots.length) {
+      api.adminTemporalCommands().then((r) => {
+        if (Array.isArray(r?.allowedRoots)) setAllowedRoots(r.allowedRoots);
+      }, () => {});
+    }
+  }
 
   useEffect(() => {
     const before = (e) => { if (latest.current.dirty) { e.preventDefault(); e.returnValue = ""; } };
@@ -559,6 +641,9 @@ export default function DefinitionEditor({ record = null, engines = [], pipeline
     const timer = setTimeout(save, 1200);
     return () => clearTimeout(timer);
   }, [draft, dirty, status]);
+
+  const commands = cmdState.list ?? [];
+  const commandsLoading = cmdState.list === null;
 
   function update(fields) { setDraft((d) => ({ ...d, ...fields })); setDirty(true); setMessage(""); }
   function setSteps(steps) { update({ steps }); }
@@ -631,7 +716,8 @@ export default function DefinitionEditor({ record = null, engines = [], pipeline
       latest.current.saved = s;
       setSaved(s); setMessage(t("temporal.ed.published", { n: s.versions.at(-1).version })); setShowIssues(false);
     } catch (e) {
-      if (e.status === 409 && e.body?.unchanged) setError(t("temporal.ed.unchanged", { n: e.body.unchanged })); // the server's «nothing changed» (not a revision conflict)
+      if (e.status === 409 && e.body?.unchanged) setError(t("temporal.ed.unchanged", { n: e.body.unchanged }));
+      else if (e.status === 409 && /Изменений нет/.test(e.body?.error ?? "")) setError(e.body.error);
       else if (e.status === 409) setStatus("conflict"); else setError(errorText(e));
     } finally { setBusy(false); }
   }
@@ -691,20 +777,26 @@ export default function DefinitionEditor({ record = null, engines = [], pipeline
             <label class="t-field"><span>{t("temporal.ed.name")}</span>
               <input class={"t-input" + (showIssues && !draft.name.trim() ? " is-bad" : "")} aria-label={t("temporal.ed.nameAria")} maxLength={160} placeholder={t("temporal.ed.namePh")} value={draft.name} onInput={(e) => update({ name: e.currentTarget.value })} />
               {showIssues && !draft.name.trim() && <span class="t-err-text">{t("temporal.ed.nameErr")}</span>}</label>
-            <label class="t-field"><span>{t("temporal.ed.project")}</span>
-              <select class={"t-input" + (showIssues && !draft.directory.trim() ? " is-bad" : "")} aria-label={t("temporal.ed.project")} value={draft.directory}
-                disabled={projects.loading} onChange={(e) => update({ directory: e.currentTarget.value })}>
-                <option value="" disabled>{projects.loading ? t("temporal.ed.loadingProjects") : t("temporal.ed.chooseProject")}</option>
-                {projects.list.map((p) => <option key={p.directory} value={p.directory} selected={p.directory === draft.directory}>{projectDisplayName(p.directory)}</option>)}
-              </select>
+            <div class="t-field"><span>{t("temporal.ed.project")}</span>
+              <ProjectPicker
+                projects={projects.list}
+                value={draft.directory}
+                loading={projects.loading}
+                invalid={showIssues && !draft.directory.trim()}
+                ariaLabel={t("temporal.ed.project")}
+                showPath={isAdmin}
+                onRefresh={isAdmin ? projects.refresh : null}
+                refreshing={projects.refreshing}
+                onChange={(dir) => update({ directory: dir })}
+              />
               <span class="t-help">{saved?.folder ? <>{t("temporal.ed.folderPre")}<span class="t-mono">{saved.folder}</span>{t("temporal.ed.folderPost")}</>
                 : t("temporal.ed.folderNew")}</span>
               {!projects.loading && !projects.list.length && <span class="t-err-text">{t("temporal.ed.noProjects")}</span>}
-              {showIssues && !draft.directory.trim() && projects.list.length > 0 && <span class="t-err-text">{t("temporal.ed.projectErr")}</span>}</label>
+              {showIssues && !draft.directory.trim() && projects.list.length > 0 && <span class="t-err-text">{t("temporal.ed.projectErr")}</span>}</div>
           </section>
           <section class="t-card t-sec">
             <h2><span class="t-n">2</span>{t("temporal.ed.steps")} <span class="t-muted t-small">{t("temporal.ed.stepsHint")}</span></h2>
-            {draft.steps.length === 0 && <p class="t-muted">{t("temporal.ed.noSteps")}</p>}
+            {draft.steps.length === 0 && <p class="t-muted">{t("temporal.ed.noStepsCmd")}</p>}
             <div class="t-flow">
               {draft.steps.map((step, i) => (
                 <div key={step.id}>
@@ -714,7 +806,7 @@ export default function DefinitionEditor({ record = null, engines = [], pipeline
                     errors={showIssues ? stepErrors(step.id) : []} engines={engines} subscriptionModels={subscriptionModels} modelLabels={modelLabels}
                     inputs={draft.inputs} codexTextOnly={codexTextOnly} commands={commands} commandsLoading={commandsLoading}
                     commandsError={cmdState.error} isAdmin={isAdmin} ledger={ledger} onCreateCommand={openQuickCreateCommand}
-                    verifyAvailable={verifyAvailable} verifyModels={verifyModels} />
+                    verifyAvailable={verifyAvailable} verifyModels={verifyModels} openspecChanges={openspecChanges} />
                 </div>
               ))}
             </div>
@@ -736,7 +828,7 @@ export default function DefinitionEditor({ record = null, engines = [], pipeline
               </div>
             ))}
             <button class="t-btn" type="button" disabled={draft.inputs.length >= 32} onClick={() => { let n = draft.inputs.length + 1; while (draft.inputs.some((x) => x.name === "input" + n)) n++; update({ inputs: [...draft.inputs, { name: n === 1 ? "task" : "input" + n, type: "string", required: true }] }); }}>{t("temporal.ed.addInput")}</button>
-            {draft.inputs.length > 0 && <p class="t-help">{t("temporal.ed.inputHelpPre")}<span class="t-mono">{t("temporal.ed.inputToken")}</span>{t("temporal.ed.inputHelpPost")}</p>}
+            {draft.inputs.length > 0 && <p class="t-help">{t("temporal.ed.inputHelpPreCmd")}<span class="t-mono">{t("temporal.ed.inputToken")}</span>{t("temporal.ed.inputHelpPostField")}</p>}
           </section>
           <section class="t-card t-sec" data-testid="supervisor-section">
             <h2><span class="t-n">4</span>{t("temporal.sup.title")} <span class="t-muted t-small">{t("temporal.sup.subtitle")}</span></h2>
@@ -762,8 +854,8 @@ export default function DefinitionEditor({ record = null, engines = [], pipeline
               const supErrors = showIssues ? validation.errors.filter((e) => e.field === "supervisor") : [];
               return (
                 <>
-                  <label class="t-check" style="min-height:40px;cursor:pointer;font-weight:500">
-                    <input type="checkbox" aria-label={t("temporal.sup.enable")} checked={Boolean(sup.enabled)}
+                  <label class="t-field" style="flex-direction:row;align-items:center;gap:8px;min-height:40px;cursor:pointer;font-weight:500">
+                    <input type="checkbox" aria-label={t("temporal.sup.enable")} style="width:18px;height:18px;margin:0;flex:0 0 auto" checked={Boolean(sup.enabled)}
                       onChange={(e) => patchSup({ enabled: e.currentTarget.checked })} />
                     <span>{t("temporal.sup.enable")}</span>
                   </label>
@@ -799,7 +891,7 @@ export default function DefinitionEditor({ record = null, engines = [], pipeline
                           <NumInput min="1" max="5" aria-label={t("temporal.sup.maxAttempts")} value={sup.maxAttempts ?? 3}
                             onNumber={(n) => patchSup({ maxAttempts: Math.min(5, Math.max(1, Math.round(n))) })} /></label>
                         <label class="t-field"><span>{t("temporal.sup.timeoutMin")}</span>
-                          <NumInput min="1" max="40" aria-label={t("temporal.sup.timeoutMin")} value={Math.round((sup.timeoutSeconds ?? 1800) / 60)}
+                          <NumInput min="1" max="40" aria-label={t("temporal.sup.timeoutAria")} value={Math.round((sup.timeoutSeconds ?? 1800) / 60)}
                             onNumber={(n) => patchSup({ timeoutSeconds: Math.min(2400, Math.max(60, Math.round(n * 60))) })} /></label>
                       </div>
                       <label class="t-field"><span>{t("temporal.sup.instruction")} <span class="t-muted t-small">{t("temporal.sup.optional")}</span></span>

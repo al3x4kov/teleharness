@@ -3,15 +3,18 @@
 // into a second signal — that goes stale on SSE updates) merged with folders
 // the user added manually. Tapping a card opens the project screen;
 // system/temp folders are hidden by default.
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import "../views.css";
 import { MenuButton } from "../Menu.jsx";
-import { addUserProject, agents, checkProjectDir, sessions, userProjects } from "../../lib/store.js";
+import { addUserProject, agents, checkProjectDir, me, sessions, userProjects } from "../../lib/store.js";
+import { api } from "../../lib/api.js";
 import { buildProjects, isPipelineStepSession, isSubagentSession, projectDisplayName, validateProjectDir } from "../../lib/normalize.js";
 import { navigate } from "../../lib/router.js";
 import { Glyph } from "../Pickers.jsx";
+import { filterPickerProjects, normalizePickerProjects, ProjectMetaBadges } from "../ProjectPicker.jsx";
+import DirBrowser from "../DirBrowser.jsx";
 import { fmtWhen, LoadError, Modal, useSessionList } from "./HomeView.jsx";
-import { t } from "../../lib/i18n.js";
+import { locale, t } from "../../lib/i18n.js";
 
 export function projectHref(dir) {
   return "#/project/" + encodeURIComponent(dir);
@@ -43,11 +46,18 @@ function loadHiddenDirs() {
   }
 }
 
+function normKey(p) {
+  const s = String(p ?? "").trim().replace(/[\\/]+$/, "").replace(/\\/g, "/");
+  return /^[a-zA-Z]:/.test(s) ? s.toLowerCase() : s;
+}
+
 export function AddProjectModal({ projects, onCreate, onClose }) {
   const [path, setPath] = useState("");
   const [error, setError] = useState(null);
   const [existing, setExisting] = useState(null); // directory of the duplicate
   const [checking, setChecking] = useState(false);
+  const [browsing, setBrowsing] = useState(false);
+  const isAdmin = me.value?.role === "admin";
   const inputRef = useRef(null);
   useEffect(() => {
     inputRef.current?.focus();
@@ -83,19 +93,46 @@ export function AddProjectModal({ projects, onCreate, onClose }) {
   return (
     <Modal title={t("projects.newProject")} onClose={onClose}>
       <p class="modal-text">{t("projects.newProjectText")}</p>
-      <input
-        ref={inputRef} class="modal-input" value={path}
-        placeholder={t("projects.folderPlaceholder")} spellcheck="false"
-        aria-label={t("projects.folder")}
-        aria-invalid={error ? "true" : undefined}
-        aria-describedby={error ? "project-dir-error" : "project-dir-hint"}
-        onInput={(e) => {
-          setPath(e.currentTarget.value);
-          setError(null);
-          setExisting(null);
-        }}
-        onKeyDown={(e) => e.key === "Enter" && save()}
-      />
+      <div class="pp-modal-input-row">
+        <input
+          ref={inputRef} class="modal-input" value={path}
+          placeholder={t("projects.folderPlaceholder")} spellcheck="false"
+          aria-label={t("projects.folder")}
+          aria-invalid={error ? "true" : undefined}
+          aria-describedby={error ? "project-dir-error" : "project-dir-hint"}
+          onInput={(e) => {
+            setPath(e.currentTarget.value);
+            setError(null);
+            setExisting(null);
+          }}
+          onKeyDown={(e) => e.key === "Enter" && save()}
+        />
+        {isAdmin && (
+          <button
+            type="button"
+            class="btn"
+            aria-expanded={browsing ? "true" : "false"}
+            onClick={() => setBrowsing((v) => !v)}
+          >
+            {browsing ? t("projects.hideFolders") : t("workspaces.browseFolders")}
+          </button>
+        )}
+      </div>
+      {isAdmin && browsing && (
+        <div style="margin:8px 0">
+          <DirBrowser
+            initialPath={path.trim()}
+            selectLabel={t("projects.pickFolder")}
+            onSelect={(dir) => {
+              setPath(dir);
+              setError(null);
+              setExisting(null);
+              setBrowsing(false);
+              inputRef.current?.focus();
+            }}
+          />
+        </div>
+      )}
       {error ? (
         <p class="modal-error" id="project-dir-error" role="alert">
           {error}
@@ -127,15 +164,93 @@ export function AddProjectModal({ projects, onCreate, onClose }) {
   );
 }
 
+const FILTERS = [
+  { id: "all", labelKey: "projects.filter.all" },
+  { id: "git", labelKey: "projects.filter.git" },
+  { id: "openspec", labelKey: "projects.filter.openspec" },
+  { id: "pinned", labelKey: "projects.filter.pinned" },
+];
+
 export default function ProjectsView() {
   const [loadState, retry] = useSessionList();
   const [adding, setAdding] = useState(false);
+  const [wsProjects, setWsProjects] = useState([]);
+  const [wsRefreshing, setWsRefreshing] = useState(false);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("all");
+  const isAdmin = me.value?.role === "admin";
 
-  const list = buildProjects(
+  const loadWorkspaces = async (refresh = false) => {
+    if (refresh) setWsRefreshing(true);
+    try {
+      const r = await api.workspaces(refresh ? { refresh: true } : undefined);
+      if (Array.isArray(r?.projects)) setWsProjects(r.projects);
+    } catch {
+      // Graceful fallback to sessions + local userProjects
+    } finally {
+      setWsRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadWorkspaces(false);
+  }, []);
+
+  const hiddenDirs = loadHiddenDirs();
+  const hiddenSet = new Set(hiddenDirs.map((d) => normKey(d)));
+  const sessionProjects = buildProjects(
     sessions.value.filter((s) => !isSubagentSession(s, agents.value) && !isPipelineStepSession(s)),
-    { hidden: loadHiddenDirs(), extraDirs: userProjects.value },
+    { hidden: hiddenDirs, extraDirs: userProjects.value },
   );
-  const manual = new Set(userProjects.value.map((d) => d.toLowerCase()));
+  const manual = new Set(userProjects.value.map((d) => normKey(d)));
+  const curLocale = locale();
+
+  const list = useMemo(() => {
+    const byKey = new Map();
+    for (const p of sessionProjects) {
+      byKey.set(normKey(p.directory), { ...p });
+    }
+    for (const w of wsProjects) {
+      if (!w?.directory) continue;
+      const key = normKey(w.directory);
+      if (hiddenSet.has(key)) continue;
+      const existing = byKey.get(key);
+      if (existing) {
+        byKey.set(key, {
+          ...existing,
+          ...w,
+          directory: existing.directory,
+          path: existing.path || w.pathHint || w.directory,
+          count: existing.count,
+          lastUpdated: existing.lastUpdated,
+        });
+      } else {
+        byKey.set(key, {
+          ...w,
+          path: w.pathHint || w.directory,
+          count: 0,
+          lastUpdated: 0,
+        });
+      }
+    }
+    const merged = normalizePickerProjects([...byKey.values()]);
+    merged.sort((a, b) => {
+      if (Boolean(b.pinned) !== Boolean(a.pinned)) return b.pinned ? 1 : -1;
+      if ((b.lastUpdated || 0) !== (a.lastUpdated || 0)) return (b.lastUpdated || 0) - (a.lastUpdated || 0);
+      if ((b.count || 0) !== (a.count || 0)) return (b.count || 0) - (a.count || 0);
+      return String(a.displayLabel || a.name).localeCompare(String(b.displayLabel || b.name), curLocale);
+    });
+    return merged;
+  }, [sessionProjects, wsProjects, hiddenDirs.join("|"), curLocale]);
+
+  const filtered = useMemo(() => {
+    let items = list;
+    if (filter === "git") items = items.filter((p) => p.isGit);
+    else if (filter === "openspec") items = items.filter((p) => p.hasOpenspec);
+    else if (filter === "pinned") items = items.filter((p) => p.pinned || manual.has(normKey(p.directory)));
+    return filterPickerProjects(items, search);
+  }, [list, filter, search, userProjects.value]);
+
   // A failed load with no chats leaves only the manual folders — that is not
   // the real list, so the error wins (P-2).
   const failed = loadState === "error";
@@ -163,41 +278,99 @@ export default function ProjectsView() {
       ) : list.length === 0 ? (
         <div class="empty">
           <p class="hint">{t("projects.empty")}</p>
-          <button class="btn-primary empty-cta" type="button" onClick={() => setAdding(true)}>
-            <Glyph name="plus" /> {t("projects.add")}
-          </button>
+          <div class="proj-empty-actions">
+            <button class="btn-primary empty-cta" type="button" onClick={() => setAdding(true)}>
+              <Glyph name="plus" /> {t("projects.add")}
+            </button>
+            {isAdmin && (
+              <a class="btn" href="#/settings/workspaces">{t("projects.configureRoots")}</a>
+            )}
+          </div>
         </div>
       ) : (
-        <ul class="card-list">
-          {list.map((p) => (
-            <li key={p.directory} class="card project-card">
-              <a class="project-head" href={projectHref(p.directory)}>
-                <div class="set-main">
-                  <div class="project-name">
-                    {projectDisplayName(p.directory)}
-                    {manual.has(p.directory.toLowerCase()) && <span class="project-tag">{t("projects.manualTag")}</span>}
-                  </div>
-                  <div class="project-path">{p.path}</div>
-                  <div class="set-value">
-                    {p.count > 0 ? pluralChats(p.count) : t("projects.noChats")}
-                    {p.lastUpdated > 0 && <> · {fmtWhen(p.lastUpdated)}</>}
-                  </div>
-                </div>
-                <span class="project-chevron">
-                  <Glyph name="chevron" size={18} />
-                </span>
-              </a>
-            </li>
-          ))}
-        </ul>
+        <>
+          <div class="proj-toolbar" data-feat="FEAT-23.1">
+            <div class="proj-search-row">
+              <input
+                type="search"
+                class="proj-search-input"
+                aria-label={t("projects.searchAria")}
+                placeholder={t("projectPicker.searchPlaceholder")}
+                value={search}
+                onInput={(e) => setSearch(e.currentTarget.value)}
+              />
+              <button
+                type="button"
+                class="btn"
+                disabled={wsRefreshing}
+                title={t("projects.rescanTitle")}
+                onClick={() => loadWorkspaces(true)}
+              >
+                {wsRefreshing ? t("workspaces.scanning") : t("projects.scan")}
+              </button>
+              {isAdmin && (
+                <a class="btn" href="#/settings/workspaces" title={t("projects.rootsTitle")}>
+                  {t("projects.roots")}
+                </a>
+              )}
+            </div>
+            <div class="proj-filter-chips" role="group" aria-label={t("projects.filterAria")}>
+              {FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  class={"proj-chip" + (filter === f.id ? " is-on" : "")}
+                  aria-pressed={filter === f.id ? "true" : "false"}
+                  onClick={() => setFilter(f.id)}
+                >
+                  {t(f.labelKey)}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {filtered.length === 0 ? (
+            <div class="empty">
+              <p class="hint">{t("projects.noFilterMatch")}</p>
+              <button class="btn" type="button" onClick={() => { setSearch(""); setFilter("all"); }}>
+                {t("projects.resetFilter")}
+              </button>
+            </div>
+          ) : (
+            <ul class="card-list">
+              {filtered.map((p) => (
+                <li key={p.directory} class="card project-card">
+                  <a class="project-head" href={projectHref(p.directory)}>
+                    <div class="set-main">
+                      <div class="project-name">
+                        {p.displayLabel || projectDisplayName(p.directory)}
+                        {manual.has(normKey(p.directory)) && <span class="project-tag">{t("projects.manualTag")}</span>}
+                      </div>
+                      <ProjectMetaBadges project={p} />
+                      <div class="project-path">{p.path || p.directory}</div>
+                      <div class="set-value">
+                        {p.count > 0 ? pluralChats(p.count) : t("projects.noChats")}
+                        {p.lastUpdated > 0 && <> · {fmtWhen(p.lastUpdated)}</>}
+                      </div>
+                    </div>
+                    <span class="project-chevron">
+                      <Glyph name="chevron" size={18} />
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
-      <p class="footnote">{t("projects.footnote")}</p>
+      <p class="footnote">{t("projects.footnoteWorkspaces")}</p>
       {adding && (
         <AddProjectModal
           projects={list}
           onClose={() => setAdding(false)}
           onCreate={(dir) => {
             addUserProject(dir);
+            api.workspaceAddPin(dir).then(() => loadWorkspaces(false), () => {});
             setAdding(false);
           }}
         />

@@ -230,6 +230,8 @@ test("TASK-14.21: валидность полной реальной табли�
     gitRoutes: (await import("../routes/git.js")).gitRoutes,
     worktreeRoutes: (await import("../routes/worktrees.js")).worktreeRoutes,
     specsRoutes: (await import("../routes/specs.js")).specsRoutes,
+    workspaceRoutes: (await import("../routes/workspaces.js")).workspaceRoutes,
+    devServicesRoutes: (await import("../routes/dev-services.js")).devServicesRoutes,
     mcpControlRoutes: (await import("../routes/mcp-control.js")).mcpControlRoutes,
     telegramRoutes: (await import("../routes/telegram.js")).telegramRoutes,
     terminalRoutes: (await import("../routes/terminal.js")).terminalRoutes,

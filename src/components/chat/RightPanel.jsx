@@ -1,6 +1,7 @@
-// Desktop right panel (>= 1024px) for an open chat:
-// search filter, MCP server statuses, clickable Skills (opens SkillModal),
-// and the live current-turn Plan section when active.
+// FEAT-20.37 + FEAT-20.38: правая панель открытого чата на ПК (>= 1024 px).
+// Поиск по MCP и Skills, секции «MCP», «Skills» (клик открывает модальное окно
+// с названием и полным текстом SKILL.md) и «План» (только когда текущий ход
+// его отдал). Состояния загрузка/пусто/ошибка у каждой секции независимы.
 import { useEffect, useState } from "preact/hooks";
 import { t } from "../../lib/i18n.js";
 import { mcpView } from "../../lib/mcp-status.js";
@@ -21,20 +22,25 @@ import {
   stopPanelEnvironment,
 } from "../../lib/store.js";
 import { api } from "../../lib/api.js";
+import DevServicesCard from "../DevServicesCard.jsx";
 import { navigate } from "../../lib/router.js";
-import { L } from "../../lib/i18n.js";
 import { fmtTokens } from "../settings/McpControlPlane.jsx";
 import SkillModal from "./SkillModal.jsx";
 import "../right-panel.css";
 
+// До 5 видимых строк, дальше — «Показать все (N)» / «Свернуть» (BRIEF-20.37).
 const VISIBLE = 5;
 
+// Слова статусов этапов — в aria-label (бриф: значки в списке, слова — для
+// доступных имён).
 function stepLabel(status) {
   if (status === "completed") return t("rightPanel.stepCompleted");
   if (status === "in_progress") return t("rightPanel.stepInProgress");
   return t("rightPanel.stepPending");
 }
 
+// FEAT-20.38: регистронезависимая фильтрация MCP (имя + русский статус) и
+// Skills (имя + id + описание). При пустом запросе возвращает исходные списки.
 export function filterPanelItems(query, mcpList, skillsList) {
   const q = String(query ?? "").trim().toLowerCase();
   if (!q) return { filtering: false, mcp: mcpList, skills: skillsList };
@@ -68,6 +74,7 @@ function Section({ label, title, count, children }) {
   );
 }
 
+// Скелетон загрузки: role="status" с подписью для скрин-ридеров.
 function SkeletonBody({ label }) {
   return (
     <div class="rp-skeleton" role="status">
@@ -79,6 +86,7 @@ function SkeletonBody({ label }) {
   );
 }
 
+// Ошибка секции: ✕ + «Не удалось загрузить» + «Повторить» (role="status").
 function ErrorBody({ onRetry }) {
   return (
     <div class="rp-error" role="status">
@@ -92,6 +100,8 @@ function ErrorBody({ onRetry }) {
   );
 }
 
+// Секция MCP: точка цвета статуса + имя моно + слово статуса справа; «why» —
+// тултип (в строку не выводим, BUG-03.13).
 function McpBody({ list, total, filtering, error, open, onToggle }) {
   if (error && (total === 0 || list == null)) return <ErrorBody onRetry={retryPanelMcp} />;
   if (list == null) return <SkeletonBody label={t("rightPanel.mcpLoading")} />;
@@ -103,6 +113,7 @@ function McpBody({ list, total, filtering, error, open, onToggle }) {
       <div class="rp-rows">
         {rows.map((s) => {
           const v = mcpView(s);
+          // ИСКЛЮЧЕНИЕ (бриф): «подключается» — точка акцентом с пульсацией.
           const pending = s.status === "pending";
           return (
             <div class="rp-row rp-mcp" key={s.name} title={v.why ?? undefined}>
@@ -122,6 +133,8 @@ function McpBody({ list, total, filtering, error, open, onToggle }) {
   );
 }
 
+// Секция Skills: кликабельная кнопка >= 40px — имя моно + описание в одну
+// строку с многоточием; клик открывает SkillModal (FEAT-20.38).
 function SkillsBody({ list, total, filtering, error, open, onToggle, onSelect }) {
   if (error && (total === 0 || list == null)) return <ErrorBody onRetry={retryPanelSkills} />;
   if (list == null) return <SkeletonBody label={t("rightPanel.skillsLoading")} />;
@@ -154,14 +167,20 @@ function SkillsBody({ list, total, filtering, error, open, onToggle, onSelect })
 }
 
 export default function RightPanel({ id }) {
+  // Раскрытие списков, строка поиска и открытый скилл — локальное состояние панели.
   const [mcpOpen, setMcpOpen] = useState(false);
   const [skillsOpen, setSkillsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selectedSkill, setSelectedSkill] = useState(null);
   const [mcpBudget, setMcpBudget] = useState(null);
 
+  // Реактивно читаем папку чата, роль и длину загруженной истории: на F5
+  // me.value, sessions.value и active.value.messages доезжают асинхронно
+  // после первого монтажа панели.
   const dir = panelDirOf(id);
   const isAdmin = me.value?.role === "admin";
+  const msgCount = active.value?.id === id && Array.isArray(active.value.messages) ? active.value.messages.length : 0;
+
   useEffect(() => {
     if (!isAdmin || typeof api?.getMcpControlState !== "function") {
       setMcpBudget(null);
@@ -175,23 +194,28 @@ export default function RightPanel({ id }) {
       .catch(() => {});
     return () => { cancelled = true; };
   }, [isAdmin, id]);
-  const msgCount = active.value?.id === id && Array.isArray(active.value.messages) ? active.value.messages.length : 0;
 
   useEffect(() => {
+    // Смена чата сбрасывает локальный фильтр и открытую модалку.
     setQuery("");
     setSelectedSkill(null);
   }, [id]);
 
   useEffect(() => {
+    // Окружение — по папке открытого чата (admin; тенанту сервер считает сам).
+    // Смена чата или приезд папки чата после F5 — новый запрос (panel.js гасит гонки);
+    // при уходе из чата — отмена таймеров ретрая и ответов в полёте.
     refreshPanelEnvironment(dir);
     return () => stopPanelEnvironment();
   }, [id, dir]);
 
   useEffect(() => {
+    // План дочитывается с сервера один раз за жизнь страницы.
     loadPlan(id);
   }, [id]);
 
   useEffect(() => {
+    // Если на F5 /plan ответил [] раньше, чем доехали роль admin и история чата.
     if (isAdmin && msgCount > 0) hydratePlanFromHistory(id);
   }, [id, isAdmin, msgCount]);
 
@@ -237,13 +261,13 @@ export default function RightPanel({ id }) {
             <button
               type="button"
               class={"rp-mcp-budget" + (mcpBudget.level === "danger" ? " is-danger" : mcpBudget.level === "warn" ? " is-warn" : "")}
-              title={L("Open Cross-CLI MCP Control Plane", "Открыть Cross-CLI MCP Control Plane")}
+              title={t("rightPanel.mcpBudgetTitle")}
               data-testid="rp-mcp-budget"
               onClick={() => navigate("/settings/mcp")}
             >
               <span>
                 {mcpBudget.level === "danger" ? "✕ " : mcpBudget.level === "warn" ? "⚠ " : ""}
-                {L("MCP Budget", "Бюджет MCP")}
+                {t("rightPanel.mcpBudget")}
               </span>
               <span class="rp-mcp-budget-val">{fmtTokens(mcpBudget.totalTokens)}</span>
             </button>
@@ -272,6 +296,11 @@ export default function RightPanel({ id }) {
             onSelect={(s) => setSelectedSkill(s)}
           />
         </Section>
+        {isAdmin && dir && (
+          <Section label={t("rightPanel.servicesLabel")} title={t("rightPanel.servicesTitle")}>
+            <DevServicesCard directory={dir} compact title={t("rightPanel.servicesCardTitle")} />
+          </Section>
+        )}
         {planShown && (
           <Section label={t("rightPanel.planLabel")} title={t("rightPanel.planTitle")} count={`${done}/${plan.length}`}>
             <ol class="rp-plan">

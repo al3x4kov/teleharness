@@ -20,9 +20,8 @@ import {
 } from "../../lib/normalize.js";
 import { dialogs, me, send } from "../../lib/store.js";
 import { createDomainRequest, parseSecurityToolOutput } from "../../lib/security-client.js";
-import { L } from "../../lib/i18n.js";
-import AgentRuns from "./AgentRuns.jsx";
 import { t } from "../../lib/i18n.js";
+import AgentRuns from "./AgentRuns.jsx";
 
 const basename = (p) => String(p ?? "").split(/[\\/]/).pop() || p;
 
@@ -32,7 +31,7 @@ const TOOL_LABEL_KEYS = new Set(["bash", "execute", "read", "write", "edit", "gl
 const toolLabel = (tool) => (TOOL_LABEL_KEYS.has(tool) ? t("tool.label." + (tool === "execute" ? "bash" : tool)) : null);
 
 // ISSUE-013: the question tool's own title is English («Asked 1 question») —
-// show the first question itself, else a Russian count.
+// show the first question itself, else a localized count.
 function questionDesc(st) {
   const qs = Array.isArray(st?.input?.questions) ? st.input.questions : [];
   const first = qs.map((q) => (typeof q?.question === "string" ? q.question.trim() : "")).find(Boolean);
@@ -106,7 +105,7 @@ export default function ToolCard({ part, repeat = 1, summary = null }) {
   const secInfo = parseSecurityToolOutput(output || (st.error ? String(st.error) : ""));
   const [reqOpen, setReqOpen] = useState(false);
   const [reqReason, setReqReason] = useState("");
-  const [reqState, setReqState] = useState(null);
+  const [reqState, setReqState] = useState(null); // null | "sending" | "sent" | string(err)
   const [toldAgent, setToldAgent] = useState(false);
   const submitDomainReq = async (e) => {
     e.preventDefault();
@@ -121,7 +120,7 @@ export default function ToolCard({ part, repeat = 1, summary = null }) {
       setReqState("sent");
       setReqOpen(false);
     } catch (err) {
-      setReqState(err?.status === 429 ? L("Request limit reached (10).", "Достигнут лимит запросов (10).") : (err?.body?.error || L("Failed to submit request.", "Не удалось отправить запрос.")));
+      setReqState(err?.status === 429 ? t("tool.sec.reqLimit") : (err?.body?.error || t("tool.sec.reqFailed")));
     }
   };
   const tellAgent = async () => {
@@ -129,7 +128,7 @@ export default function ToolCard({ part, repeat = 1, summary = null }) {
     if (!sid || !secInfo?.host) return;
     setToldAgent(true);
     try {
-      await send({ sessionId: sid, text: L(`Access to domain ${secInfo.host} is blocked by portal network policy. Try to complete the task without reaching this domain.`, `Доступ к домену ${secInfo.host} заблокирован политикой сети портала. Попробуй выполнить задачу без обращения к этому домену.`) });
+      await send({ sessionId: sid, text: t("tool.sec.tellAgentPrompt", { host: secInfo.host }) });
     } catch {
       setToldAgent(false);
     }
@@ -182,14 +181,19 @@ export default function ToolCard({ part, repeat = 1, summary = null }) {
           {secInfo.kind === "egress_blocked" && secInfo.requestable && (
             <>
               {reqState === "sent" ? (
-                <div class="tool-sec-detail">{L("Request for ", "Запрос на ")}<b>{secInfo.host}</b>{L(" sent to administrator.", " отправлен администратору.")}</div>
+                <div class="tool-sec-detail">
+                  {(() => {
+                    const parts = t("tool.sec.reqSent", { host: "\0" }).split("\0");
+                    return parts.length === 2 ? <>{parts[0]}<b>{secInfo.host}</b>{parts[1]}</> : t("tool.sec.reqSent", { host: secInfo.host });
+                  })()}
+                </div>
               ) : !reqOpen ? (
                 <div class="tool-sec-actions">
                   <button class="access-btn is-primary" type="button" onClick={() => { setReqOpen(true); setReqState(null); }}>
-                    {L("Request access", "Запросить доступ")}
+                    {t("tool.sec.requestAccess")}
                   </button>
                   <button class="access-btn" type="button" disabled={toldAgent} onClick={tellAgent}>
-                    {toldAgent ? L("Sent to agent", "Отправлено агенту") : L("Tell agent", "Сообщить агенту")}
+                    {toldAgent ? t("tool.sec.sentToAgent") : t("tool.sec.tellAgent")}
                   </button>
                 </div>
               ) : (
@@ -198,17 +202,17 @@ export default function ToolCard({ part, repeat = 1, summary = null }) {
                     class="sec-input"
                     type="text"
                     maxLength={300}
-                    placeholder={L("Why access to this domain is needed (optional)", "Зачем нужен доступ к этому домену (необязательно)")}
-                    aria-label={L("Access request reason", "Причина запроса доступа")}
+                    placeholder={t("tool.sec.reasonPlaceholder")}
+                    aria-label={t("tool.sec.reasonAria")}
                     value={reqReason}
                     onInput={(e) => setReqReason(e.currentTarget.value)}
                   />
                   {reqState && reqState !== "sending" && <div class="sec-field-err" role="alert">{reqState}</div>}
                   <div class="tool-sec-actions">
                     <button class="access-btn is-primary" type="submit" disabled={reqState === "sending"}>
-                      {reqState === "sending" ? L("Sending…", "Отправляем…") : L("Submit request", "Отправить запрос")}
+                      {reqState === "sending" ? t("tool.sec.sending") : t("tool.sec.submitRequest")}
                     </button>
-                    <button class="access-btn" type="button" onClick={() => setReqOpen(false)}>{L("Cancel", "Отмена")}</button>
+                    <button class="access-btn" type="button" onClick={() => setReqOpen(false)}>{t("common.cancel")}</button>
                   </div>
                 </form>
               )}
@@ -216,7 +220,7 @@ export default function ToolCard({ part, repeat = 1, summary = null }) {
           )}
           {secInfo.kind === "memory_pending" && (
             <div class="tool-sec-actions">
-              <a class="access-btn" href="#/settings/security">{L("Open in Security", "Открыть в Безопасности")}</a>
+              <a class="access-btn" href="#/settings/security">{t("tool.sec.openInSecurity")}</a>
             </div>
           )}
         </div>

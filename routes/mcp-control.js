@@ -28,7 +28,14 @@ export function mcpControlRoutes(deps) {
     readJsonBody,
     errLog = () => {},
     controlOpts = () => ({}),
+    firewall = null,
   } = deps;
+  const fw = () => (typeof firewall === "function" ? firewall() : firewall);
+  const optsWithFirewall = () => {
+    const base = controlOpts();
+    const f = fw();
+    return f ? { ...base, firewall: f } : base;
+  };
 
   return [
     // GET /teleharness/api/mcp/control/state
@@ -38,7 +45,19 @@ export function mcpControlRoutes(deps) {
       scope: "admin",
       handler: async ({ res }) => {
         try {
-          sendJson(res, 200, inspectAll(controlOpts()));
+          const state = inspectAll(controlOpts());
+          const f = fw();
+          if (f && typeof f.scan === "function") {
+            try {
+              const snap = f.scan();
+              state.firewall = {
+                counts: snap.counts,
+                mcpByName: snap.mcpByName,
+                taintPolicy: snap.taintPolicy,
+              };
+            } catch {}
+          }
+          sendJson(res, 200, state);
         } catch (err) {
           errLog("mcpControl.state", err);
           sendJson(res, 500, { error: "Не удалось прочитать MCP-конфиги CLI." });
@@ -54,7 +73,7 @@ export function mcpControlRoutes(deps) {
       handler: async ({ req, res }) => {
         try {
           const body = await readJsonBody(req);
-          const plan = planSync(controlOpts(), body || {});
+          const plan = planSync(optsWithFirewall(), body || {});
           if (!plan.ok) {
             return sendJson(res, plan.status || 422, { error: plan.error, code: plan.code });
           }
@@ -71,12 +90,25 @@ export function mcpControlRoutes(deps) {
       method: "POST",
       path: "/teleharness/api/mcp/control/apply",
       scope: "admin",
-      handler: async ({ req, res }) => {
+      handler: async ({ req, res, user }) => {
         try {
           const body = await readJsonBody(req);
-          const result = applySync(controlOpts(), body || {});
+          const result = applySync(optsWithFirewall(), { ...(body || {}), _actor: user || null });
           if (!result.ok) {
             return sendJson(res, result.status || 500, result);
+          }
+          const f = fw();
+          if (f && typeof f.scan === "function") {
+            try {
+              const snap = f.scan({ force: true });
+              if (result.state) {
+                result.state.firewall = {
+                  counts: snap.counts,
+                  mcpByName: snap.mcpByName,
+                  taintPolicy: snap.taintPolicy,
+                };
+              }
+            } catch {}
           }
           sendJson(res, 200, result);
         } catch (err) {
@@ -94,7 +126,7 @@ export function mcpControlRoutes(deps) {
       handler: async ({ req, res }) => {
         try {
           const body = await readJsonBody(req);
-          const result = await probeServer(controlOpts(), body || {});
+          const result = await probeServer(optsWithFirewall(), body || {});
           if (result && result.status && result.status >= 400) {
             return sendJson(res, result.status, result);
           }

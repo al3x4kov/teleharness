@@ -353,7 +353,7 @@ test("BUG-264 п.3: busyRows — ход с открытым вопросом/р�
   const rows = M.settings.busyRows({ a: { type: "busy", since: now - 60_000 }, b: { type: "busy", since: now - 30_000 } }, { asking: new Set(["a"]), now });
   assert.equal(rows.find((r) => r.id === "a").kind, "dialog");
   assert.equal(rows.find((r) => r.id === "b").kind, "busy");
-  assert.equal(M.settings.BUSY_KIND_RU.dialog, "settings.busy.dialog");
+  assert.equal(M.settings.BUSY_KIND_RU.dialog, "ждёт вашего ответа");
 });
 
 // ---------------------------------------------------------------- FEAT-03.11

@@ -248,6 +248,24 @@ export function adminRoutes(deps) {
         }
       },
     },
+    // FEAT-03.30: GET/PUT /teleharness/api/me/lang {lang} — the caller's own
+    // UI language preference (any role; only their own record). Default is "ru".
+    {
+      method: "*",
+      path: "/teleharness/api/me/lang",
+      scope: "user",
+      handler: async ({ req, res, user }) => {
+        if (req.method === "GET") return sendJson(res, 200, { lang: deps.getUserLang(user.id) });
+        if (req.method !== "PUT") return sendJson(res, 405, { error: "method not allowed" });
+        const body = await deps.readJsonBody(req, 4 * 1024);
+        if (body === null || typeof body !== "object") return sendJson(res, 400, { error: "bad json body" });
+        try {
+          return sendJson(res, 200, { lang: deps.setUserLang(user.id, body.lang) });
+        } catch (err) {
+          return apiError(res, err);
+        }
+      },
+    },
     // FEAT-18.6: GET/PUT /teleharness/api/me/auto-relay {on, order:[{providerID, modelID}]} —
     // the caller's own «Продолжать автоматически при лимите» (any role; only their
     // own record). Off by default. PUT accepts only models available to the caller
