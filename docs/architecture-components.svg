@@ -25,16 +25,16 @@
 <text x="124" y="158" class="m h" font-size="13" font-weight="700" text-anchor="start">0 · CLIENT — desktop browser, optional mobile PWA</text>
 <rect x="124" y="172" width="276" height="54" rx="9" class="chip"/>
 <text x="262" y="194" class="t" font-size="14" font-weight="600" text-anchor="middle">SPA · Preact + signals</text>
-<text x="262" y="212" class="m" font-size="11.5" font-weight="400" text-anchor="middle">installable, light / dark, en / ru</text>
+<text x="262" y="212" class="m" font-size="11.5" font-weight="400" text-anchor="middle">installable, light/dark, 11 languages + RTL</text>
 <rect x="416" y="172" width="276" height="54" rx="9" class="chip"/>
 <text x="554" y="194" class="t" font-size="14" font-weight="600" text-anchor="middle">Chats · board · review · Git</text>
-<text x="554" y="212" class="m" font-size="11.5" font-weight="400" text-anchor="middle">right panel (MCP/Skills), PPTX/Office, FTS5</text>
+<text x="554" y="212" class="m" font-size="11.5" font-weight="400" text-anchor="middle">Workspaces, OpenSpec, MCP/Skills, PTY, FTS5</text>
 <rect x="708" y="172" width="276" height="54" rx="9" class="chip" stroke="#f472b6" stroke-opacity="0.75"/>
 <text x="846" y="194" class="t" font-size="14" font-weight="600" text-anchor="middle" fill="#f472b6">Temporal</text>
-<text x="846" y="212" class="m" font-size="11.5" font-weight="400" text-anchor="middle">runs · pipes · commands · external</text>
+<text x="846" y="212" class="m" font-size="11.5" font-weight="400" text-anchor="middle">runs · pipes · verify · supervisor · taint</text>
 <rect x="1000" y="172" width="276" height="54" rx="9" class="chip"/>
-<text x="1138" y="194" class="t" font-size="14" font-weight="600" text-anchor="middle">Voice · push</text>
-<text x="1138" y="212" class="m" font-size="11.5" font-weight="400" text-anchor="middle">mic → PCM, Web Push</text>
+<text x="1138" y="194" class="t" font-size="14" font-weight="600" text-anchor="middle">Voice · push · Telegram</text>
+<text x="1138" y="212" class="m" font-size="11.5" font-weight="400" text-anchor="middle">mic → PCM, Web Push, Telegram approvals</text>
 <path d="M700,246 L700,322" fill="none" stroke="#c9ced8" stroke-width="2.2" marker-start="url(#a_white)" marker-end="url(#a_white)"/>
 <text x="716" y="285" class="t" font-size="12.5" font-weight="600" text-anchor="start" fill="#c9ced8">HTTPS · REST · SSE · audio</text>
 <rect x="30" y="300" width="1340" height="1600" rx="24" fill="url(#srv)" stroke="#3ecf8e" stroke-width="2" stroke-dasharray="12 7"/>
@@ -53,8 +53,8 @@
 <text x="262" y="504" class="t" font-size="14" font-weight="600" text-anchor="middle">API router</text>
 <text x="262" y="522" class="m" font-size="11.5" font-weight="400" text-anchor="middle">routes/*</text>
 <rect x="416" y="482" width="276" height="54" rx="9" class="chip"/>
-<text x="554" y="504" class="t" font-size="14" font-weight="600" text-anchor="middle">Auth · tenants · policy</text>
-<text x="554" y="522" class="m" font-size="11.5" font-weight="400" text-anchor="middle">sessions, rights, quotas</text>
+<text x="554" y="504" class="t" font-size="14" font-weight="600" text-anchor="middle">Auth · Firewall · Sandbox</text>
+<text x="554" y="522" class="m" font-size="11.5" font-weight="400" text-anchor="middle">tenants, SHA-256 lockfile, 16 rules, taint</text>
 <rect x="708" y="482" width="276" height="54" rx="9" class="chip"/>
 <text x="846" y="504" class="t" font-size="14" font-weight="600" text-anchor="middle">EventHub</text>
 <text x="846" y="522" class="m" font-size="11.5" font-weight="400" text-anchor="middle">SSE fan-out, replay, stall</text>
@@ -62,11 +62,11 @@
 <text x="1138" y="504" class="t" font-size="14" font-weight="600" text-anchor="middle">BindingStore</text>
 <text x="1138" y="522" class="m" font-size="11.5" font-weight="400" text-anchor="middle">chat → engine + model + agent</text>
 <rect x="124" y="548" width="276" height="54" rx="9" class="chip"/>
-<text x="262" y="570" class="t" font-size="14" font-weight="600" text-anchor="middle">Files · Git</text>
-<text x="262" y="588" class="m" font-size="11.5" font-weight="400" text-anchor="middle">files, Git, worktrees, diff review</text>
+<text x="262" y="570" class="t" font-size="14" font-weight="600" text-anchor="middle">Workspaces · Git · Verify</text>
+<text x="262" y="588" class="m" font-size="11.5" font-weight="400" text-anchor="middle">multi-repo, Rust radar, worktrees, cross-verify</text>
 <rect x="416" y="548" width="276" height="54" rx="9" class="chip"/>
-<text x="554" y="570" class="t" font-size="14" font-weight="600" text-anchor="middle">Turn undo</text>
-<text x="554" y="588" class="m" font-size="11.5" font-weight="400" text-anchor="middle">backups before edits</text>
+<text x="554" y="570" class="t" font-size="14" font-weight="600" text-anchor="middle">MCP · OpenSpec · PTY</text>
+<text x="554" y="588" class="m" font-size="11.5" font-weight="400" text-anchor="middle">Cross-CLI MCP sync, specs, web terminal, undo</text>
 <rect x="708" y="548" width="276" height="54" rx="9" class="chip"/>
 <text x="846" y="570" class="t" font-size="14" font-weight="600" text-anchor="middle">Relay · journal</text>
 <text x="846" y="588" class="m" font-size="11.5" font-weight="400" text-anchor="middle">engine handoff, chat journal</text>
@@ -75,10 +75,10 @@
 <text x="1138" y="588" class="m" font-size="11.5" font-weight="400" text-anchor="middle">JSON + SQLite FTS5 (search, board, costs)</text>
 <rect x="124" y="614" width="276" height="54" rx="9" class="chip" stroke="#f472b6" stroke-opacity="0.75"/>
 <text x="262" y="636" class="t" font-size="14" font-weight="600" text-anchor="middle" fill="#f472b6">Temporal API</text>
-<text x="262" y="654" class="m" font-size="11.5" font-weight="400" text-anchor="middle">runs, pipes, versions, schedules</text>
+<text x="262" y="654" class="m" font-size="11.5" font-weight="400" text-anchor="middle">runs, pipes, verify, self-healing supervisor</text>
 <rect x="416" y="614" width="276" height="54" rx="9" class="chip"/>
-<text x="554" y="636" class="t" font-size="14" font-weight="600" text-anchor="middle">Web Push</text>
-<text x="554" y="654" class="m" font-size="11.5" font-weight="400" text-anchor="middle">VAPID, RFC 8291</text>
+<text x="554" y="636" class="t" font-size="14" font-weight="600" text-anchor="middle">Web Push · Telegram</text>
+<text x="554" y="654" class="m" font-size="11.5" font-weight="400" text-anchor="middle">VAPID RFC 8291, Telegram approval bridge</text>
 <rect x="708" y="614" width="276" height="54" rx="9" class="chip"/>
 <text x="846" y="636" class="t" font-size="14" font-weight="600" text-anchor="middle">Subscriptions</text>
 <text x="846" y="654" class="m" font-size="11.5" font-weight="400" text-anchor="middle">usage, costs, GitHub background triggers</text>

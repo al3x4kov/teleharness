@@ -6,6 +6,28 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.24.3] — 2026-12-02
+
+English default UI language across all fresh sessions and demos, plus cleaner mobile PWA file sharing without duplicate filename text.
+
+### Changed
+- **English (`en`) as default UI language (`shared/i18n-langs.js`, `src/lib/i18n.js`, `src/lib/i18n/en.js`, `src/lib/i18n/locales/ru.json`, `public/index.html`, `site/demo/index.html`).** Set `DEFAULT_LANG = "en"` with English listed first in `LANGS` and `<html lang="en">`. Fresh browser sessions now open strictly in English until a user picks another language in the sign-in picker or Settings → Language (all 11 languages including Russian and Arabic RTL remain bundled/lazy-loaded with per-user server sync).
+
+### Fixed
+- **Mobile PWA file sharing without duplicate filename text (`src/lib/download.js`).** When sharing a downloaded file via `navigator.share({ files: [file] })` on iOS/Android PWA, omitted the redundant `title` field so messaging apps receive only the attached file instead of an extra text message repeating the filename.
+
+## [2.24.2] — 2026-12-02
+
+18 UI, accessibility, performance, and reliability polish fixes across 11-language localization, Attention Board, Temporal runs, Workspaces, Git, Terminal, and Chat.
+
+### Fixed
+- **11-locale translation parity (`src/lib/i18n/locales/*.json`, `src/components/settings/AboutSection.jsx`, `SecuritySection.jsx`, `FirewallPanel.jsx`, `WorkspacesSection.jsx`, `McpControlPlane.jsx`, `DevServicesCard.jsx`).** Added 129 previously untranslated strings across all 9 lazy-loaded locale bundles (`zh-CN`, `ja`, `ko`, `de`, `fr`, `es`, `pt`, `hi`, `ar`), eliminating fallback Russian/English strings in Settings, Firewall, Workspaces, and Security panels.
+- **WCAG AA contrast in light and dark themes (`src/app.css`).** Raised primary button contrast in dark theme (`--accent-fg` / `#141210` on bright amber/accent pills) and darkened muted secondary captions (`--muted`, `--text-secondary`) in light theme to meet WCAG AA readability across desktop and mobile.
+- **Fast cached Attention Board & Temporal runs (`lib/attention.js`, `lib/temporal/run-summary.js`, `lib/workspaces.js`, `routes/attention.js`).** Eliminated cold multi-second stalls on `/api/attention`, `/api/attention/digest`, and `/api/temporal/runs` via stale-while-revalidate caching, bounded concurrency, and non-blocking workspace/git status refresh.
+- **Symlink workspace & cost deduplication (`lib/workspace-registry.js`, `lib/costs.js`).** Canonicalized workspace paths with `fs.realpathSync` so symlinked home/project folders never appear twice in the project switcher or double-count in cost breakdowns.
+- **Claude CLI PATH detection in About & healthz (`lib/host.js`, `lib/claude.js`).** Resolved `claude` across `PATH` and common user bin locations (`~/.local/bin`, `/usr/local/bin`) instead of showing a misleading *Not installed* status when launched outside an interactive shell.
+- **Chat, Git, Terminal, and Settings UI polish (`src/components/ChatView.jsx`, `GitView.jsx`, `TerminalView.jsx`, `ModelBar.jsx`, `FileCard.jsx`, `SpecsView.jsx`, `SettingsView.jsx`, `NotificationsSection.jsx`, `DefinitionEditor.jsx`).** Added friendly empty states for `#/git` without a selected project and 30-day accepted costs; improved Web Terminal reconnect banner on network errors; balanced mobile `ModelBar` chips and stopped agent label truncation; reconciled live background subagents in `ChatView` and rendered inline file cards cleanly under captions; fixed duplicate *"Specs · Specs"* header, *"About"* line wrapping, detached Supervisor checkbox alignment, global notification toggle visual state, and *"Save"* / *"Save & apply"* button labeling.
+
 ## [2.24.1] — 2026-12-02
 
 Fixed false *"Temporal is not responding"* alerts for historical runs past Temporal's 14-day retention window.
@@ -18,7 +40,7 @@ Fixed false *"Temporal is not responding"* alerts for historical runs past Tempo
 Skill & MCP Security Firewall: supply-chain static scanning, SHA-256 lockfile rug-pull detection, MCP sync firewall gate, and external GitHub trigger taint-mode approval gates.
 
 ### Added
-- **Skill & MCP Security Scanner (`lib/security/skill-mcp-scanner.js`).** Scans skills and MCP server definitions (including probed tool descriptions) across 15 security rules covering Unicode BiDi overrides, Tag characters, zero-width smuggling, hidden HTML directives, prompt-injection overrides, shell download-and-exec (`curl|sh`, base64 pipes), secret harvesting, and exfiltration sinks, with automatic secret redaction in snippets.
+- **Skill & MCP Security Scanner (`lib/security/skill-mcp-scanner.js`).** Scans skills and MCP server definitions (including probed tool descriptions) across 16 security rules covering Unicode BiDi overrides, Tag characters, zero-width smuggling, hidden HTML directives, prompt-injection overrides, shell download-and-exec (`curl|sh`, base64 pipes), secret harvesting, and exfiltration sinks, with automatic secret redaction in snippets.
 - **SHA-256 Lockfile & Rug-Pull Detection (`lib/security/skill-mcp-firewall.js`, `routes/security.js`, `routes/mcp-control.js`).** Persists atomic `0600` lockfile digests in `<data>/skill-mcp-lockfile.json`, detects post-pin drift (`drifted`), gates `POST /api/mcp/control/apply` on critical/drifted servers unless explicitly acknowledged, and exposes admin-only `/api/security/firewall{,/scan,/pin,/taint}` endpoints.
 - **External Trigger Taint Mode (`lib/security/taint.js`, `lib/temporal/command-step.js`, `lib/temporal/pr-step.js`, `worker/temporal/pipeline.py`, `model_activity.py`).** Automatically marks runs started by external GitHub triggers as `tainted` (with payload scan findings and audit log records), requiring explicit human approval (`tainted_run`) before `command` or `pull_request` steps execute (replay-safe behind `workflow.patched("taint-command-approval-v1")`).
 - **Firewall UI (`src/components/settings/FirewallPanel.jsx`, `McpControlPlane.jsx`, `SecuritySection.jsx`, `BoardView.jsx`, `RunDetail.jsx`).** Added the *Skills & MCP* tab in Settings → Security (scan, pin clean, acknowledge critical, unpin, global taint toggle), firewall risk/integrity badges in MCP Control Plane, and taint badges + approval banners in Attention Board and Temporal run details.

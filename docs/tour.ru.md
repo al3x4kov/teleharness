@@ -111,6 +111,40 @@
 </p>
 <p align="center"><sub>Безопасность общего портала: OS-песочница команд, egress-прокси с allowlist доменов, защита файлов инструкций и selftest 11/11.</sub></p>
 
+## Мульти-репо проекты, радар Rust и Dev-сервисов, Skill & MCP Firewall и 11 языков (RTL)
+
+Всё для работы с несколькими репозиториями, Rust/системной разработки, защиты цепочки поставок навыков и международных команд:
+
+- **Реестр проектов Multi-Repo (`#/settings/workspaces`)** — автопоиск Git и OpenSpec-репозиториев под заданными корнями с подсказками стека (Rust/Cargo, Node, Python, Go, Docker), различение одноимённых папок (`billing / api` vs `payments / api`), закрепление избранного по пользователю и переключение веток через единый поиск `ProjectPicker`.
+- **Радар Dev-сервисов и отладчиков Rust (`#/settings/dev-services`)** — admin-радар локальных серверов, контейнеров Docker, бинарников Rust `target/debug`, `tokio-console`, LLDB/GDB, Node Inspector и манифестов `.teleharness/services.json` с копированием SSH-туннелей, сниппетов подключения IDE и передачей runtime-контекста агенту в 1 клик.
+- **Skill & MCP Security Firewall (`#/settings/security` → Навыки и MCP)** — статический сканер по 16 правилам (Unicode BiDi/Tags/zero-width smuggling, prompt-injection, `curl|sh` и base64 remote exec, кража секретов, небезопасные MCP-транспорты), атомарный `0600` SHA-256 lockfile против rug-pull дрейфа, fail-closed гейт MCP sync и **Taint-режим внешних триггеров** с обязательным подтверждением человека перед шагами `command` / `pull_request`.
+- **11 языков интерфейса + полный Arabic RTL (`#/settings/language`)** — английский по умолчанию во всех новых сессиях, плюс русский, упрощённый китайский, японский, корейский, немецкий, французский, испанский, португальский, хинди и арабский (`dir="rtl"` с зеркальной навигацией и строго LTR кодом/диффами/терминалом), с серверной синхронизацией между устройствами.
+
+<p align="center">
+  <img src="screenshots/ru/desktop-light-workspaces.png" alt="Реестр мульти-репо проектов с обнаруженными репозиториями Rust, Go, Node, Python и Docker" width="820">
+</p>
+<p align="center"><sub>Реестр мульти-репо проектов: автообнаружение Git/OpenSpec-репозиториев с подсказками стека, различением одноимённых папок и серверными корнями.</sub></p>
+
+<p align="center">
+  <img src="screenshots/ru/desktop-light-dev-services.png" alt="Радар Dev-сервисов и отладчиков Rust с локальными портами, tokio-console, Docker и SSH-туннелями" width="820">
+</p>
+<p align="center"><sub>Радар Dev-сервисов и отладчиков: слушающие серверы, Rust/tokio-console, контейнеры Docker, SSH-туннели и сниппеты подключения к IDE в 1 клик.</sub></p>
+
+<p align="center">
+  <img src="screenshots/ru/desktop-light-firewall.png" alt="Skill и MCP Security Firewall со статическим сканированием угроз, дрейфом SHA-256 lockfile и Taint Mode" width="820">
+</p>
+<p align="center"><sub>Skill &amp; MCP Security Firewall: сканер по 16 правилам, SHA-256 lockfile против rug-pull, пининг/подтверждение находок и Taint-режим внешних триггеров.</sub></p>
+
+<p align="center">
+  <img src="screenshots/ru/desktop-light-language.png" alt="Экран Настройки Язык с 11 языками интерфейса и английским по умолчанию" width="820">
+</p>
+<p align="center"><sub>Выбор из 11 языков интерфейса (английский по умолчанию) с ленивой загрузкой бандлов локалей и серверной синхронизацией.</sub></p>
+
+<p align="center">
+  <img src="screenshots/ru/desktop-light-rtl-ar.png" alt="Доска внимания Teleharness на арабском языке в RTL-раскладке с зеркальной навигацией и LTR-кодом" width="820">
+</p>
+<p align="center"><sub>Полная поддержка Arabic RTL (<code>dir="rtl"</code>): зеркальный сайдбар и элементы управления при строго LTR коде, диффах, путях и веб-терминале.</sub></p>
+
 ## Переключение CLI посреди разговора
 
 Начните задачу в Claude Code, а продолжите в Gemini (ACP), Codex или opencode на GLM или любой другой модели —

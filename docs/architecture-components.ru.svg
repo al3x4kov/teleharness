@@ -25,16 +25,16 @@
 <text x="124" y="158" class="m h" font-size="13" font-weight="700" text-anchor="start">0 · КЛИЕНТ — браузер на десктопе, мобильный PWA по желанию</text>
 <rect x="124" y="172" width="276" height="54" rx="9" class="chip"/>
 <text x="262" y="194" class="t" font-size="14" font-weight="600" text-anchor="middle">SPA · Preact + signals</text>
-<text x="262" y="212" class="m" font-size="11.5" font-weight="400" text-anchor="middle">устанавливается, светлая / тёмная, en / ru</text>
+<text x="262" y="212" class="m" font-size="11.5" font-weight="400" text-anchor="middle">устанавливается, светлая / тёмная, 11 языков + RTL</text>
 <rect x="416" y="172" width="276" height="54" rx="9" class="chip"/>
 <text x="554" y="194" class="t" font-size="14" font-weight="600" text-anchor="middle">Чаты · доска · ревью · Git</text>
-<text x="554" y="212" class="m" font-size="11.5" font-weight="400" text-anchor="middle">панель MCP/Skills, PPTX/Office, FTS5</text>
+<text x="554" y="212" class="m" font-size="11.5" font-weight="400" text-anchor="middle">Проекты, OpenSpec, MCP/Skills, PTY, FTS5</text>
 <rect x="708" y="172" width="276" height="54" rx="9" class="chip" stroke="#f472b6" stroke-opacity="0.75"/>
 <text x="846" y="194" class="t" font-size="14" font-weight="600" text-anchor="middle" fill="#f472b6">Temporal</text>
-<text x="846" y="212" class="m" font-size="11.5" font-weight="400" text-anchor="middle">запуски · пайпы · команды · внешние</text>
+<text x="846" y="212" class="m" font-size="11.5" font-weight="400" text-anchor="middle">запуски · пайпы · проверка · супервизор · taint</text>
 <rect x="1000" y="172" width="276" height="54" rx="9" class="chip"/>
-<text x="1138" y="194" class="t" font-size="14" font-weight="600" text-anchor="middle">Голос · пуш</text>
-<text x="1138" y="212" class="m" font-size="11.5" font-weight="400" text-anchor="middle">микрофон → PCM, Web Push</text>
+<text x="1138" y="194" class="t" font-size="14" font-weight="600" text-anchor="middle">Голос · пуш · Telegram</text>
+<text x="1138" y="212" class="m" font-size="11.5" font-weight="400" text-anchor="middle">микрофон → PCM, Web Push, Telegram-мост</text>
 <path d="M700,246 L700,322" fill="none" stroke="#c9ced8" stroke-width="2.2" marker-start="url(#a_white)" marker-end="url(#a_white)"/>
 <text x="716" y="285" class="t" font-size="12.5" font-weight="600" text-anchor="start" fill="#c9ced8">HTTPS · REST · SSE · аудио</text>
 <rect x="30" y="300" width="1340" height="1600" rx="24" fill="url(#srv)" stroke="#3ecf8e" stroke-width="2" stroke-dasharray="12 7"/>
@@ -53,8 +53,8 @@
 <text x="262" y="504" class="t" font-size="14" font-weight="600" text-anchor="middle">API-маршрутизатор</text>
 <text x="262" y="522" class="m" font-size="11.5" font-weight="400" text-anchor="middle">routes/*</text>
 <rect x="416" y="482" width="276" height="54" rx="9" class="chip"/>
-<text x="554" y="504" class="t" font-size="14" font-weight="600" text-anchor="middle">Вход · пользователи · права</text>
-<text x="554" y="522" class="m" font-size="11.5" font-weight="400" text-anchor="middle">сессии, права, квоты</text>
+<text x="554" y="504" class="t" font-size="14" font-weight="600" text-anchor="middle">Вход · Firewall · Песочница</text>
+<text x="554" y="522" class="m" font-size="11.5" font-weight="400" text-anchor="middle">тенанты, SHA-256 lockfile, 16 правил, taint</text>
 <rect x="708" y="482" width="276" height="54" rx="9" class="chip"/>
 <text x="846" y="504" class="t" font-size="14" font-weight="600" text-anchor="middle">EventHub</text>
 <text x="846" y="522" class="m" font-size="11.5" font-weight="400" text-anchor="middle">раздача SSE, повтор, зависания</text>
@@ -62,11 +62,11 @@
 <text x="1138" y="504" class="t" font-size="14" font-weight="600" text-anchor="middle">BindingStore</text>
 <text x="1138" y="522" class="m" font-size="11.5" font-weight="400" text-anchor="middle">чат → движок + модель + агент</text>
 <rect x="124" y="548" width="276" height="54" rx="9" class="chip"/>
-<text x="262" y="570" class="t" font-size="14" font-weight="600" text-anchor="middle">Файлы · Git</text>
-<text x="262" y="588" class="m" font-size="11.5" font-weight="400" text-anchor="middle">файлы, Git, worktrees, ревью диффов</text>
+<text x="262" y="570" class="t" font-size="14" font-weight="600" text-anchor="middle">Проекты · Git · Проверка</text>
+<text x="262" y="588" class="m" font-size="11.5" font-weight="400" text-anchor="middle">мульти-репо, радар Rust, worktrees, кросс-проверка</text>
 <rect x="416" y="548" width="276" height="54" rx="9" class="chip"/>
-<text x="554" y="570" class="t" font-size="14" font-weight="600" text-anchor="middle">Отмена хода</text>
-<text x="554" y="588" class="m" font-size="11.5" font-weight="400" text-anchor="middle">копии перед правками</text>
+<text x="554" y="570" class="t" font-size="14" font-weight="600" text-anchor="middle">MCP · OpenSpec · PTY</text>
+<text x="554" y="588" class="m" font-size="11.5" font-weight="400" text-anchor="middle">синк MCP, спеки, веб-терминал, откат</text>
 <rect x="708" y="548" width="276" height="54" rx="9" class="chip"/>
 <text x="846" y="570" class="t" font-size="14" font-weight="600" text-anchor="middle">Relay · журнал</text>
 <text x="846" y="588" class="m" font-size="11.5" font-weight="400" text-anchor="middle">передача между движками</text>
@@ -75,10 +75,10 @@
 <text x="1138" y="588" class="m" font-size="11.5" font-weight="400" text-anchor="middle">JSON + SQLite FTS5 (поиск, доска, расходы)</text>
 <rect x="124" y="614" width="276" height="54" rx="9" class="chip" stroke="#f472b6" stroke-opacity="0.75"/>
 <text x="262" y="636" class="t" font-size="14" font-weight="600" text-anchor="middle" fill="#f472b6">API Temporal</text>
-<text x="262" y="654" class="m" font-size="11.5" font-weight="400" text-anchor="middle">запуски, пайпы, версии, расписания</text>
+<text x="262" y="654" class="m" font-size="11.5" font-weight="400" text-anchor="middle">запуски, пайпы, проверка, супервизор</text>
 <rect x="416" y="614" width="276" height="54" rx="9" class="chip"/>
-<text x="554" y="636" class="t" font-size="14" font-weight="600" text-anchor="middle">Web Push</text>
-<text x="554" y="654" class="m" font-size="11.5" font-weight="400" text-anchor="middle">VAPID, RFC 8291</text>
+<text x="554" y="636" class="t" font-size="14" font-weight="600" text-anchor="middle">Web Push · Telegram</text>
+<text x="554" y="654" class="m" font-size="11.5" font-weight="400" text-anchor="middle">VAPID RFC 8291, Telegram-подтверждения</text>
 <rect x="708" y="614" width="276" height="54" rx="9" class="chip"/>
 <text x="846" y="636" class="t" font-size="14" font-weight="600" text-anchor="middle">Подписки</text>
 <text x="846" y="654" class="m" font-size="11.5" font-weight="400" text-anchor="middle">лимиты, расходы, фоновые агенты GitHub</text>

@@ -4,9 +4,9 @@
 
 # Teleharness — self-hosted веб-интерфейс для Claude Code, Codex, Gemini (ACP) и opencode
 
-**Запускайте локальные CLI-агенты в одной вкладке браузера на уже оплаченных подписках. Управляйте MCP-серверами, задачами OpenSpec, ревью диффов с перекрёстной верификацией моделей в изолированных git worktrees, Web-терминалом (PTY), одобрениями в Telegram, OS-песочницей, Relay между CLI и самоисцеляющимися пайпами Temporal.**
+**Запускайте локальные CLI-агенты в одной вкладке браузера на уже оплаченных подписках. Мульти-репо и Rust-проекты, 11 языков с Arabic RTL (по умолчанию английский), Skill & MCP Firewall + Taint Mode, перекрёстная верификация моделей, OpenSpec и MCP Control Plane, Web-терминал (PTY), Telegram-одобрения, OS-песочница, Relay между CLI и самоисцеляющиеся пайпы Temporal.**
 
-**Чат с 4 CLI** · **Перекрёстная верификация** · **OpenSpec и MCP Control Plane** · **Доска внимания и Worktrees** · **Web-терминал и Telegram** · **OS-песочница** · **Пайпы Temporal + Доводчик**
+**Чат с 4 CLI** · **Мульти-репо + Rust** · **11 языков + RTL** · **Skill & MCP Firewall** · **Кросс-верификация** · **OpenSpec и MCP** · **PTY и Telegram** · **Пайпы Temporal**
 
 [![npm](https://img.shields.io/npm/v/teleharness?style=flat-square&color=cb3837)](https://www.npmjs.com/package/teleharness)
 [![Docker](https://img.shields.io/badge/docker-al3x4kov%2Fteleharness-2496ed?style=flat-square&logo=docker&logoColor=white)](https://hub.docker.com/r/al3x4kov/teleharness)
@@ -30,7 +30,7 @@
 [Конфигурация](#конфигурация) •
 [English](README.md)
 
-<img src="docs/screenshots/ru/desktop-demo.gif" alt="Демо Teleharness на десктопе: чат с 4 CLI, Доска внимания, OpenSpec Workbench, Cross-CLI MCP Control Plane, Web-терминал PTY, Telegram-мост, Systemd UI, Shared Portal Security и пайпы Temporal" width="880">
+<img src="docs/screenshots/ru/desktop-demo.gif" alt="Демо Teleharness на десктопе: чат с 4 CLI, мульти-репо проекты, радар Dev-сервисов и Rust, Skill & MCP Firewall, 11 языков + Arabic RTL, Доска внимания, OpenSpec Workbench, Cross-CLI MCP Control Plane, Web-терминал PTY, Telegram-мост и пайпы Temporal" width="880">
 
 </div>
 
@@ -42,7 +42,7 @@
 
 **1. Живое демо прямо в браузере (0 секунд, без установки):**
 
-👉 **[Открыть живое демо Teleharness](https://al3x4kov.github.io/teleharness/demo/?lang=ru)** — интерактивная песочница настоящего интерфейса прямо в браузере (чаты, Доска внимания, перекрёстная верификация, OpenSpec Workbench, MCP Control Plane, Telegram-мост, виртуальный Web-терминал PTY, Systemd UI, Security Sandbox 11/11, ревью диффов, Worktrees, расходы, пайпы Temporal).
+👉 **[Открыть живое демо Teleharness](https://al3x4kov.github.io/teleharness/demo/?lang=ru)** — интерактивная песочница настоящего интерфейса прямо в браузере (чаты, мульти-репо проекты и радар Dev-сервисов Rust, Skill & MCP Security Firewall, 11 языков + Arabic RTL, Доска внимания, перекрёстная верификация, OpenSpec Workbench, MCP Control Plane, Telegram-мост, виртуальный Web-терминал PTY, Systemd UI, Security Sandbox 11/11, ревью диффов, Worktrees, расходы, пайпы Temporal).
 
 **2. Node.js ≥ 22:**
 ```bash
@@ -71,25 +71,25 @@ Teleharness запускает **настоящие локальные CLI** (с
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | Работа на оплаченных CLI-подписках | **Да** (4 семейства) | Да | Да (+40 ACP) | Да (+ACP) | Да | Да (20+ CLI) | OpenCode + Claude |
 | Передача другому CLI при лимите | **Ручной и Авто-Relay** | Смена в треде | Нет | Нет | Нет | Нет | Сравнение прогонов |
-| Устойчивые пайпы и расписания | **Да (Temporal + Гейт верификации + Агент-доводчик + GitHub)** | Нет | Нет | Нет | Нет | Нет | Нет |
-| Доска внимания, ревью диффов, Worktrees | **Да** (Перекрёстная верификация + dry-run конфликтов) | Треды + Worktrees | Split diff + Worktrees | Список сессий | Git + редактор | Чаты + каналы | Guided diff |
-| Multi-tenant OS-песочница и приватность | **MIT, 0 телеметрии, OS-sandbox + Egress-прокси + 11/11 selftest + аудит, SAST** | MIT, телеметрия вкл. | Custom, 0 телеметрии | MIT, E2E-relay | AGPL-3.0 | Apache-2.0 | MIT |
-| Клиенты и быстрый запуск | **Web/PWA, Web-терминал (PTY), Telegram-мост, 0-click Демо, Docker Hub/GHCR** | Web, Desktop, iOS/Android | Web, Desktop, iOS/Android | Web, Desktop, iOS/Android | Web + PTY-терминал | Desktop, Web, Telegram/Lark | Web/PWA, Desktop, VS Code |
+| Устойчивые пайпы и расписания | **Да (Temporal + Гейт верификации + Агент-доводчик + GitHub Taint)** | Нет | Нет | Нет | Нет | Нет | Нет |
+| Проекты, Доска внимания, ревью диффов, Worktrees | **Да** (Мульти-репо + радар Rust, перекрёстная верификация, dry-run конфликтов) | Треды + Worktrees | Split diff + Worktrees | Список сессий | Git + редактор | Чаты + каналы | Guided diff |
+| Multi-tenant OS-песочница, Firewall и приватность | **MIT, 0 телеметрии, OS-sandbox + Skill/MCP Firewall + Egress-прокси + 11/11 selftest, SAST** | MIT, телеметрия вкл. | Custom, 0 телеметрии | MIT, E2E-relay | AGPL-3.0 | Apache-2.0 | MIT |
+| Клиенты, локализация и быстрый запуск | **Web/PWA (11 языков + RTL), Web-терминал (PTY), Telegram-мост, 0-click Демо, Docker Hub/GHCR** | Web, Desktop, iOS/Android | Web, Desktop, iOS/Android | Web, Desktop, iOS/Android | Web + PTY-терминал | Desktop, Web, Telegram/Lark | Web/PWA, Desktop, VS Code |
 
-**Честные компромиссы:** у `T3 Code`, `Paseo` и `Happy` есть нативные iOS/Android-приложения (а у `Happy` — E2E облачный relay); у `AionUi` дополнительно есть каналы Lark/Feishu. Сильные стороны Teleharness — **устойчивые пайпы на Temporal с перекрёстной верификацией моделей и самоисцеляющимся агентом-доводчиком**, **Авто-Relay между подписками**, **OpenSpec Workbench + Cross-CLI MCP Control Plane**, **Web-терминал (PTY) + Telegram-мост + Systemd UI**, **multi-tenant OS-песочница с egress-прокси, защитой памяти, selftest 11/11 и SAST CI**, а также **живое демо в браузере в 0 кликов + multi-arch Docker**.
+**Честные компромиссы:** у `T3 Code`, `Paseo` и `Happy` есть нативные iOS/Android-приложения (а у `Happy` — E2E облачный relay); у `AionUi` дополнительно есть каналы Lark/Feishu. Сильные стороны Teleharness — **устойчивые пайпы на Temporal с перекрёстной верификацией моделей и самоисцеляющимся агентом-доводчиком**, **Авто-Relay между подписками**, **мульти-репо и радар Dev-сервисов Rust**, **11 языков с Arabic RTL**, **OpenSpec Workbench + Cross-CLI MCP Control Plane**, **Web-терминал (PTY) + Telegram-мост + Systemd UI**, **multi-tenant OS-песочница со Skill/MCP Security Firewall, Taint Mode, egress-прокси, защитой памяти, selftest 11/11 и SAST CI**, а также **живое демо в браузере в 0 кликов + multi-arch Docker**.
 
 ---
 
 ## Что умеет
 
-- **Четыре семейства CLI в одном окне (11 языков + Arabic RTL):** Claude Code, Codex, Gemini/Copilot (ACP) и opencode работают рядом с живыми шагами, карточками субагентов, правой панелью MCP / Скиллов / Плана / Dev-сервисов, поиском SQLite FTS5, просмотром Office/PPTX, кэшем Obsidian, опциональным локальным CPU-голосом и 11 языками интерфейса (`en`, `ru`, `zh-CN`, `ja`, `ko`, `de`, `fr`, `es`, `pt`, `hi`, `ar` с RTL) с синхронизацией на сервере между устройствами.
+- **Четыре семейства CLI в одном окне (11 языков + Arabic RTL, по умолчанию английский):** Claude Code, Codex, Gemini/Copilot (ACP) и opencode работают рядом с живыми шагами, карточками субагентов, правой панелью MCP / Скиллов / Плана / Dev-сервисов, поиском SQLite FTS5, просмотром Office/PPTX, кэшем Obsidian, опциональным локальным CPU-голосом и 11 языками интерфейса (`en` по умолчанию, `ru`, `zh-CN`, `ja`, `ko`, `de`, `fr`, `es`, `pt`, `hi`, `ar` с RTL) с синхронизацией на сервере между устройствами.
 - **Multi-Repo Developer Workspace и радар Dev-сервисов:** серверный Workspace Registry сам находит Git/OpenSpec-репозитории (с подсказками стека Rust/Cargo, Node, Python, Go, Docker) и различает одноимённые папки; мульти-ветки Git (`fetch`/переключение/создание) + кросс-репозиторный обзор OpenSpec; admin-радар локальных сервисов и отладчиков (`tokio-console`, LLDB/GDB, Rust `target/debug`, Node Inspector, Docker, `.teleharness/services.json`) с SSH-туннелями и сниппетами подключения в 1 клик.
 - **Доска внимания, ревью диффов, перекрёстная верификация и Plan-First:** все чаты и запуски разложены по колонкам *Ждут вас*, *В работе*, *Готово* и *Ошибки* с боковым превью, инлайн-комментариями по строкам диффа, подтверждением плана до правки файлов и **Adversarial Cross-Model Verification** в 1 клик (независимое семейство CLI проверяет дифф в чистом read-only контексте по опциональным критериям OpenSpec, выдавая fail-closed вердикт `pass`/`fail`/`needs_human` и находки, которые можно перенести в инлайн-комментарии).
 - **Git worktrees и учёт расходов:** параллельные чаты работают в отдельных ветках с предупреждением о пересечении файлов и dry-run проверкой конфликтов. Учёт расходов сравнивает API-эквивалент токенов с ценой подписок.
 - **Передача чата между CLI (Relay и Авто-Relay):** когда у Claude или Codex заканчивается квота посреди задачи, чат продолжается в той же папке на другом CLI или резервной модели. ([Подробнее](docs/cross-cli-handoff.md))
 - **OpenSpec Workbench + Beads и Cross-CLI MCP Control Plane:** ведение изменений OpenSpec, канонических спек, контроль дрейфа и кликабельные чеклисты `tasks.md` по всем репозиториям прямо в UI; единое управление MCP-серверами между Claude Code, Codex, OpenCode и ACP с подсчётом бюджета токенов, профилями и откатом снимков.
 - **Мобильный Web-терминал (PTY), Telegram-мост и Systemd Lite UI:** интерактивный shell в браузере (WebSocket + SSE-фоллбэк, мобильная панель Ctrl/Esc/Tab), уведомления и подтверждения в Telegram с маскировкой секретов и защитой от опасных команд, а также просмотр юнитов, таймеров и journald на Linux.
-- **Shared Portal Security и Skill/MCP Firewall:** fail-closed песочница команд (Linux Docker / macOS Seatbelt), egress-прокси с заявками на домены, Memory Guard для защищённых файлов, самопроверка песочницы 11/11, гейт Codex, аудит-журнал, а также **Skill & MCP Security Firewall** (сканер по 15 правилам на BiDi/zero-width/prompt-injection/curl-pipe/кражу секретов, SHA-256 lockfile против rug-pull дрейфа, гейт MCP sync и **Taint-режим** с обязательным подтверждением для внешних GitHub-триггеров).
+- **Shared Portal Security и Skill/MCP Firewall:** fail-closed песочница команд (Linux Docker / macOS Seatbelt), egress-прокси с заявками на домены, Memory Guard для защищённых файлов, самопроверка песочницы 11/11, гейт Codex, аудит-журнал, а также **Skill & MCP Security Firewall** (сканер по 16 правилам на BiDi/zero-width/prompt-injection/curl-pipe/кражу секретов/опасный MCP, SHA-256 lockfile против rug-pull дрейфа, fail-closed гейт MCP sync и **Taint-режим** с обязательным подтверждением для внешних GitHub-триггеров).
 - **Пайпы на Temporal, гейт верификации, агент-доводчик и фоновые агенты GitHub (опционально):** цепочки из Claude, Codex, Gemini (ACP), opencode, allowlist-команд, кросс-семейственных шагов **Верификация** (`block` / `approve` с циклом доработки / `report`) и ручных подтверждений, которые переживают рестарт, продолжаются с любого шага и запускаются по GitHub Issues или упавшему CI. Опциональный durable **агент-доводчик** (`TeleharnessPipelineSupervisorV1`) сопровождает запуск без расхода квоты моделей, пока всё идёт штатно; при `FAILED`/`TIMED_OUT` он сам открывает живую чат-сессию диагностики и починки и перезапускает пайп с упавшего шага (1–5 попыток, защита от рекурсии, кнопка остановки в 1 клик) либо эскалирует сводку в Доску внимания, Telegram и Web Push. ([Подробнее](docs/temporal.md))
 
 Все экраны, анимации и полная таблица возможностей: **[Визуальный тур (`docs/tour.ru.md`)](docs/tour.ru.md)**.
@@ -129,7 +129,7 @@ npx teleharness                                # → http://127.0.0.1:4180/teleh
 <summary><b>macOS / Linux</b></summary>
 
 ```bash
-git clone --branch v2.24.1 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.24.3 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci && npm run build
 
@@ -147,7 +147,7 @@ claude setup-token                 # прописать токен в .env ка�
 <summary><b>Windows (PowerShell)</b></summary>
 
 ```powershell
-git clone --branch v2.24.1 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.24.3 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci; npm run build
 
@@ -168,7 +168,7 @@ node server.js                     # → http://127.0.0.1:4170/teleharness/
 <summary><b>Docker (полный self-hosted стек)</b></summary>
 
 ```bash
-git clone --branch v2.24.1 https://github.com/al3x4kov/teleharness.git && cd teleharness
+git clone --branch v2.24.3 https://github.com/al3x4kov/teleharness.git && cd teleharness
 docker compose --profile selfhosted up -d --build
 docker compose --profile selfhosted logs teleharness | grep -i "admin token"
 # → http://127.0.0.1:4170/teleharness/  (Temporal UI: http://127.0.0.1:8233)
@@ -195,16 +195,17 @@ docker compose --profile selfhosted logs teleharness | grep -i "admin token"
 
 - **Один пользователь на `localhost` / Tailscale:** Teleharness работает под вашим пользователем ОС поверх локальных CLI. Песочница тенантов не нужна, все движки работают одинаково на macOS, Linux и Windows.
 - **Несколько пользователей / общий сервер:** не-админы получают изолированные папки, квоты и наборы MCP; выполнение shell закрыто по умолчанию (fail-closed), пока не настроен Linux-раннер (`ops/sandbox/linux`) или Windows AppContainer. Подробнее: [SECURITY.md](SECURITY.md).
+- **Skill & MCP Security Firewall и Taint Mode:** встроенный 16-правильный статический сканер для навыков, MCP-конфигов и payload'ов внешних триггеров (Unicode BiDi/Tags/zero-width smuggling, prompt-injection, `curl|sh` / base64 remote exec, кража секретов, небезопасные MCP-транспорты), атомарный `0600` SHA-256 lockfile против rug-pull дрейфа, fail-closed гейт MCP sync и обязательное подтверждение человека перед выполнением шагов `command` / `pull_request` для tainted-триггеров GitHub.
 - **Постоянный контур SAST и OSS:** каждый пуш и PR проверяются [CodeQL (JS/TS, Python, Actions), Trivy, OSV-Scanner, `npm audit`, Gitleaks и OpenSSF Scorecard](https://github.com/al3x4kov/teleharness/actions/workflows/security.yml?query=branch%3Amain) ([отчёт Scorecard](https://scorecard.dev/viewer/?uri=github.com/al3x4kov/teleharness)), с еженедельным Dependabot и SHA-пинингом workflows и базовых Docker-образов.
 
 ---
 
 ## Архитектура
 
-<p align="center"><img src="docs/architecture-components.ru.png" alt="Компоненты Teleharness: десктопный веб-интерфейс и мобильная PWA, портал на Node с SQLite FTS5/расходами/доской, четыре семейства CLI, Obsidian, голос, песочница, GitHub и пайпы Temporal" width="880"></p>
+<p align="center"><img src="docs/architecture-components.ru.png" alt="Компоненты Teleharness: десктопный веб-интерфейс и мобильная PWA, портал на Node с SQLite FTS5/расходами/доской, мульти-репо и радар Rust, Skill & MCP Firewall, четыре семейства CLI, Obsidian, голос, песочница, GitHub и пайпы Temporal" width="880"></p>
 
-- **Бэкенд (`server.js`, `lib/`, `routes/`):** стандартная библиотека Node.js без сторонних веб-фреймворков (`node:http`, SSE с догонкой, встроенный `node:sqlite` FTS5, доска внимания, расходы, Git/Worktrees) и адаптер на каждое семейство движков (`lib/oc-client.js`, раннер `claude`, `codex-shim.mjs`, `lib/acp-chat.js`).
-- **Фронтенд (`src/` → `public/`):** Preact + Signals со сборкой esbuild, светлая и тёмная темы, RU/EN, опциональная мобильная PWA.
+- **Бэкенд (`server.js`, `lib/`, `routes/`):** стандартная библиотека Node.js без сторонних веб-фреймворков (`node:http`, SSE с догонкой, встроенный `node:sqlite` FTS5, доска внимания, расходы, Multi-Repo Workspace Registry, радар Dev-сервисов и Rust, Skill & MCP Firewall, Git/Worktrees) и адаптер на каждое семейство движков (`lib/oc-client.js`, раннер `claude`, `codex-shim.mjs`, `lib/acp-chat.js`).
+- **Фронтенд (`src/` → `public/`):** Preact + Signals со сборкой esbuild, светлая и тёмная темы, 11 языков интерфейса с Arabic RTL (по умолчанию английский, ленивая загрузка `public/locales/*.json`), опциональная мобильная PWA.
 - **Опциональные модули:** активный кэш Obsidian, локальный Python CPU-голос (Piper TTS / GigaAM STT), воркер пайпов Temporal ([`docs/temporal.md`](docs/temporal.md)).
 
 Схема слоёв и конвейер поиска: [`docs/tour.ru.md#схемы-архитектуры`](docs/tour.ru.md#схемы-архитектуры). Подробнее: [`docs/architecture.md`](docs/architecture.md), спеки: [`openspec/specs/`](openspec/specs/).

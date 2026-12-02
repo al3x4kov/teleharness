@@ -110,6 +110,40 @@ Everything needed to run spec-driven workflows, manage tools, operate a self-hos
 </p>
 <p align="center"><sub>Shared Portal Security: OS command sandbox, egress network allowlist, protected instruction edits and 11/11 security selftest.</sub></p>
 
+## Multi-Repo Workspaces, Rust Dev Services Radar, Skill & MCP Firewall & 11 Languages (RTL)
+
+Designed for polyglot multi-repo teams, Rust/systems workflows, supply-chain hardening, and global teams:
+
+- **Multi-Repo Workspace Registry (`#/settings/workspaces`)** — auto-discover Git and OpenSpec repositories under configured workspace roots with stack hints (Rust/Cargo, Node, Python, Go, Docker), disambiguate duplicate folder names (`billing / api` vs `payments / api`), pin favorites per user, and switch branches across repos from a unified searchable `ProjectPicker`.
+- **Dev Services & Rust Debugger Radar (`#/settings/dev-services`)** — admin-only radar detecting listening dev servers, Docker containers, Rust `target/debug` binaries, `tokio-console`, LLDB/GDB, Node Inspector, and `.teleharness/services.json` manifests, with one-click copyable SSH tunnels, IDE attach snippets, and agent-injectable runtime context.
+- **Skill & MCP Security Firewall (`#/settings/security` → Skills & MCP)** — 16-rule static threat scanner (Unicode BiDi/Tags/zero-width smuggling, prompt-injection overrides, `curl|sh` & base64 remote exec, secret harvesting, insecure MCP transports), atomic `0600` SHA-256 lockfile rug-pull drift detection, fail-closed MCP sync gate, and **External Trigger Taint Mode** requiring human approval before `command` or `pull_request` pipeline steps run on external GitHub triggers.
+- **11 UI Languages + Full Arabic RTL (`#/settings/language`)** — English by default across all fresh sessions, plus Russian, Simplified Chinese, Japanese, Korean, German, French, Spanish, Portuguese, Hindi, and Arabic (`dir="rtl"` with mirrored chrome and strictly LTR code/diffs/terminal), synced per user across devices.
+
+<p align="center">
+  <img src="screenshots/desktop-light-workspaces.png" alt="Multi-Repo Workspace Registry showing discovered Rust, Go, Node, Python and Docker repositories" width="820">
+</p>
+<p align="center"><sub>Multi-Repo Workspace Registry: auto-discovered Git/OpenSpec repositories with stack hints, parent disambiguation and server-side roots.</sub></p>
+
+<p align="center">
+  <img src="screenshots/desktop-light-dev-services.png" alt="Dev Services and Rust Debugger Radar showing listening ports, tokio-console, Docker containers and SSH tunnels" width="820">
+</p>
+<p align="center"><sub>Dev Services &amp; Debugger Radar: listening servers, Rust/tokio-console targets, Docker containers, one-click SSH tunnels and IDE attach snippets.</sub></p>
+
+<p align="center">
+  <img src="screenshots/desktop-light-firewall.png" alt="Skill and MCP Security Firewall showing static threat scan findings, SHA-256 lockfile drift and Taint Mode toggle" width="820">
+</p>
+<p align="center"><sub>Skill &amp; MCP Security Firewall: 16-rule static threat scanner, SHA-256 lockfile rug-pull detection, pin/acknowledge actions and External Trigger Taint Mode.</sub></p>
+
+<p align="center">
+  <img src="screenshots/desktop-light-language.png" alt="Settings Language screen with 11 UI languages and English set as default" width="820">
+</p>
+<p align="center"><sub>11-language UI selector (English default) with lazy-loaded locale bundles and cross-device server sync.</sub></p>
+
+<p align="center">
+  <img src="screenshots/desktop-light-rtl-ar.png" alt="Teleharness Attention Board rendered in Arabic RTL layout with mirrored navigation and LTR code blocks" width="820">
+</p>
+<p align="center"><sub>Full Arabic RTL support (<code>dir="rtl"</code>): mirrored sidebar and controls while preserving strictly LTR code, diffs, paths, and Web Terminal.</sub></p>
+
 ## Switch CLI mid-conversation
 
 Start a task with Claude Code, then continue it with Gemini (ACP), Codex, or opencode on GLM or any other model —

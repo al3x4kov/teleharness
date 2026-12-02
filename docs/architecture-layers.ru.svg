@@ -23,7 +23,7 @@
   </defs>
   <rect width="1400" height="2030" fill="url(#bg)"/>
   <text x="60" y="62" font-size="30" font-weight="700" class="t">Teleharness — слои и путь запроса</text>
-  <text x="60" y="98" font-size="15" class="m">Четыре семейства движков (OpenCode 2.x, Claude Code, Codex, ACP) за одним порталом · v2.12.0</text>
+  <text x="60" y="98" font-size="15" class="m">Четыре семейства движков (OpenCode, Claude, Codex, ACP) · Мульти-репо + Rust · 11 языков + RTL · Firewall</text>
   <rect x="990" y="40" width="360" height="100" rx="10" class="box"/>
   <rect x="1012" y="56" width="14" height="14" rx="3" fill="#3ecf8e" fill-opacity="0.25" stroke="#3ecf8e"/>
   <text x="1036" y="68" font-size="13" class="t">этот сервер</text>
@@ -40,7 +40,7 @@
   <rect x="420" y="160" width="560" height="86" rx="12" class="box" filter="url(#shadow)"/>
   <text x="444" y="188" font-size="12" font-weight="700" class="m h">0 · КЛИЕНТ</text>
   <text x="444" y="212" font-size="18" font-weight="700" class="t">Браузер на десктопе (мобильный PWA по желанию)</text>
-  <text x="444" y="234" font-size="13" class="m">SPA на Preact · public/app.js · REST /teleharness/api/* + поток SSE</text>
+  <text x="444" y="234" font-size="13" class="m">Preact SPA · 11 языков (+RTL) · REST /teleharness/api/* + SSE + PTY WS</text>
   <path d="M700 252 V318" fill="none" stroke="#c9ced8" stroke-width="2.2" marker-end="url(#aW)" marker-start="url(#aW)"/>
   <text x="714" y="290" font-size="13" class="m">HTTPS · https://&lt;ваш хост&gt;/teleharness/</text>
   <rect x="40" y="324" width="1320" height="128" rx="18" class="ext"/>
@@ -73,20 +73,20 @@
   <text x="124" y="684" font-size="19" font-weight="700" class="t mono">server.js</text>
   <text x="236" y="684" font-size="13" class="m">127.0.0.1:4170 · Node без runtime-зависимостей · API, пользователи, хаб событий</text>
   <rect x="124" y="700" width="182" height="48" rx="8" class="chip"/>
-  <text x="215" y="720" font-size="13" font-weight="700" text-anchor="middle" class="t">auth.js · policy.js</text>
-  <text x="215" y="738" font-size="11" text-anchor="middle" class="m">сессии · тенанты · права</text>
+  <text x="215" y="720" font-size="13" font-weight="700" text-anchor="middle" class="t">auth · firewall · sandbox</text>
+  <text x="215" y="738" font-size="11" text-anchor="middle" class="m">SHA-256 lockfile · 16 правил · taint</text>
   <rect x="318" y="700" width="182" height="48" rx="8" class="chip"/>
-  <text x="409" y="720" font-size="13" font-weight="700" text-anchor="middle" class="t">routes/*</text>
-  <text x="409" y="738" font-size="11" text-anchor="middle" class="m">чаты · файлы · Git · admin</text>
+  <text x="409" y="720" font-size="13" font-weight="700" text-anchor="middle" class="t">проекты · git · PTY</text>
+  <text x="409" y="738" font-size="11" text-anchor="middle" class="m">мульти-репо · радар Rust · спеки</text>
   <rect x="512" y="700" width="182" height="48" rx="8" class="chip"/>
-  <text x="603" y="720" font-size="13" font-weight="700" text-anchor="middle" class="t">BindingStore</text>
-  <text x="603" y="738" font-size="11" text-anchor="middle" class="m">чат → движок + модель + агент</text>
+  <text x="603" y="720" font-size="13" font-weight="700" text-anchor="middle" class="t">BindingStore · MCP</text>
+  <text x="603" y="738" font-size="11" text-anchor="middle" class="m">синк MCP · привязки чатов</text>
   <rect x="706" y="700" width="182" height="48" rx="8" class="chip"/>
-  <text x="797" y="720" font-size="13" font-weight="700" text-anchor="middle" class="t">EventHub</text>
-  <text x="797" y="738" font-size="11" text-anchor="middle" class="m">SSE fan-out · replay</text>
+  <text x="797" y="720" font-size="13" font-weight="700" text-anchor="middle" class="t">EventHub · Telegram</text>
+  <text x="797" y="738" font-size="11" text-anchor="middle" class="m">SSE · Web Push · подтверждения</text>
   <rect x="900" y="700" width="182" height="48" rx="8" class="chip"/>
-  <text x="991" y="720" font-size="13" font-weight="700" text-anchor="middle" class="t">relay.js · журнал</text>
-  <text x="991" y="738" font-size="11" text-anchor="middle" class="m">передача между движками</text>
+  <text x="991" y="720" font-size="13" font-weight="700" text-anchor="middle" class="t">relay · проверка · журнал</text>
+  <text x="991" y="738" font-size="11" text-anchor="middle" class="m">передача · кросс-проверка</text>
   <rect x="1094" y="700" width="182" height="48" rx="8" class="chip"/>
   <text x="1185" y="720" font-size="13" font-weight="700" text-anchor="middle" class="t">JSON + SQLite</text>
   <text x="1185" y="738" font-size="11" text-anchor="middle" class="m">FTS5 поиск · доска · расходы</text>
