@@ -78,9 +78,9 @@ test("discovers skills, writes atomic 0600 lockfile, detects rug-pull drift, and
   assert.equal(pinCleanRes.skippedCritical, 1);
   assert.equal(pinCleanRes.state.counts.pinned, 1);
 
-  // Lockfile exists with 0600 permissions
+  // Lockfile exists with 0600 permissions (POSIX)
   const lockStat = fs.statSync(fw.lockPath);
-  assert.equal(lockStat.mode & 0o777, 0o600);
+  if (process.platform !== "win32") assert.equal(lockStat.mode & 0o777, 0o600);
 
   // Pin critical without acknowledgeCritical -> 422 critical_ack_required
   const critDenied = fw.pinItem({ kind: "skill", id: "claude:bad-skill", acknowledgeCritical: false });

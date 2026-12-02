@@ -153,20 +153,19 @@ test("command-step runner requires approval (tainted_run) when tainted and execu
   const dir = mkTmp("th-cmd-taint-");
   const scriptsDir = path.join(dir, "scripts");
   fs.mkdirSync(scriptsDir, { recursive: true });
-  const scriptPath = path.join(scriptsDir, "hello.sh");
-  fs.writeFileSync(scriptPath, "#!/usr/bin/env bash\necho approved-ok\n", "utf8");
-  fs.chmodSync(scriptPath, 0o755);
+  const scriptPath = path.join(scriptsDir, "hello.mjs");
+  fs.writeFileSync(scriptPath, 'console.log("approved-ok");\n', "utf8");
 
   const catalogPath = path.join(dir, "commands.json");
   fs.writeFileSync(catalogPath, JSON.stringify({ schema: 1, items: [] }), "utf8");
-  const catalog = new CommandCatalog({ file: catalogPath, allowedRoots: [scriptsDir] });
+  const catalog = new CommandCatalog({ file: catalogPath, allowedRoots: [scriptsDir, path.dirname(process.execPath)] });
   catalog.create({
     id: "hello",
     name: "Hello",
     kind: "exec",
     tenantSafe: true,
     allow: { roles: ["admin"] },
-    exec: { file: scriptPath, argv: [] },
+    exec: { file: process.execPath, argv: [scriptPath] },
   });
 
   const db = new DatabaseSync(path.join(dir, "test.db"));
@@ -180,7 +179,7 @@ test("command-step runner requires approval (tainted_run) when tainted and execu
     dirAllowed: () => true,
     slotsLimit: 2,
     tenantHome: path.join(dir, "tenants"),
-    platform: "linux",
+    platform: process.platform,
     jailBin: "/nonexistent-jail-bin",
   });
 
