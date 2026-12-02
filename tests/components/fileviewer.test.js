@@ -509,6 +509,83 @@ test("BUG-301: мобильный PWA — клик «Скачать» в шап�
   }
 });
 
+test("BUG-368: navigator.share получает только { files: [File] } без title/text/url (чтобы Telegram не слал 2 сообщения)", async () => {
+  openChat();
+  serveFiles({ "report.pdf": { body: "%PDF-1.4 TEST", headers: { "content-type": "application/pdf" } } });
+  const prevStandalone = Object.getOwnPropertyDescriptor(navigator, "standalone");
+  const prevShare = Object.getOwnPropertyDescriptor(navigator, "share");
+  const prevCanShare = Object.getOwnPropertyDescriptor(navigator, "canShare");
+  const origCreate = URL.createObjectURL;
+
+  const canShareArgs = [];
+  const shareArgs = [];
+  let createdUrls = 0;
+  Object.defineProperty(navigator, "standalone", { value: true, configurable: true });
+  Object.defineProperty(navigator, "canShare", {
+    value: (data) => { canShareArgs.push(data); return true; },
+    configurable: true,
+  });
+  Object.defineProperty(navigator, "share", {
+    value: async (data) => { shareArgs.push(data); },
+    configurable: true,
+  });
+  URL.createObjectURL = () => { createdUrls += 1; return "blob:unexpected"; };
+
+  try {
+    // 1. Обычный файл в standalone PWA — клик по кнопке в шапке
+    t$.mount(ui.FileViewer, { file: { path: `${DIR}\\report.pdf`, name: "report.pdf" }, onClose() {} });
+    const headBtn = await t$.waitFor(() => $(panel(), 'a.file-head-btn[aria-label="Скачать report.pdf"]'));
+    headBtn.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    await t$.waitFor(() => shareArgs.length === 1);
+
+    assert.deepEqual(Object.keys(canShareArgs[0]), ["files"], "canShare получает только { files }");
+    assert.deepEqual(Object.keys(shareArgs[0]), ["files"], "navigator.share НЕ должен передавать title/text/url рядом с files");
+    assert.equal("title" in shareArgs[0], false);
+    assert.equal("text" in shareArgs[0], false);
+    assert.equal("url" in shareArgs[0], false);
+    assert.equal(shareArgs[0].files.length, 1);
+    assert.equal(shareArgs[0].files[0].name, "report.pdf");
+    assert.equal(shareArgs[0].files[0].type, "application/pdf");
+
+    // 2. data: URL (даже без standalone) — тоже только { files } без title/text/url
+    t$.cleanup();
+    Object.defineProperty(navigator, "standalone", { value: false, configurable: true });
+    const pngDataUrl = "data:image/png;base64,iVBORw0KGgo=";
+    t$.mount(ui.FileViewer, { file: { dataUrl: pngDataUrl, name: "shot.png" }, onClose() {} });
+    const headBtn2 = await t$.waitFor(() => $(panel(), 'a.file-head-btn[aria-label="Скачать shot.png"]'));
+    headBtn2.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    await t$.waitFor(() => shareArgs.length === 2);
+
+    assert.deepEqual(Object.keys(shareArgs[1]), ["files"], "data: URL тоже шарится строго с { files }");
+    assert.equal(shareArgs[1].files[0].name, "shot.png");
+    assert.equal(shareArgs[1].files[0].type, "image/png");
+
+    // 3. AbortError при отмене share sheet не вызывает fallback-скачивание и не показывает ошибку
+    await t$.waitFor(() => !headBtn2.classList.contains("is-busy"));
+    Object.defineProperty(navigator, "share", {
+      value: async (data) => {
+        shareArgs.push(data);
+        const err = new Error("canceled");
+        err.name = "AbortError";
+        throw err;
+      },
+      configurable: true,
+    });
+    headBtn2.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    await t$.waitFor(() => shareArgs.length === 3);
+    await t$.waitFor(() => !headBtn2.classList.contains("is-busy"));
+    assert.equal(createdUrls, 0, "AbortError не должен запускать ObjectURL fallback");
+  } finally {
+    if (prevStandalone) Object.defineProperty(navigator, "standalone", prevStandalone);
+    else delete navigator.standalone;
+    if (prevShare) Object.defineProperty(navigator, "share", prevShare);
+    else delete navigator.share;
+    if (prevCanShare) Object.defineProperty(navigator, "canShare", prevCanShare);
+    else delete navigator.canShare;
+    URL.createObjectURL = origCreate;
+  }
+});
+
 // ---- закрытие ----------------------------------------------------------------------
 
 test("закрытие: ✕, Escape и клик по фону вызывают onClose; клик внутри панели — нет", async () => {

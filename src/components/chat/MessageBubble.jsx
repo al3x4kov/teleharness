@@ -46,6 +46,7 @@ import {
   queuedUserIds,
   splitDirective,
   splitInjected,
+  splitPresentedCardSegments,
   toolMedia,
   turnAuthor,
   turnMetaLine,
@@ -243,26 +244,47 @@ export default function MessageBubble({ msg, streaming = false, showRole = true,
     artifactEntries = artifactEntries.filter((e) => !e.presented || probeState(sessionDir, e.path) !== undefined);
   }
   const cardPaths = artifactEntries.map((e) => e.path);
+  const entryByKey = new Map(artifactEntries.map((e) => [e.path.toLowerCase(), e]));
+  const renderArtifactCard = ({ path: p, guessed, presented }) => {
+    const gone = presented && probeState(sessionDir, p) === false;
+    return (
+      <FileCard
+        key={`art-${p}`}
+        name={basename(p)}
+        thumb={!gone && isImageName(p) ? fileUrl(sessionDir, p) : null}
+        onOpen={() => openArtifact(p)}
+        hideIfBroken={guessed && isImageName(p)}
+        unavailable={gone}
+      />
+    );
+  };
+  // BUG-367: standalone-ссылки [имя](путь) на представленные файлы рендерятся
+  // на месте ссылки (под подписью), а не отрываются в общую стопку сверху.
+  const readyPresentedPaths = role === "assistant" && !revealing
+    ? artifactEntries.filter((e) => e.presented).map((e) => e.path)
+    : [];
+  const inlineKeys = new Set();
+  const inlineSegmentsByPart = new Map();
+  if (readyPresentedPaths.length > 0) {
+    const placed = new Set();
+    for (const p of parts) {
+      if (p?.type !== "text") continue;
+      const res = splitPresentedCardSegments(p.text ?? "", readyPresentedPaths, placed);
+      if (res.inlinePaths.size > 0) {
+        inlineSegmentsByPart.set(p, res.segments);
+        for (const k of res.inlinePaths) inlineKeys.add(k);
+      }
+    }
+  }
+  const topArtifactEntries = artifactEntries.filter((e) => !inlineKeys.has(e.path.toLowerCase()));
   // FEAT-05.17: every file of the answer is one card — media read by tools
-  // first, then artifacts in the agent's order; pictures carry a thumbnail.
-  const fileCards = media.length > 0 || artifactEntries.length > 0 ? (
+  // first, then non-inline artifacts in the agent's order; pictures carry a thumbnail.
+  const fileCards = media.length > 0 || topArtifactEntries.length > 0 ? (
     <div class="file-cards" key="file-cards">
       {media.map((m, i) => (
         <FileCard key={`media-${i}`} name={m.name} thumb={m.url} onOpen={() => openData(m.url, m.name)} />
       ))}
-      {artifactEntries.map(({ path: p, guessed, presented }) => {
-        const gone = presented && probeState(sessionDir, p) === false;
-        return (
-          <FileCard
-            key={`art-${p}`}
-            name={basename(p)}
-            thumb={!gone && isImageName(p) ? fileUrl(sessionDir, p) : null}
-            onOpen={() => openArtifact(p)}
-            hideIfBroken={guessed && isImageName(p)}
-            unavailable={gone}
-          />
-        );
-      })}
+      {topArtifactEntries.map(renderArtifactCard)}
     </div>
   ) : null;
 
@@ -338,13 +360,41 @@ export default function MessageBubble({ msg, streaming = false, showRole = true,
   const renderPart = (p, i) => {
     if (compact && p.type !== "text" && p.type !== "file") return null;
     switch (p.type) {
-      case "text":
+      case "text": {
         if (revealing) {
           const k = revealParts.indexOf(p);
           const text = k >= 0 ? revealOut[k] : "";
           if (!text) return null;
           const next = k >= 0 && k + 1 < revealOut.length ? revealOut[k + 1] : "";
           return <Markdown key={p.id ?? i} text={role === "assistant" ? hideServerPaths(text, cardPaths) : text} streaming caret={!next} />;
+        }
+        const inlineSegs = role === "assistant" ? inlineSegmentsByPart.get(p) : null;
+        if (inlineSegs && inlineSegs.length > 0) {
+          const lastMdIdx = inlineSegs.reduce((acc, s, idx) => (s.kind === "md" ? idx : acc), -1);
+          const showCaret = streaming && p.id === lastTextId && p.id === lastPartId;
+          return (
+            <div class="msg-inline-flow" key={p.id ?? i}>
+              {inlineSegs.map((seg, si) => {
+                if (seg.kind === "cards") {
+                  const entries = seg.paths.map((path) => entryByKey.get(path.toLowerCase())).filter(Boolean);
+                  if (entries.length === 0) return null;
+                  return (
+                    <div class="file-cards" key={`inline-cards-${i}-${si}`}>
+                      {entries.map(renderArtifactCard)}
+                    </div>
+                  );
+                }
+                return (
+                  <Markdown
+                    key={`inline-md-${i}-${si}`}
+                    text={hideServerPaths(seg.text, cardPaths)}
+                    streaming={streaming}
+                    caret={showCaret && si === lastMdIdx}
+                  />
+                );
+              })}
+            </div>
+          );
         }
         return (
           <Markdown
@@ -355,6 +405,7 @@ export default function MessageBubble({ msg, streaming = false, showRole = true,
             caret={streaming && p.id === lastTextId && p.id === lastPartId}
           />
         );
+      }
       case "reasoning":
         return (
           <Reasoning

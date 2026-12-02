@@ -111,7 +111,10 @@ export default {
   "home.resetSearch": "Clear search",
   "home.more": "{count} more",
   "home.collapse": "Show less",
-  "projects.chatCount": {"one":"{count} chat","other":"{count} chats"},
+  "projects.chatCount": {
+    "one": "{count} chat",
+    "other": "{count} chats"
+  },
   "projects.duplicate": "This folder is already in your projects.",
   "projects.newProject": "New project",
   "projects.newProjectText": "A folder on the server where the project’s chats will live. If it doesn’t exist, it’s created with the first chat.",
@@ -283,7 +286,10 @@ export default {
   "turnActions.undo.blocked": "Can’t undo this turn: the chat works in a git repository, and an opencode rollback there could touch other uncommitted changes. Revert the changes with git instead.",
   "turnActions.undo.listError": "Couldn’t load the list of files. You can still undo the turn.",
   "turnActions.undo.noFiles": "This turn didn’t change any files — nothing to roll back.",
-  "turnActions.undo.filesCount": {"one":"{count} file will be rolled back","other":"{count} files will be rolled back"},
+  "turnActions.undo.filesCount": {
+    "one": "{count} file will be rolled back",
+    "other": "{count} files will be rolled back"
+  },
   "turnActions.undo.filesNone": "No files will be rolled back",
   "turnActions.undo.shellWarn": "Changes made by shell commands can’t be rolled back.",
   "turnActions.undo.keep": "Keep",
@@ -341,7 +347,10 @@ export default {
   "tool.label.todoread": "Task plan",
   "tool.label.question": "Agent question",
   "tool.label.generic": "Tool",
-  "tool.questions": {"one":"{count} question","other":"{count} questions"},
+  "tool.questions": {
+    "one": "{count} question",
+    "other": "{count} questions"
+  },
   "tool.waiting": "awaiting permission",
   "tool.repeat": "The same call repeated {count} times in a row — the agent may be stuck in a loop",
   "tool.env": "environment:",
@@ -360,18 +369,30 @@ export default {
   "agent.state.running": "working",
   "agent.state.done": "done",
   "agent.state.stopped": "stopped",
-  "agent.steps": {"one":"{count} step","other":"{count} steps"},
+  "agent.steps": {
+    "one": "{count} step",
+    "other": "{count} steps"
+  },
   "agent.step": "Step",
   "agent.tokens": "{n} tokens",
   "agent.failed": "Failed: {error}",
   "agent.more": "{n} more",
   "agent.showAllSteps": "Show all steps",
   "agent.showAllStepsN": "Show all steps ({count})",
-  "agent.stepsShown": {"one":"Showing {shown} of {count} step","other":"Showing {shown} of {count} steps"},
+  "agent.stepsShown": {
+    "one": "Showing {shown} of {count} step",
+    "other": "Showing {shown} of {count} steps"
+  },
   "drop.title": "Drop to attach",
   "drop.hint": "Up to 20 files, up to 100 MB each",
-  "drop.files": {"one":"{count} file","other":"{count} files"},
-  "drop.photos": {"one":"{count} photo","other":"{count} photos"},
+  "drop.files": {
+    "one": "{count} file",
+    "other": "{count} files"
+  },
+  "drop.photos": {
+    "one": "{count} photo",
+    "other": "{count} photos"
+  },
   "drop.blocked": "Can't attach right now",
   "drop.blockedHint": "The chat is stopping — wait a couple of seconds",
   "drop.folder": "{name}: folders can't be attached — drag the files inside it",
@@ -382,17 +403,38 @@ export default {
   "agent.showFull": "Show in full",
   "agent.sum.prefix": "Agents:",
   "agent.sum.text": "Agents: {list}",
-  "agent.sum.running": {"one":"{count} working","other":"{count} working"},
+  "agent.sum.running": {
+    "one": "{count} working",
+    "other": "{count} working"
+  },
   "agent.sum.queued": "{count} queued",
-  "agent.sum.done": {"one":"{count} done","other":"{count} done"},
+  "agent.sum.done": {
+    "one": "{count} done",
+    "other": "{count} done"
+  },
   "agent.sum.error": "{count} failed",
-  "agent.sum.stopped": {"one":"{count} stopped","other":"{count} stopped"},
+  "agent.sum.stopped": {
+    "one": "{count} stopped",
+    "other": "{count} stopped"
+  },
   "agent.pre.andMore": "{names} and {n} more",
-  "agent.pre.doneOf": {"one":"{count} of {total} done","other":"{count} of {total} done"},
+  "agent.pre.doneOf": {
+    "one": "{count} of {total} done",
+    "other": "{count} of {total} done"
+  },
   "agent.bg.one": "Agent {name} is working in the background",
-  "agent.bg.many": {"one":"{count} agent is working in the background","other":"{count} agents are working in the background"},
-  "agent.note.files": {"one":"{count} file","other":"{count} files"},
-  "agent.note.matches": {"one":"{count} match","other":"{count} matches"},
+  "agent.bg.many": {
+    "one": "{count} agent is working in the background",
+    "other": "{count} agents are working in the background"
+  },
+  "agent.note.files": {
+    "one": "{count} file",
+    "other": "{count} files"
+  },
+  "agent.note.matches": {
+    "one": "{count} match",
+    "other": "{count} matches"
+  },
   "agent.now.read": "Reading",
   "agent.now.files": "Listing files",
   "agent.now.search": "Searching",
@@ -611,7 +653,10 @@ export default {
   "settings.subs.granted": "of which {amount} in bonus credit",
   "settings.subs.balance": "balance",
   "settings.subs.insufficient": "The balance is too low for model requests.",
-  "settings.subs.spentDays": {"one":"spent over {count} day","other":"spent over {count} days"},
+  "settings.subs.spentDays": {
+    "one": "spent over {count} day",
+    "other": "spent over {count} days"
+  },
   "settings.subs.spendOnly": "This provider doesn’t report the remaining balance over its API — only spend.",
   "settings.subs.note.claude": "The portal can’t see what’s left on the Claude subscription. You’ll learn about the limit when a turn stops — then you can continue the chat on another engine.",
   "settings.subs.note.managementKey": "xAI reports the balance only with a separate management key — the server doesn’t have one.",
@@ -966,8 +1011,14 @@ export default {
   "settings.section.git": "Git",
   "settings.sub.codexAgent": "Codex agent",
   "settings.models.codexHint": "Applies to new Codex chats. You can change the role in the chat itself.",
-  "git.files": {"one":"{count} file","other":"{count} files"},
-  "git.unchangedLines": {"one":"{count} unchanged line","other":"{count} unchanged lines"},
+  "git.files": {
+    "one": "{count} file",
+    "other": "{count} files"
+  },
+  "git.unchangedLines": {
+    "one": "{count} unchanged line",
+    "other": "{count} unchanged lines"
+  },
   "git.status.modified": "modified",
   "git.status.added": "new",
   "git.status.deleted": "deleted",
@@ -1017,7 +1068,10 @@ export default {
   "git.diff.fileAria": "File diff",
   "git.diff.loadFailed": "Could not load the diff",
   "git.diff.bigLinesK": "{n} lines",
-  "git.diff.lines": {"one":"{count} line","other":"{count} lines"},
+  "git.diff.lines": {
+    "one": "{count} line",
+    "other": "{count} lines"
+  },
   "git.diff.loading": "Loading the diff…",
   "git.diff.notLoaded": "The diff did not load",
   "git.diff.binary": "Binary file",
@@ -1143,7 +1197,10 @@ export default {
   "temporal.view.runsOff": "Runs are not connected",
   "temporal.view.runsOffText": "Pipes and their versions can be prepared in advance.",
   "temporal.back": "Back",
-  "temporal.view.waitingAria": {"one":"{count} waiting for a decision","other":"{count} waiting for a decision"},
+  "temporal.view.waitingAria": {
+    "one": "{count} waiting for a decision",
+    "other": "{count} waiting for a decision"
+  },
   "temporal.tpl.review.name": "Review with approval",
   "temporal.tpl.review.text": "Pause → your decision → finish. A model step can be added once subscriptions are open to pipes.",
   "temporal.tpl.review.prepare": "Preparation",
@@ -1214,7 +1271,10 @@ export default {
   "temporal.runs.history14": "History is kept for 14 days.",
   "temporal.runs.foot": "Runs from the last 14 days — Temporal does not keep history longer.",
   "temporal.runs.autoRefresh": " The list refreshes itself.",
-  "temporal.runs.stepsDone": {"one":"{done} of {count} step","other":"{done} of {count} steps"},
+  "temporal.runs.stepsDone": {
+    "one": "{done} of {count} step",
+    "other": "{done} of {count} steps"
+  },
   "temporal.start.nothing": "Nothing to run yet",
   "temporal.start.nothingText": "Only a published pipe version can run. Open a pipe and tap “Publish version”.",
   "temporal.start.accepted": "Run accepted",
@@ -1243,7 +1303,10 @@ export default {
   "temporal.start.noModel": "No model steps — subscriptions are not used.",
   "temporal.start.model": "Model steps use the limits of your Claude/Codex subscriptions. The paid API is not used.",
   "temporal.start.backToPipes": "← To pipes",
-  "temporal.start.steps": {"one":"{count} step: {list}","other":"{count} steps: {list}"},
+  "temporal.start.steps": {
+    "one": "{count} step: {list}",
+    "other": "{count} steps: {list}"
+  },
   "temporal.sch.overlap.skip": "Skip this time",
   "temporal.sch.overlap.buffer": "Run after it (at most one in the queue)",
   "temporal.sch.catchup.hour": "Run if no more than an hour late",
@@ -1594,8 +1657,14 @@ export default {
   "temporal.v.refInput": "No input “{name}” for {token}",
   "temporal.v.refStep": "{token}: you can refer only to steps that come before this one",
   "temporal.ed.publish": "Publish version {n}",
-  "temporal.ed.waitFor": {"one":"wait {count} {unit}","other":"wait {count} {unit}"},
-  "temporal.ed.publishedCount": {"one":"{count} version published.","other":"{count} versions published."},
+  "temporal.ed.waitFor": {
+    "one": "wait {count} {unit}",
+    "other": "wait {count} {unit}"
+  },
+  "temporal.ed.publishedCount": {
+    "one": "{count} version published.",
+    "other": "{count} versions published."
+  },
   "temporal.ed.delete": "Delete pipe…",
   "temporal.ed.deleteTitle": "Delete pipe “{name}”?",
   "temporal.ed.deleteC1": "The pipe leaves the list; its draft and versions can no longer be edited, run or scheduled.",
@@ -1702,7 +1771,10 @@ export default {
   "acp.catalog.installing": "Installing…",
   "acp.catalog.install": "Install",
   "acp.catalog.installUnavailable": "Install unavailable",
-  "acp.modelsCount": {"one":"{count} model","other":"{count} models"},
+  "acp.modelsCount": {
+    "one": "{count} model",
+    "other": "{count} models"
+  },
   "acp.login.statusErr": "Failed to fetch sign-in status",
   "acp.login.actionErr": "Action failed. Check sign-in status.",
   "acp.login.waiting": "Waiting for sign-in",
@@ -1737,7 +1809,10 @@ export default {
   "board.title": "Board",
   "board.docTitle": "Board · Teleharness",
   "board.continueDraft": "Continue from where you left off",
-  "board.counter.needs": {"one":"{count} waiting for you","other":"{count} waiting for you"},
+  "board.counter.needs": {
+    "one": "{count} waiting for you",
+    "other": "{count} waiting for you"
+  },
   "board.counter.failed": "{count} failed",
   "board.sec.needs.title": "Waiting for you",
   "board.sec.needs.short": "Waiting",
@@ -1764,7 +1839,10 @@ export default {
   "board.ago.min": "{m} min",
   "board.ago.hm": "{h} h {m} min",
   "board.ago.h": "{h} h",
-  "board.ago.days": {"one":"{count} day","other":"{count} days"},
+  "board.ago.days": {
+    "one": "{count} day",
+    "other": "{count} days"
+  },
   "board.time.waiting": "waiting {ago}",
   "board.time.running": "running {ago}",
   "board.time.at": "at {hhmm}",
@@ -1778,10 +1856,16 @@ export default {
   "board.reason.questionAgent": "Question in agent {agent}",
   "board.reason.question": "Agent question",
   "board.reason.decision": "Pipeline decision",
-  "board.reason.review": {"one":"Review · {count} file","other":"Review · {count} files"},
+  "board.reason.review": {
+    "one": "Review · {count} file",
+    "other": "Review · {count} files"
+  },
   "board.reason.needsOther": "Needs your reply",
   "board.reason.quiet": "No updates for {ago}",
-  "board.reason.bg": {"one":"Background: {count} agent","other":"Background: {count} agents"},
+  "board.reason.bg": {
+    "one": "Background: {count} agent",
+    "other": "Background: {count} agents"
+  },
   "board.reason.quota": "Waiting for subscription quota",
   "board.reason.paused": "Paused",
   "board.reason.runWorking": "Run in progress",
@@ -1841,7 +1925,10 @@ export default {
   "board.away.ack": "Got it",
   "board.away.hint": "“Got it” dismisses this summary on all devices. Finished items stay unseen.",
   "board.adminNote": "Board shows only your items. User chats are in Admin → Monitoring.",
-  "board.announceNew": {"one":"Waiting for you: {count} new item","other":"Waiting for you: {count} new items"},
+  "board.announceNew": {
+    "one": "Waiting for you: {count} new item",
+    "other": "Waiting for you: {count} new items"
+  },
   "board.err.alreadyAnswered": "Already answered on another device — “{title}”",
   "board.err.replyFailed": "Failed to reply — check your connection",
   "board.stop.title": "Stop turn?",
@@ -1885,10 +1972,22 @@ export default {
   "review.status.interrupted": "Interrupted",
   "review.status.returned": "Agent editing",
   "review.status.chatDeleted": "Chat deleted",
-  "review.filesWord": {"one":"{count} file","other":"{count} files"},
-  "review.turnsWord": {"one":"{count} turn","other":"{count} turns"},
-  "review.commentsWord": {"one":"{count} comment","other":"{count} comments"},
-  "review.linesWord": {"one":"{count} line","other":"{count} lines"},
+  "review.filesWord": {
+    "one": "{count} file",
+    "other": "{count} files"
+  },
+  "review.turnsWord": {
+    "one": "{count} turn",
+    "other": "{count} turns"
+  },
+  "review.commentsWord": {
+    "one": "{count} comment",
+    "other": "{count} comments"
+  },
+  "review.linesWord": {
+    "one": "{count} line",
+    "other": "{count} lines"
+  },
   "review.mode.noGit": "Folder is not a git repository — turn-based review: only files the agent edited with its tools.",
   "review.mode.unsafeRepo": "Repository config contains runnable commands — snapshots disabled, turn-based review.",
   "review.mode.tooBig": "Snapshot took longer than 10 s — turn-based review.",
@@ -2093,9 +2192,18 @@ export default {
   "review.send.sending": "Sending…",
   "review.send.retryBtn": "Retry sending",
   "review.send.sendBtn": "Send to agent",
-  "worktree.files": {"one":"{count} file","other":"{count} files"},
-  "worktree.commits": {"one":"{count} commit","other":"{count} commits"},
-  "worktree.uncommittedFiles": {"one":"{count} uncommitted file","other":"{count} uncommitted files"},
+  "worktree.files": {
+    "one": "{count} file",
+    "other": "{count} files"
+  },
+  "worktree.commits": {
+    "one": "{count} commit",
+    "other": "{count} commits"
+  },
+  "worktree.uncommittedFiles": {
+    "one": "{count} uncommitted file",
+    "other": "{count} uncommitted files"
+  },
   "worktree.aheadLine": "{ahead} ahead · {base} {behind} behind",
   "worktree.bytes.gb": "{n} GB",
   "worktree.bytes.mb": "{n} MB",
@@ -2207,7 +2315,10 @@ export default {
   "worktree.setup.branchName": "Branch name",
   "worktree.setup.branchPlaceholder": "from first message",
   "worktree.setup.branchAutoHint": "<words from first message>-xxxx",
-  "worktree.setup.dirtyLegend": {"one":"{files} uncommitted in main worktree","other":"{files} uncommitted in main worktree"},
+  "worktree.setup.dirtyLegend": {
+    "one": "{files} uncommitted in main worktree",
+    "other": "{files} uncommitted in main worktree"
+  },
   "worktree.setup.withoutDirty": "Create without them",
   "worktree.setup.withoutDirtyHint": "— they will not be copied into the worktree",
   "worktree.setup.carryDirty": "Copy them over",
@@ -2224,8 +2335,14 @@ export default {
   "worktree.setup.lowSpace": "Not enough space: need {need} (with {reserve} reserve), {free} free",
   "worktree.setup.submodules": "Submodules not initialized ({n})",
   "worktree.setup.submodulesAdmin": " — initialization is admin-only",
-  "worktree.setup.lfsAdmin": {"one":"{count} LFS file not verified","other":"{count} LFS files not verified"},
-  "worktree.setup.lfsUser": {"one":"{count} LFS file not downloaded — worktree contains pointers","other":"{count} LFS files not downloaded — worktree contains pointers"},
+  "worktree.setup.lfsAdmin": {
+    "one": "{count} LFS file not verified",
+    "other": "{count} LFS files not verified"
+  },
+  "worktree.setup.lfsUser": {
+    "one": "{count} LFS file not downloaded — worktree contains pointers",
+    "other": "{count} LFS files not downloaded — worktree contains pointers"
+  },
   "worktree.setup.testsLabel": "Tests: ",
   "worktree.setup.testCmdMissing": "command not found",
   "worktree.setup.testsSandbox": " · sandboxed: offline, 512 MB, up to 10 min",
@@ -2290,7 +2407,10 @@ export default {
   "worktree.sheet.lfsNotLoaded": "{n} LFS files not downloaded",
   "worktree.sheet.lfsPointers": " — worktree contains pointers",
   "worktree.sheet.changed": "Changed: ",
-  "worktree.sheet.uncommitted": {"one":" · {count} uncommitted","other":" · {count} uncommitted"},
+  "worktree.sheet.uncommitted": {
+    "one": " · {count} uncommitted",
+    "other": " · {count} uncommitted"
+  },
   "worktree.sheet.uncommittedTag": "uncommitted",
   "worktree.sheet.andMoreFiles": "and {n} more",
   "worktree.sheet.noChanges": "No changes yet.",
@@ -2315,7 +2435,10 @@ export default {
   "worktree.merge.commitMsg": "Commit message",
   "worktree.merge.thinking": "Model is thinking…",
   "worktree.merge.suggest": "✦ Suggest message",
-  "worktree.merge.uncommittedWarn": {"one":"{files} in worktree is uncommitted — will commit it to the branch before merging.","other":"{files} in worktree are uncommitted — will commit them to the branch before merging."},
+  "worktree.merge.uncommittedWarn": {
+    "one": "{files} in worktree is uncommitted — will commit it to the branch before merging.",
+    "other": "{files} in worktree are uncommitted — will commit them to the branch before merging."
+  },
   "worktree.merge.runTests": "Run tests before merging",
   "worktree.merge.runTestsHint": "— {base} stays unchanged if they fail",
   "worktree.merge.testCmd": "Test command",
@@ -2371,16 +2494,46 @@ export default {
   "worktree.run.orphaned": "worktree removed, branch kept",
   "worktree.run.artifactsNote": "Result artifacts are in the run folder; code is in this worktree.",
   "costs.noDataShort": "no data",
-  "costs.turns": {"one":"{count} turn","other":"{count} turns"},
-  "costs.runs": {"one":"{count} run","other":"{count} runs"},
-  "costs.retries": {"one":"{count} retry","other":"{count} retries"},
-  "costs.days": {"one":"{count} day","other":"{count} days"},
-  "costs.modelsGen": {"one":"{count} model","other":"{count} models"},
-  "costs.modelsAcc": {"one":"{count} model","other":"{count} models"},
-  "costs.subsCount": {"one":"{count} subscription","other":"{count} subscriptions"},
-  "costs.backfillChats": {"one":"{count} chat","other":"{count} chats"},
-  "costs.backfillTurns": {"one":"{count} turn","other":"{count} turns"},
-  "costs.partialTurns": {"one":"{count} turn counted without subagents (engine gave no breakdown) or partially interrupted","other":"{count} turns counted without subagents (engine gave no breakdown) or partially interrupted"},
+  "costs.turns": {
+    "one": "{count} turn",
+    "other": "{count} turns"
+  },
+  "costs.runs": {
+    "one": "{count} run",
+    "other": "{count} runs"
+  },
+  "costs.retries": {
+    "one": "{count} retry",
+    "other": "{count} retries"
+  },
+  "costs.days": {
+    "one": "{count} day",
+    "other": "{count} days"
+  },
+  "costs.modelsGen": {
+    "one": "{count} model",
+    "other": "{count} models"
+  },
+  "costs.modelsAcc": {
+    "one": "{count} model",
+    "other": "{count} models"
+  },
+  "costs.subsCount": {
+    "one": "{count} subscription",
+    "other": "{count} subscriptions"
+  },
+  "costs.backfillChats": {
+    "one": "{count} chat",
+    "other": "{count} chats"
+  },
+  "costs.backfillTurns": {
+    "one": "{count} turn",
+    "other": "{count} turns"
+  },
+  "costs.partialTurns": {
+    "one": "{count} turn counted without subagents (engine gave no breakdown) or partially interrupted",
+    "other": "{count} turns counted without subagents (engine gave no breakdown) or partially interrupted"
+  },
   "costs.tokensM": "{n} M",
   "costs.tokensK": "{n} K",
   "costs.noData.legacy": "Turns before cost tracking",
@@ -2647,7 +2800,10 @@ export default {
   "board.preview.context": "Context",
   "board.preview.time": "Time",
   "board.preview.bg": "Background",
-  "board.preview.bgCount": {"one":"{count} agent","other":"{count} agents"},
+  "board.preview.bgCount": {
+    "one": "{count} agent",
+    "other": "{count} agents"
+  },
   "board.preview.permTool": "Waiting for permission: {tool}",
   "board.preview.notSeenHint": "Preview does not mark the item as seen.",
   "board.preview.source": "Source",
@@ -3033,7 +3189,10 @@ export default {
   "temporal.tr.replayConfirm": "Replay run?",
   "temporal.tr.noteReplayed": "Started — event queued for processing.",
   "temporal.tr.noTemporalReplay": "Temporal pipes are not connected — replay unavailable.",
-  "temporal.tr.disableActive": {"one":"{count} run is currently in progress. New events will stop starting pipes immediately.","other":"{count} runs are currently in progress. New events will stop starting pipes immediately."},
+  "temporal.tr.disableActive": {
+    "one": "{count} run is currently in progress. New events will stop starting pipes immediately.",
+    "other": "{count} runs are currently in progress. New events will stop starting pipes immediately."
+  },
   "temporal.tr.disableKeepBtn": "Let them finish",
   "temporal.tr.disableCancelBtn": "Cancel running",
   "temporal.tr.disableIdle": "New events will stop starting pipes immediately and will be logged as skipped.",
@@ -3442,8 +3601,14 @@ export default {
   "review.verify.badge.fail": "Issues found",
   "review.verify.badge.needsHuman": "Needs human",
   "review.verify.badge.parseFallback": "free-form reply",
-  "review.verify.blockersWord": {"one":"{count} blocker","other":"{count} blockers"},
-  "review.verify.warningsWord": {"one":"{count} warning","other":"{count} warnings"},
+  "review.verify.blockersWord": {
+    "one": "{count} blocker",
+    "other": "{count} blockers"
+  },
+  "review.verify.warningsWord": {
+    "one": "{count} warning",
+    "other": "{count} warnings"
+  },
   "review.verify.warningsShort": "{count} warn.",
   "review.verify.btn": "Verify",
   "review.verify.btnAgain": "Verify again",
@@ -4549,4 +4714,133 @@ export default {
   "temporal.kind.expired": "Archived (>14d)",
   "temporal.rd.expiredTitle": "Run history expired in Temporal",
   "temporal.rd.expiredText": "Temporal retains run history for 14 days. Saved step results and files, if any, remain available below.",
+  "sec.cap.files.label": "Files and projects in your folder",
+  "sec.cap.files.detail": "Reading, editing, building, and running scripts inside the working folder.",
+  "sec.cap.registries.label": "Packages (npm, PyPI) and GitHub",
+  "sec.cap.registries.detail": "Work through the portal proxy according to your network mode.",
+  "sec.cap.docker.label": "Docker and containers",
+  "sec.cap.docker.detail": "Running containers inside the sandbox is disabled.",
+  "sec.cap.sudo.label": "sudo and system packages (apt/apk)",
+  "sec.cap.sudo.detail": "Use local environments (.venv, node_modules).",
+  "sec.cap.systemctl.label": "System services (systemctl)",
+  "sec.cap.systemctl.detail": "The sandbox has no access to server services.",
+  "sec.cap.browser.label": "Local browser / Playwright",
+  "sec.cap.browser.detail": "Unavailable in the containerized command sandbox.",
+  "sec.cap.internal_net.label": "Internal network and 127.0.0.1",
+  "sec.cap.internal_net.detail": "Access to local and internal addresses is always blocked.",
+  "sec.gate.codex_windows_unsupported": "Codex for users is not supported on Windows — available to admins only",
+  "sec.gate.codex_shell_not_disabled": "Codex check did not pass — Codex is available to admins only",
+  "sec.gate.codex_version_changed": "Codex updated ({from} → {to}) — awaiting security check",
+  "sec.gate.codex_version_changed_generic": "Codex version changed — security re-check required",
+  "sec.gate.selftest_required": "Run a successful sandbox self-test first",
+  "sec.gate.selftest_stale": "Run a fresh sandbox self-test first (the last one is older than 24 hours)",
+  "sec.gate.ok": "Gate is open",
+  "mcpCtrl.cli.acp": "ACP (portal)",
+  "mcpCtrl.profile.minimal.name": "Minimal",
+  "mcpCtrl.profile.minimal.desc": "Minimal context overhead for long coding tasks",
+  "mcpCtrl.profile.web-qa.name": "Web + QA",
+  "mcpCtrl.profile.web-qa.desc": "Browser testing and documentation",
+  "mcpCtrl.profile.full.name": "Full",
+  "mcpCtrl.profile.full.desc": "All configured MCP servers",
+  "mcpCtrl.drift.missing": "Missing in: {clis}",
+  "mcpCtrl.drift.on": "on",
+  "mcpCtrl.drift.off": "off",
+  "mcpCtrl.drift.enabled": "enabled state ({a}: {stateA}, {b}: {stateB})",
+  "mcpCtrl.drift.transport": "transport ({a}: {valA}, {b}: {valB})",
+  "mcpCtrl.drift.command": "command ({a} ≠ {b})",
+  "mcpCtrl.drift.args": "arguments ({a} ≠ {b})",
+  "mcpCtrl.drift.url": "URL ({a} ≠ {b})",
+  "mcpCtrl.drift.envKeys": "env keys ({a} ≠ {b})",
+  "mcpCtrl.drift.envValue": "env.{key} value ({a} ≠ {b})",
+  "mcpCtrl.drift.headers": "headers ({a} ≠ {b})",
+  "mcpCtrl.drift.headerValue": "header.{key} value ({a} ≠ {b})",
+  "mcpCtrl.drift.configDiff": "Config differs in {cli}",
+  "temporal.ext.ev.queue": "queue {queue}",
+  "temporal.ext.ev.activityFailed": "Activity failed",
+  "temporal.ext.ev.signal": "signal “{name}”",
+  "temporal.ext.ev.signalGeneric": "Signal",
+  "temporal.ext.ev.wfFailed": "Workflow failed",
+  "temporal.ext.ev.terminated": "Terminated",
+  "temporal.ext.ev.canceled": "Canceled",
+  "temporal.ext.ev.timer": "timer {duration}",
+  "temporal.ext.ev.timerGeneric": "Timer",
+  "temporal.ext.ev.worker": "worker {identity}",
+  "temporal.ext.ev.wfTaskDone": "Workflow task completed",
+  "temporal.rd.expand": "Expand full output",
+  "temporal.rd.collapse": "Collapse",
+  "temporal.val.expectedObject": "Expected a pipeline definition",
+  "temporal.val.nameRange": "Name: 1 to 160 characters",
+  "temporal.val.directoryRequired": "Specify a project folder",
+  "temporal.val.unknownFields": "Unknown definition fields",
+  "temporal.val.supInvalid": "Invalid supervisor agent settings",
+  "temporal.val.supInstructionMax": "Supervisor instructions: up to 4000 characters",
+  "temporal.val.supEngine": "Supervisor: select an engine",
+  "temporal.val.supModel": "Supervisor: select a subscription model",
+  "temporal.val.supMaxAttempts": "Supervisor: attempt limit 1 to 5",
+  "temporal.val.supTimeout": "Supervisor: attempt timeout 60 to 2400 seconds",
+  "temporal.val.inputsMax": "Up to 32 inputs are allowed",
+  "temporal.val.inputNamesUnique": "Input names must be unique identifiers",
+  "temporal.val.inputTypeInvalid": "Invalid input type or required flag",
+  "temporal.val.stepsRange": "Add 1 to 64 steps",
+  "temporal.val.stepIdsUnique": "Step IDs must be unique",
+  "temporal.val.stepTypeUnknown": "Unknown step type",
+  "temporal.val.stepNameRequired": "Specify a step name",
+  "temporal.val.dependsInvalid": "Invalid dependencies",
+  "temporal.val.modelEngine": "Select an engine",
+  "temporal.val.modelAndInstruction": "Specify a model and instruction (up to 16000 characters)",
+  "temporal.val.modelLimits": "Step timeout 1–86400 seconds, attempts 1–10",
+  "temporal.val.worktreeBool": "Separate worktree: enable or disable",
+  "temporal.val.verifyEngine": "Verification: select an engine",
+  "temporal.val.verifyModel": "Verification: specify a model",
+  "temporal.val.verifyOnFail": "Verification: on-failure policy must be block, approve, or report",
+  "temporal.val.verifySameFamilyFlag": "Verification: invalid allowSameFamily flag",
+  "temporal.val.verifyOpenspecId": "Verification: invalid OpenSpec change ID",
+  "temporal.val.verifyCriteriaMax": "Verification: extra criteria up to 4000 characters",
+  "temporal.val.verifyMaxReworks": "Verification: rework limit 1 to 3",
+  "temporal.val.verifyTimeout": "Verification: step timeout 30–1800 seconds",
+  "temporal.val.verifyMaxAttempts": "Verification: attempts 1–5",
+  "temporal.val.cmdPick": "Select a command from the catalog",
+  "temporal.val.cmdTimeout": "Command step timeout: 1–86400 seconds",
+  "temporal.val.cmdMaxAttempts": "Command step attempts: 1–10",
+  "temporal.val.cmdSuccessWhen": "Command success condition: exit0 or always",
+  "temporal.val.cmdArgsObject": "Command arguments must be an object (up to 32 parameters)",
+  "temporal.val.cmdArgInvalid": "Invalid command parameter “{key}”",
+  "temporal.val.cmdNotFound": "Command not found in catalog",
+  "temporal.val.cmdParamUnknown": "Unknown command parameter: “{key}”",
+  "temporal.val.cmdParamRequired": "Fill in required parameter “{key}”",
+  "temporal.val.timerRange": "Timer: 1–2592000 seconds",
+  "temporal.val.parallelJoin": "Select a branch join policy",
+  "temporal.val.whenInvalid": "Condition must compare a declared input with a value",
+  "temporal.val.condRequired": "Specify a step condition",
+  "temporal.val.cycle": "Cyclic step dependency",
+  "temporal.val.depMissing": "Dependency references a missing step",
+  "temporal.val.mappingInvalid": "Invalid data mapping",
+  "temporal.val.mappingPriorOnly": "Data can only be read from preceding steps",
+  "temporal.val.mappingFallbackRequired": "A fallback value is required for a conditional branch",
+  "temporal.val.refMissingInput": "No input “{name}” for {token}",
+  "temporal.val.refPriorOnly": "{token}: can only reference earlier steps",
+  "temporal.val.verifyTargetPrior": "Verification: select an earlier model step to verify",
+  "temporal.val.verifyCrossFamily": "Verifier and author belong to the same model family — pick another family or allow same-family verification",
+  "temporal.val.verifyTestPrior": "Verification: the test step must be an earlier Command step",
+  "temporal.val.condCheckInvalid": "Condition: choose what to check and how",
+  "temporal.val.condMissingInput": "Condition references a non-existent input",
+  "temporal.val.condStepPrior": "Condition must check the output of an earlier step",
+  "temporal.val.condValueRequired": "Condition: specify a value",
+  "temporal.val.artifactSourcePrior": "Artifact: select an earlier step whose output to save",
+  "temporal.val.artifactFilename": "Artifact: file name with .md, .txt, .json, .csv, or .html extension",
+  "temporal.val.reworkTargetPrior": "Rework: select an earlier model step",
+  "temporal.val.reworkMaxRange": "Rework limit: 1 to 3",
+  "temporal.val.prSourcePrior": "PR: select an earlier model step — its output will become the PR description",
+  "temporal.val.prMode": "PR: mode must be new branch or same branch",
+  "temporal.val.prRepo": "PR: repository must be in owner/name format",
+  "temporal.val.prFieldLength": "PR: branch, base, and title must be strings up to 200 characters",
+  "temporal.val.prMissingInput": "PR: no input “{name}” for {token}",
+  "temporal.val.prInputsOnly": "PR: only inputs are allowed in branch and title ({token} is not allowed)",
+  "git.empty.title": "Choose a project for Git",
+  "git.empty.hint": "Pick a repository below or open Git from a project card or chat.",
+  "git.empty.pickPlaceholder": "Find a project…",
+  "term.offline": "Cannot reach the server. Check your connection and try again.",
+  "notify.kinds.masterOffHint": "Notifications are off on this device — the options below take effect once enabled.",
+  "worktree.view.goChats": "Back to chats",
+  "worktree.view.pickProject": "Choose a project to view its worktrees"
 };

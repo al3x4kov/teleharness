@@ -15,6 +15,57 @@ const CLI_SHORT = {
   acp: "ACP",
 };
 
+const BUILTIN_PROFILE_IDS = new Set(["minimal", "web-qa", "full"]);
+
+function cliFullLabel(cli, fallback) {
+  if (cli === "acp") return t("mcpCtrl.cli.acp");
+  if (cli === "claude") return "Claude Code";
+  if (cli === "codex") return "Codex";
+  if (cli === "opencode") return "OpenCode";
+  return fallback || CLI_SHORT[cli] || cli;
+}
+
+function localizedProfileName(p) {
+  if (p?.builtin && BUILTIN_PROFILE_IDS.has(p.id)) return t(`mcpCtrl.profile.${p.id}.name`);
+  return p?.name || p?.id || "";
+}
+
+function localizedProfileDesc(p) {
+  if (p?.builtin && BUILTIN_PROFILE_IDS.has(p.id)) return t(`mcpCtrl.profile.${p.id}.desc`);
+  return p?.description || localizedProfileName(p);
+}
+
+function formatDriftItems(srv) {
+  if (Array.isArray(srv?.driftItems) && srv.driftItems.length > 0) {
+    return srv.driftItems.map((it) => {
+      if (it.kind === "missing") {
+        return t("mcpCtrl.drift.missing", { clis: (it.clis || []).map((c) => cliFullLabel(c)).join(", ") });
+      }
+      if (it.kind === "enabled") {
+        return t("mcpCtrl.drift.enabled", {
+          a: cliFullLabel(it.a),
+          stateA: it.enabledA ? t("mcpCtrl.drift.on") : t("mcpCtrl.drift.off"),
+          b: cliFullLabel(it.b),
+          stateB: it.enabledB ? t("mcpCtrl.drift.on") : t("mcpCtrl.drift.off"),
+        });
+      }
+      if (it.kind === "transport") {
+        return t("mcpCtrl.drift.transport", { a: cliFullLabel(it.a), valA: it.valA, b: cliFullLabel(it.b), valB: it.valB });
+      }
+      if (it.kind === "command") return t("mcpCtrl.drift.command", { a: cliFullLabel(it.a), b: cliFullLabel(it.b) });
+      if (it.kind === "args") return t("mcpCtrl.drift.args", { a: cliFullLabel(it.a), b: cliFullLabel(it.b) });
+      if (it.kind === "url") return t("mcpCtrl.drift.url", { a: cliFullLabel(it.a), b: cliFullLabel(it.b) });
+      if (it.kind === "envKeys") return t("mcpCtrl.drift.envKeys", { a: cliFullLabel(it.a), b: cliFullLabel(it.b) });
+      if (it.kind === "envValue") return t("mcpCtrl.drift.envValue", { key: it.key, a: cliFullLabel(it.a), b: cliFullLabel(it.b) });
+      if (it.kind === "headers") return t("mcpCtrl.drift.headers", { a: cliFullLabel(it.a), b: cliFullLabel(it.b) });
+      if (it.kind === "headerValue") return t("mcpCtrl.drift.headerValue", { key: it.key, a: cliFullLabel(it.a), b: cliFullLabel(it.b) });
+      if (it.kind === "configDiff") return t("mcpCtrl.drift.configDiff", { cli: cliFullLabel(it.cli) });
+      return "";
+    }).filter(Boolean);
+  }
+  return Array.isArray(srv?.driftReasons) ? srv.driftReasons : [];
+}
+
 function readInitialTab() {
   try {
     const q = parseQuery();
@@ -425,18 +476,22 @@ export default function McpControlPlane() {
 
         {/* Чипы профилей (Working Sets) */}
         <div class="mcpc-profiles" style="margin-top:12px" role="group" aria-label={t("mcpCtrl.profilesAria")}>
-          {(state.profiles || []).map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              class={"mcpc-chip" + (state.activeProfileId === p.id ? " is-active" : "")}
-              title={p.description || p.name}
-              onClick={() => openPlanPreview({ mode: "profile", profileId: p.id }, t("mcpCtrl.profileTitle", { name: p.name }))}
-            >
-              <span>{p.name}</span>
-              <span style="opacity:.75">({(p.enabledServers || []).length})</span>
-            </button>
-          ))}
+          {(state.profiles || []).map((p) => {
+            const pName = localizedProfileName(p);
+            const pDesc = localizedProfileDesc(p);
+            return (
+              <button
+                key={p.id}
+                type="button"
+                class={"mcpc-chip" + (state.activeProfileId === p.id ? " is-active" : "")}
+                title={pDesc}
+                onClick={() => openPlanPreview({ mode: "profile", profileId: p.id }, t("mcpCtrl.profileTitle", { name: pName }))}
+              >
+                <span>{pName}</span>
+                <span style="opacity:.75">({(p.enabledServers || []).length})</span>
+              </button>
+            );
+          })}
         </div>
       </section>
 
@@ -452,7 +507,7 @@ export default function McpControlPlane() {
       {brokenAdapters.map((a) => (
         <div key={a.cli} class="mcpc-banner is-danger" role="alert" data-testid={`mcp-broken-${a.cli}`}>
           <span>
-            ✕ <strong>{a.label}</strong>{t("mcpCtrl.parseErrLocked", { line: a.line || 1 })}{a.message}
+            ✕ <strong>{cliFullLabel(a.cli, a.label)}</strong>{t("mcpCtrl.parseErrLocked", { line: a.line || 1 })}{a.message}
           </span>
           <button class="mcpc-btn is-sm" type="button" onClick={openBackups}>
             {t("mcpCtrl.restoreFromSnap")}
@@ -472,7 +527,7 @@ export default function McpControlPlane() {
                 : t("mcpCtrl.errLine", { line: a.line || 1 });
             return (
               <div key={cli} class={"mcpc-adapter" + (a.writeLocked ? " is-bad" : "")}>
-                <div class="mcpc-adapter-name">{a.label}</div>
+                <div class="mcpc-adapter-name">{cliFullLabel(cli, a.label)}</div>
                 <div class="mcpc-adapter-meta">{statusText}</div>
               </div>
             );
@@ -619,9 +674,9 @@ export default function McpControlPlane() {
                     })}
                   </div>
 
-                  {srv.drift && srv.driftReasons?.length > 0 && (
+                  {srv.drift && formatDriftItems(srv).length > 0 && (
                     <div class="mcpc-drift-note">
-                      {t("mcpCtrl.driftNote")} {srv.driftReasons.join(" · ")}
+                      {t("mcpCtrl.driftNote")} {formatDriftItems(srv).join(" · ")}
                     </div>
                   )}
 

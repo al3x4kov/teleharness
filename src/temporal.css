@@ -6,7 +6,7 @@
 .t-tabs { display: flex; gap: 4px; padding: 8px 20px; border-bottom: 1px solid var(--border); overflow-x: auto; }
 .temporal-view .t-tabs a { display: inline-flex; align-items: center; gap: 6px; min-height: 42px; padding: 0 14px; border-radius: 10px; color: var(--text-2); text-decoration: none; white-space: nowrap; }
 .temporal-view .t-tabs a[aria-current] { color: var(--text); font-weight: 600; background: var(--surface); box-shadow: 0 0 0 1px var(--border); }
-.t-count, .drawer-count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 99px; font-size: 12px; font-weight: 700; background: var(--warning); color: #fff; }
+.t-count, .drawer-count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 99px; font-size: 12px; font-weight: 700; background: var(--warning); color: var(--on-accent); }
 .drawer-count { margin-left: auto; }
 .t-wrap { max-width: 1040px; margin: 0 auto; padding: 22px 24px 40px; }
 .temporal-view h1:not(.t-crumbs) { font: 600 30px/1.15 "Source Serif 4", Georgia, serif; margin: 0 0 4px; letter-spacing: -0.01em; overflow-wrap: anywhere; }
@@ -33,7 +33,7 @@
 .t-btn:disabled, .t-btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
 .t-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink) !important; }
 .t-danger { color: var(--error) !important; border-color: color-mix(in srgb, var(--error) 45%, var(--border)); }
-.t-danger-fill { background: var(--error); border-color: var(--error); color: #fff !important; }
+.t-danger-fill { background: var(--error); border-color: var(--error); color: var(--on-accent) !important; }
 .t-danger-text { color: var(--error) !important; }
 .t-ghost { border-color: transparent; background: transparent; color: var(--accent) !important; }
 .t-tight { min-height: 40px; padding: 0 10px; }
@@ -447,3 +447,12 @@ textarea.t-input { min-height: 96px; resize: vertical; }
   font-size: 13.5px;
 }
 .t-verify-same p { margin: 0; color: var(--text-2); }
+
+/* BUG-360: keep pipe version badge right-aligned and improve long run output ergonomics */
+.t-pipe-head { flex-wrap: nowrap; align-items: flex-start; gap: 10px; }
+.t-pipe-head h3 { flex: 1 1 auto; min-width: 0; }
+.t-pipe-head .t-pill { flex: none; }
+.t-out.md { white-space: normal; max-height: 420px; margin-bottom: 14px; }
+.t-out.is-expanded { max-height: none; overflow: visible; }
+.t-files-h { margin: 16px 0 8px; font-size: 14px; }
+

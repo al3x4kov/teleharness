@@ -24,7 +24,7 @@
   --accent-press: #8db3ef;
   --accent-ink: #10213d;
   --accent-wash: color-mix(in srgb, #6e9fea 14%, transparent);
-  --on-accent: #ffffff;
+  --on-accent: #10213d; /* BUG-351: AA 8.9:1 on #6e9fea (was #ffffff, 2.69:1) */
   --brand: #7c83ff;
   --brand-press: #6a71f0;
   --ink-pill: #f3f2ee;      /* тёмная пилюля действий в тёмной теме — светлая */
@@ -33,6 +33,9 @@
   --success: #6cbf8f;
   --error: #f58a80;
   --warning: #e0b057;
+  --ok: var(--success);
+  --warn: var(--warning);
+  --danger: var(--error);
   --shadow-1: 0 12px 32px rgba(0, 0, 0, 0.45);
   --shadow-float: 0 2px 6px rgba(0, 0, 0, 0.25), 0 6px 20px rgba(0, 0, 0, 0.3);
   --r-xl: 28px;
@@ -55,19 +58,22 @@
   --text: #1f1e1d;
   --text-2: #6c6963; /* BUG-264: AA 4.5:1 и на --input (было #74716b, 4.19) */
   --text-3: rgba(31, 30, 29, 0.48);
-  --accent: #2b6cd0;
-  --accent-press: #1f58b0;
+  --accent: #225ec0; /* BUG-362: AA >= 5.1:1 на --input и кремовой .bd-strip (было #2b6cd0, 4.35/4.29) */
+  --accent-press: #1a4ca0;
   --accent-ink: #ffffff;
-  --accent-wash: color-mix(in srgb, #2b6cd0 10%, transparent);
+  --accent-wash: color-mix(in srgb, #225ec0 10%, transparent);
   --on-accent: #ffffff;
   --brand: #5b62e6;
   --brand-press: #4a50cf;
   --ink-pill: #2a2927;
   --ink-pill-text: #ffffff;
   --drawer-bg: #f2f1ee;
-  --success: #2e7d5c;
+  --success: #216a4c; /* BUG-362: AA >= 5.4:1 на 12% зелёной подложке бейджа (было #2e7d5c, 4.27) */
   --error: #b8332e;
   --warning: #87651b; /* BUG-264: AA 4.5:1 текстом на грунте и в баннере (было #9a7420, 4.04) */
+  --ok: var(--success);
+  --warn: var(--warning);
+  --danger: var(--error);
   --shadow-1: 0 12px 32px rgba(40, 32, 20, 0.14);
   --shadow-float: 0 1px 3px rgba(40, 32, 20, 0.06), 0 6px 20px rgba(40, 32, 20, 0.08);
   --bubble-user: var(--input);
@@ -83,19 +89,22 @@
     --text: #1f1e1d;
     --text-2: #6c6963; /* BUG-264: AA 4.5:1 и на --input (было #74716b, 4.19) */
     --text-3: rgba(31, 30, 29, 0.48);
-    --accent: #2b6cd0;
-    --accent-press: #1f58b0;
+    --accent: #225ec0; /* BUG-362: AA >= 5.1:1 на --input и кремовой .bd-strip */
+    --accent-press: #1a4ca0;
     --accent-ink: #ffffff;
-    --accent-wash: color-mix(in srgb, #2b6cd0 10%, transparent);
+    --accent-wash: color-mix(in srgb, #225ec0 10%, transparent);
     --on-accent: #ffffff;
     --brand: #5b62e6;
     --brand-press: #4a50cf;
     --ink-pill: #2a2927;
     --ink-pill-text: #ffffff;
     --drawer-bg: #f2f1ee;
-    --success: #2e7d5c;
+    --success: #216a4c; /* BUG-362: AA >= 5.4:1 на 12% зелёной подложке бейджа */
     --error: #b8332e;
     --warning: #87651b; /* BUG-264: AA 4.5:1 текстом на грунте и в баннере (было #9a7420, 4.04) */
+    --ok: var(--success);
+    --warn: var(--warning);
+    --danger: var(--error);
     --shadow-1: 0 12px 32px rgba(40, 32, 20, 0.14);
     --shadow-float: 0 1px 3px rgba(40, 32, 20, 0.06), 0 6px 20px rgba(40, 32, 20, 0.08);
     --bubble-user: var(--input);

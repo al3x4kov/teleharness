@@ -170,7 +170,7 @@ function ocState(part, childId, ctx, feed) {
   const outcome = feedOutcome(feed);
   if (outcome) return outcome; // stopped | error | done
   if (part?.state?.status !== "completed") return "running";
-  if (metaOf(part).status === "running") return "running";
+  if (metaOf(part).status === "running") return ctx.settled?.(childId) ? "done" : "running";
   return "done";
 }
 

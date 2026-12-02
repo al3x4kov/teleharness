@@ -509,11 +509,14 @@ export default function FileViewer({ file, onClose }) {
         }
         if (typeof navigator.canShare === "function" && typeof navigator.share === "function" && typeof File === "function") {
           const shareFile = new File([blob], fname, { type: blob.type || "application/octet-stream" });
+          const shareData = { files: [shareFile] };
           let can = false;
-          try { can = navigator.canShare({ files: [shareFile] }); } catch { can = false; }
+          try { can = navigator.canShare(shareData); } catch { can = false; }
           if (can) {
             try {
-              await navigator.share({ files: [shareFile], title: fname });
+              // BUG-368: не передаём title/text вместе с files — иначе iOS WebKit / Telegram
+              // отправляет получателю 2 сообщения (имя файла текстом + сам файл).
+              await navigator.share(shareData);
               return;
             } catch (err) {
               if (err?.name === "AbortError") return;

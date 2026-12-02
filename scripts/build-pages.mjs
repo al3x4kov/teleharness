@@ -42,6 +42,11 @@ const SCREENSHOTS = [
   "desktop-light-telegram.png",
   "desktop-light-systemd.png",
   "desktop-light-security.png",
+  "desktop-light-workspaces.png",
+  "desktop-light-dev-services.png",
+  "desktop-light-firewall.png",
+  "desktop-light-language.png",
+  "desktop-light-rtl-ar.png",
   "phone-dark-home.png",
 ];
 

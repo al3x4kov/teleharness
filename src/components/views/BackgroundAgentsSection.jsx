@@ -133,6 +133,12 @@ export default function BackgroundAgentsSection() {
     return <p class="t-muted" data-bg-admin>{t("bgAdmin.loading")}</p>;
   }
 
+  const limitDirty = String(limitInput).trim() !== String(data.claudePerDay ?? 10);
+  const generalDirty =
+    String(userPerDayInput).trim() !== String(data.userPerDay ?? 30) ||
+    String(perHourInput).trim() !== String(data.defaultPerHour ?? 6) ||
+    String(queueInput).trim() !== String(data.defaultQueue ?? 20);
+
   return (
     <div class="t-list" data-bg-admin>
       <div class="t-card">
@@ -173,7 +179,7 @@ export default function BackgroundAgentsSection() {
             onInput={(e) => setLimitInput(e.currentTarget.value)}
             style="width:110px"
           />
-          <button class="t-btn t-primary" type="submit" disabled={busy}>{t("common.save")}</button>
+          <button class="t-btn t-primary" type="submit" disabled={busy || !limitDirty}>{t("common.save")}</button>
         </div>
       </form>
 
@@ -221,7 +227,7 @@ export default function BackgroundAgentsSection() {
             onInput={(e) => setQueueInput(e.currentTarget.value)}
             style="width:96px"
           />
-          <button class="t-btn t-primary" type="submit" disabled={busy}>{t("bgAdmin.saveLimitsBtn")}</button>
+          <button class="t-btn t-primary" type="submit" disabled={busy || !generalDirty}>{t("bgAdmin.saveLimitsBtn")}</button>
         </div>
       </form>
 

@@ -105,6 +105,7 @@ export {
   ensureChildFeed,
   isChildOfActive,
   patchChildFeed,
+  reconcileChildFeeds,
   refreshChildFeeds,
   resetChildFeeds,
 } from "./store/childfeeds.js";
@@ -132,7 +133,7 @@ export {
   plansBySession,
   resetPlans,
 } from "./store/plan.js";
-export { closeEventStream, installEventStream, noteEpoch, onStreamStatus, resync } from "./store/stream.js";
+export { closeEventStream, installEventStream, noteEpoch, onStreamStatus, onVisibilityChange, resync } from "./store/stream.js";
 export {
   admin,
   boot,

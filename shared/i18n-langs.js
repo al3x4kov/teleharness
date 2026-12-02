@@ -1,13 +1,13 @@
 // FEAT-03.30: Single source of truth for supported portal UI languages.
 // Used by both the server (validation of GET|PUT /teleharness/api/me/lang)
 // and the client (Settings -> Language, LoginView picker, Intl.*, RTL dir).
-// Default is strictly Russian ("ru"): Russian + Top-10 global AI-sphere languages.
+// Default is strictly English ("en"): English + 10 top global AI-sphere languages.
 
-export const DEFAULT_LANG = "ru";
+export const DEFAULT_LANG = "en";
 
 export const LANGS = Object.freeze([
-  Object.freeze({ id: "ru", label: "Русский", english: "Russian", bcp47: "ru-RU", dir: "ltr" }),
   Object.freeze({ id: "en", label: "English", english: "English", bcp47: "en-US", dir: "ltr" }),
+  Object.freeze({ id: "ru", label: "Русский", english: "Russian", bcp47: "ru-RU", dir: "ltr" }),
   Object.freeze({ id: "zh-CN", label: "中文 (简体)", english: "Chinese (Simplified)", bcp47: "zh-CN", dir: "ltr" }),
   Object.freeze({ id: "ja", label: "日本語", english: "Japanese", bcp47: "ja-JP", dir: "ltr" }),
   Object.freeze({ id: "ko", label: "한국어", english: "Korean", bcp47: "ko-KR", dir: "ltr" }),

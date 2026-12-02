@@ -18,6 +18,7 @@ import { agoLabel, gitErrorText, gitHash, hashDirectory, preselected, pushErrorV
 import { filesLabel, splitPath } from "../../lib/diff.js";
 import DiffView, { FileRow } from "../git/DiffView.jsx";
 import BranchIcon from "../git/BranchIcon.jsx";
+import ProjectPicker from "../ProjectPicker.jsx";
 import "../git/git.css";
 
 export const tenantNote = () => t("git.tenantNote");
@@ -66,11 +67,13 @@ function RefreshIcon() {
 export default function GitView({ id = null, directory: dirProp = null, client = api }) {
   const sid = id || null;
   const directory = sid ? null : dirProp ?? hashDirectory();
+  const noTarget = !sid && !directory;
   const where = sid ? { sid } : { directory };
   const isAdmin = me.value?.role === "admin";
   const session = sid ? sessions.value.find((s) => s.id === sid) : null;
 
-  const [st, setSt] = useState({ phase: "loading", data: null, error: null });
+  const [st, setSt] = useState({ phase: noTarget ? "empty" : "loading", data: null, error: null });
+  const [wsProjects, setWsProjects] = useState([]);
   const [branches, setBranches] = useState(null);
   const [branchSearch, setBranchSearch] = useState("");
   const [branchOp, setBranchOp] = useState({ busy: null, error: null }); // busy: 'fetch' | 'switch:<name>' | 'create'
@@ -100,6 +103,10 @@ export default function GitView({ id = null, directory: dirProp = null, client =
   };
 
   const load = async ({ reseed = false } = {}) => {
+    if (noTarget) {
+      setSt({ phase: "empty", data: null, error: null });
+      return;
+    }
     setSt((s) => ({ ...s, phase: s.data ? "refreshing" : "loading", error: null }));
     try {
       const r = await client.gitStatus(where);
@@ -125,6 +132,14 @@ export default function GitView({ id = null, directory: dirProp = null, client =
     setNewBranchName("");
     setNewBranchFrom("");
     setBranchSearch("");
+    if (noTarget) {
+      setSt({ phase: "empty", data: null, error: null });
+      api.workspaces().then(
+        (r) => setWsProjects(Array.isArray(r?.projects) ? r.projects : []),
+        () => setWsProjects([]),
+      );
+      return () => clearTimeout(toastTimer.current);
+    }
     load();
     client.getGitSettings().then(
       (r) => setPreselect(r?.preselect === "none" ? "none" : "modified"),
@@ -282,7 +297,25 @@ export default function GitView({ id = null, directory: dirProp = null, client =
   const loading = st.phase === "loading";
 
   let body;
-  if (loading) {
+  if (noTarget) {
+    body = (
+      <div class="set">
+        <div class="gcard">
+          <b>{t("git.empty.title")}</b>
+          <div class="muted">{t("git.empty.hint")}</div>
+          <div style="margin-top:10px">
+            <ProjectPicker
+              projects={wsProjects}
+              value=""
+              placeholder={t("git.empty.pickPlaceholder")}
+              showPath={isAdmin}
+              onChange={(dir) => dir && navigate(gitHash({ directory: dir }))}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  } else if (loading) {
     body = (
       <div class="set" role="status" aria-label={t("git.view.loading")}>
         <div class="git-skel" />
@@ -652,7 +685,7 @@ export default function GitView({ id = null, directory: dirProp = null, client =
           <h1>Git</h1>
           <div class="project-sub">{folder}</div>
         </div>
-        <button class="icon-btn" type="button" onClick={() => load()} aria-label={t("git.view.refresh")} disabled={st.phase === "loading" || st.phase === "refreshing"}>
+        <button class="icon-btn" type="button" onClick={() => load()} aria-label={t("git.view.refresh")} disabled={noTarget || st.phase === "loading" || st.phase === "refreshing"}>
           <RefreshIcon />
         </button>
       </header>

@@ -1,6 +1,6 @@
-// i18n (src/lib/i18n.js): language detection (pin > saved > navigator),
+// i18n (src/lib/i18n.js): language detection (pin > saved > headless ru > strict en default),
 // persistence in localStorage 'teleharness.lang' + <html lang>, a live switch in
-// Settings → Appearance re-renders labels without reload, plurals, and the
+// Settings → Language re-renders labels without reload, plurals, and the
 // en/ru dictionaries have exactly the same keys.
 import { test, before, afterEach } from "node:test";
 import assert from "node:assert/strict";
@@ -29,21 +29,22 @@ afterEach(() => {
   installFetch();
 });
 
-test("detectLang: pin > saved preference > navigator.language (supported 11 langs, else en)", () => {
+test("detectLang: pin > saved preference > headless(ru) > strict en default", () => {
   const d = ui.detectLang;
-  assert.equal(d({ navLang: "ru-RU" }), "ru");
-  assert.equal(d({ navLang: "ru" }), "ru");
-  assert.equal(d({ navLang: "en-US" }), "en");
-  assert.equal(d({ navLang: "de-DE" }), "de");
-  assert.equal(d({ navLang: "sv-SE" }), "en", "unsupported browser locale falls back to en");
+  assert.equal(d({}), "en", "browser default is strictly English");
+  assert.equal(d({ navLang: "ru-RU" }), "en", "navigator.language does not override strict en default");
+  assert.equal(d({ navLang: "de-DE" }), "en");
   assert.equal(d({ navLang: "" }), "en");
   assert.equal(d({ navLang: undefined }), "en");
-  assert.equal(d({ stored: "en", navLang: "ru-RU" }), "en", "saved choice beats the browser");
+  assert.equal(d({ stored: "en", navLang: "ru-RU" }), "en", "saved choice is honored");
   assert.equal(d({ stored: "ru", navLang: "en-US" }), "ru");
-  assert.equal(d({ stored: "xx-junk", navLang: "ru-RU" }), "ru", "junk in storage is ignored");
-  assert.equal(d({ pinned: "en", stored: "ru", navLang: "ru" }), "en");
+  assert.equal(d({ stored: "ar" }), "ar");
+  assert.equal(d({ stored: "xx-junk", navLang: "ru-RU" }), "en", "junk in storage falls back to en");
+  assert.equal(d({ pinned: "ja", stored: "ru", navLang: "ru" }), "ja", "pinned beats stored");
+  assert.equal(d({ pinned: "en", stored: "ru" }), "en");
   assert.equal(d({ headless: true }), "ru", "Node (unit tests) keeps the legacy ru default");
   assert.equal(d({ headless: true, stored: "en" }), "en");
+  assert.equal(d({ headless: true, pinned: "de", stored: "en" }), "de");
 });
 
 test("setLang: persists to localStorage 'teleharness.lang', sets <html lang>, ignores unknown ids", async () => {

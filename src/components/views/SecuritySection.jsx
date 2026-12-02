@@ -604,17 +604,22 @@ function OverviewTab({ data, isAdmin, offline, onReload }) {
         <div class="sec-card-body">
           <div class="row-title">{t("sec.whatWorksTitle")}</div>
           <div>
-            {capabilities.map((cap) => (
-              <div class="sec-cap-row" key={cap.id}>
-                <StatusPill tone={cap.available ? "ok" : "muted"} icon={cap.available ? "✓" : "—"}>
-                  {cap.available ? t("sec.available") : t("sec.disabled")}
-                </StatusPill>
-                <div class="sec-probe-main">
-                  <div class="sec-probe-title">{cap.label}</div>
-                  <div class="sec-probe-detail">{cap.detail}</div>
+            {capabilities.map((cap) => {
+              const known = ["files", "registries", "docker", "sudo", "systemctl", "browser", "internal_net"].includes(cap.id);
+              const label = known ? t(`sec.cap.${cap.id}.label`) : cap.label;
+              const detail = known ? t(`sec.cap.${cap.id}.detail`) : cap.detail;
+              return (
+                <div class="sec-cap-row" key={cap.id}>
+                  <StatusPill tone={cap.available ? "ok" : "muted"} icon={cap.available ? "✓" : "—"}>
+                    {cap.available ? t("sec.available") : t("sec.disabled")}
+                  </StatusPill>
+                  <div class="sec-probe-main">
+                    <div class="sec-probe-title">{label}</div>
+                    <div class="sec-probe-detail">{detail}</div>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </li>
@@ -1043,6 +1048,19 @@ function CodexTab({ initialCheck, initialGate, offline, onReload }) {
 
   const gate = state.gate || {};
   const check = state.check || {};
+  const gateReason = (() => {
+    if (gate.code === "codex_windows_unsupported") return t("sec.gate.codex_windows_unsupported");
+    if (gate.code === "codex_shell_not_disabled") return t("sec.gate.codex_shell_not_disabled");
+    if (gate.code === "codex_version_changed") {
+      return gate.fromVersion && gate.toVersion
+        ? t("sec.gate.codex_version_changed", { from: gate.fromVersion, to: gate.toVersion })
+        : t("sec.gate.codex_version_changed_generic");
+    }
+    if (gate.code === "selftest_required") return t("sec.gate.selftest_required");
+    if (gate.code === "selftest_stale") return t("sec.gate.selftest_stale");
+    if (gate.code === "ok") return t("sec.gate.ok");
+    return gate.reason || "";
+  })();
 
   return (
     <div class="card">
@@ -1056,9 +1074,9 @@ function CodexTab({ initialCheck, initialGate, offline, onReload }) {
         <div class="set-hint">
           {t("sec.codexHint1")}<code>read-only</code>{t("sec.codexHint2")}<code>teleharness_shell</code>{t("sec.codexHint3")}
         </div>
-        {!gate.allowed && gate.reason && (
+        {!gate.allowed && gateReason && (
           <div class="sec-banner is-warn" role="status">
-            <span>{gate.reason}</span>
+            <span>{gateReason}</span>
           </div>
         )}
         <div class="sec-meta">

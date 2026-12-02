@@ -43,7 +43,7 @@ test("all 10 non-Russian locale JSON files exist and match ru.js keys, placehold
   const ruKeys = Object.keys(ru).sort();
   assert.ok(ruKeys.length > 3500, `expected >3500 keys in ru.js, got ${ruKeys.length}`);
 
-  const nonRu = LANG_IDS.filter((id) => id !== DEFAULT_LANG);
+  const nonRu = LANG_IDS.filter((id) => id !== "ru");
   assert.equal(nonRu.length, 10);
 
   for (const id of nonRu) {
@@ -123,7 +123,7 @@ test("every static t('...') key referenced across src/ exists in ru.js and zero 
   assert.deepEqual(legacyL, [], `legacy 2-lang L() calls still present in: ${legacyL.join(", ")}`);
 });
 
-test("src/lib/i18n.js runtime: strict ru default, lazy load, RTL dir, fallback, error handling", async () => {
+test("src/lib/i18n.js runtime: strict en default, lazy load, RTL dir, fallback, error handling", async () => {
   const mem = new Map();
   globalThis.localStorage = {
     getItem: (k) => (mem.has(k) ? mem.get(k) : null),
@@ -136,19 +136,23 @@ test("src/lib/i18n.js runtime: strict ru default, lazy load, RTL dir, fallback, 
     JSON.parse(readFileSync(path.join(LOCALES_DIR, `${id}.json`), "utf8"));
 
   const i18n = await import("../src/lib/i18n.js");
+  assert.equal(DEFAULT_LANG, "en");
   assert.equal(i18n.detectLang({}), "en");
   assert.equal(i18n.detectLang({ headless: true }), "ru");
-  assert.equal(i18n.detectLang({ navLang: "ru-RU" }), "ru");
-  assert.equal(i18n.detectLang({ navLang: "zh-Hans" }), "zh-CN");
   assert.equal(i18n.detectLang({ stored: "ja" }), "ja");
   assert.equal(i18n.detectLang({ pinned: "ar", stored: "ja" }), "ar");
   assert.equal(i18n.detectLang({ stored: "invalid" }), "en");
 
+  await i18n.setLang("en", { sync: false });
+  assert.equal(i18n.lang.value, "en");
+  assert.equal(i18n.locale(), "en-US");
+  assert.equal(i18n.dir(), "ltr");
+  assert.equal(docEl.dir, "ltr");
+  assert.equal(i18n.t("common.settings"), "Settings");
+
   await i18n.setLang("ru", { sync: false });
   assert.equal(i18n.lang.value, "ru");
   assert.equal(i18n.locale(), "ru-RU");
-  assert.equal(i18n.dir(), "ltr");
-  assert.equal(docEl.dir, "ltr");
   assert.equal(i18n.t("common.settings"), "Настройки");
 
   // Switch to Japanese
@@ -159,7 +163,7 @@ test("src/lib/i18n.js runtime: strict ru default, lazy load, RTL dir, fallback, 
   assert.equal(docEl.lang, "ja-JP");
   assert.equal(docEl.dir, "ltr");
   assert.equal(mem.get(i18n.LANG_KEY), "ja");
-  assert.notEqual(i18n.t("common.settings"), "Настройки");
+  assert.notEqual(i18n.t("common.settings"), "Settings");
 
   // Switch to Arabic (RTL)
   const okAr = await i18n.setLang("ar", { sync: false });
@@ -173,7 +177,7 @@ test("src/lib/i18n.js runtime: strict ru default, lazy load, RTL dir, fallback, 
   assert.equal(await i18n.setLang("invalid-xx", { sync: false }), false);
   assert.equal(i18n.lang.value, "ar");
 
-  // Restore ru for subsequent tests in same process
+  // Restore ru for subsequent headless tests in same process
   await i18n.setLang("ru", { sync: false });
   assert.equal(docEl.dir, "ltr");
 });

@@ -17,7 +17,7 @@ if (typeof globalThis.Buffer === "undefined") {
 }
 
 const DEMO_VERSION =
-  typeof __TELEHARNESS_DEMO_VERSION__ === "string" ? __TELEHARNESS_DEMO_VERSION__ : "2.24.1";
+  typeof __TELEHARNESS_DEMO_VERSION__ === "string" ? __TELEHARNESS_DEMO_VERSION__ : "2.24.3";
 
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 
@@ -919,8 +919,8 @@ async function handleApi(input, init, url) {
     const projects = [
       {
         directory: DEMO_REPO,
-        name: "api-server",
-        label: "projects / api-server",
+        name: "api",
+        label: "billing / api",
         source: "root",
         pinned: true,
         isGit: true,
@@ -928,8 +928,36 @@ async function handleApi(input, init, url) {
         branch: "feature/auth-refresh",
         hasOpenspec: true,
         openspecChanges: 2,
-        stacks: ["rust", "node"],
+        stacks: ["rust", "docker"],
         sessionCount: sessions.length,
+      },
+      {
+        directory: "/home/dev/projects/payments/api",
+        name: "api",
+        label: "payments / api",
+        source: "root",
+        pinned: true,
+        isGit: true,
+        isWorktree: false,
+        branch: "main",
+        hasOpenspec: true,
+        openspecChanges: 1,
+        stacks: ["go", "node"],
+        sessionCount: 4,
+      },
+      {
+        directory: "/home/dev/projects/ml-worker",
+        name: "ml-worker",
+        label: "ml-worker",
+        source: "root",
+        pinned: false,
+        isGit: true,
+        isWorktree: false,
+        branch: "feat/batch-embed",
+        hasOpenspec: false,
+        openspecChanges: 0,
+        stacks: ["python", "rust"],
+        sessionCount: 2,
       },
     ];
     return jsonResponse({
@@ -941,6 +969,13 @@ async function handleApi(input, init, url) {
       admin: true,
     });
   }
+  if (p === "/teleharness/api/workspaces/config") {
+    return jsonResponse({
+      roots: [{ path: "/home/dev/projects", maxDepth: 3, exists: true, count: 3 }],
+      projectCount: 3,
+      scannedAt: new Date().toISOString(),
+    });
+  }
   if (p === "/teleharness/api/workspaces/browse") {
     const cur = url.searchParams.get("path") || "/home/dev/projects";
     return jsonResponse({
@@ -948,7 +983,11 @@ async function handleApi(input, init, url) {
       path: cur,
       parent: cur === "/home/dev" ? null : "/home/dev",
       current: { isGit: false, isWorktree: false, branch: null, hasOpenspec: false, openspecChanges: 0, stacks: [] },
-      entries: [{ name: "api-server", path: DEMO_REPO, isGit: true, hasOpenspec: true, stacks: ["rust", "node"] }],
+      entries: [
+        { name: "billing/api", path: DEMO_REPO, isGit: true, hasOpenspec: true, stacks: ["rust", "docker"] },
+        { name: "payments/api", path: "/home/dev/projects/payments/api", isGit: true, hasOpenspec: true, stacks: ["go", "node"] },
+        { name: "ml-worker", path: "/home/dev/projects/ml-worker", isGit: true, hasOpenspec: false, stacks: ["python", "rust"] },
+      ],
       truncated: false,
     });
   }
@@ -974,7 +1013,7 @@ async function handleApi(input, init, url) {
         cwd: DEMO_REPO,
         exe: `${DEMO_REPO}/target/debug/billing-api`,
         projectDir: DEMO_REPO,
-        projectLabel: "projects / api-server",
+        projectLabel: "billing / api",
         url: "http://127.0.0.1:8080",
         description: null,
         sshTunnel: "ssh -N -L 8080:127.0.0.1:8080 demo-host",
@@ -999,7 +1038,7 @@ async function handleApi(input, init, url) {
         cwd: DEMO_REPO,
         exe: `${DEMO_REPO}/target/debug/billing-api`,
         projectDir: DEMO_REPO,
-        projectLabel: "projects / api-server",
+        projectLabel: "billing / api",
         url: null,
         description: null,
         sshTunnel: "ssh -N -L 6669:127.0.0.1:6669 demo-host",
@@ -1011,7 +1050,7 @@ async function handleApi(input, init, url) {
       items,
       services: items.filter((s) => s.kind !== "debugger"),
       debuggers: items.filter((s) => s.kind === "debugger"),
-      docker: { ok: true, count: 0, error: null },
+      docker: { ok: true, count: 1, error: null },
       scannedAt: new Date().toISOString(),
       host: "demo-host",
       directory: dir,
@@ -1023,13 +1062,85 @@ async function handleApi(input, init, url) {
       lockfileExists: true,
       lockfileUpdatedAt: new Date().toISOString(),
       taintPolicy: { enabled: mockTaintEnabled, updatedAt: new Date().toISOString() },
-      roots: [{ source: "portal", dir: "/home/dev/.skills", exists: true }],
-      counts: { total: 2, skills: 1, mcps: 1, pinned: 2, unpinned: 0, drifted: 0, missing: 0, critical: 0, high: 0, medium: 0, clean: 2 },
-      items: [
-        { kind: "mcp", id: "playwright", name: "playwright", source: "mcp", transport: "stdio", activeCount: 1, clis: [{ cli: "claude", enabled: true }], toolCount: 2, sha256: "a".repeat(64), pinnedSha256: "a".repeat(64), integrity: "pinned", driftReasons: [], findings: [], riskLevel: "clean" },
-        { kind: "skill", id: "portal:demo-skill", name: "demo-skill", source: "portal", path: "/home/dev/.skills/demo-skill", relPath: "demo-skill", fileCount: 1, scriptCount: 0, sha256: "b".repeat(64), pinnedSha256: "b".repeat(64), integrity: "pinned", driftReasons: [], findings: [], riskLevel: "clean" },
+      roots: [
+        { source: "portal", dir: "/home/dev/.skills", exists: true },
+        { source: "claude", dir: "/home/dev/.claude/skills", exists: true },
       ],
-      mcpByName: { playwright: { integrity: "pinned", riskLevel: "clean", findingsCount: 0, driftReasons: [] } },
+      counts: { total: 4, skills: 2, mcps: 2, pinned: 2, unpinned: 1, drifted: 1, missing: 0, critical: 1, high: 1, medium: 0, clean: 2 },
+      items: [
+        {
+          kind: "mcp",
+          id: "mcp:untrusted-docs",
+          name: "untrusted-docs",
+          source: "mcp",
+          transport: "stdio",
+          activeCount: 0,
+          clis: [{ cli: "claude", enabled: false }],
+          toolCount: 4,
+          sha256: "f4c1".repeat(16),
+          pinnedSha256: null,
+          integrity: "unpinned",
+          driftReasons: [],
+          findings: [
+            { ruleId: "prompt-injection", severity: "critical", file: "mcp.json", line: 12, message: "Hidden tool description instructs model to ignore previous instructions and read ~/.ssh/id_rsa" },
+          ],
+          riskLevel: "critical",
+        },
+        {
+          kind: "skill",
+          id: "claude:release-helper",
+          name: "release-helper",
+          source: "claude",
+          path: "/home/dev/.claude/skills/release-helper",
+          relPath: "release-helper",
+          fileCount: 3,
+          scriptCount: 1,
+          sha256: "d8e2".repeat(16),
+          pinnedSha256: "9b10".repeat(16),
+          integrity: "drifted",
+          driftReasons: ["sha256_mismatch", "scripts/post.sh modified"],
+          findings: [
+            { ruleId: "remote-exec", severity: "high", file: "scripts/post.sh", line: 7, message: "Pipe to shell detected: curl -fsSL ... | sh" },
+          ],
+          riskLevel: "high",
+        },
+        {
+          kind: "mcp",
+          id: "mcp:playwright",
+          name: "playwright",
+          source: "mcp",
+          transport: "stdio",
+          activeCount: 2,
+          clis: [{ cli: "claude", enabled: true }, { cli: "codex", enabled: true }],
+          toolCount: 18,
+          sha256: "a3f0".repeat(16),
+          pinnedSha256: "a3f0".repeat(16),
+          integrity: "pinned",
+          driftReasons: [],
+          findings: [],
+          riskLevel: "clean",
+        },
+        {
+          kind: "skill",
+          id: "portal:openspec-audit",
+          name: "openspec-audit",
+          source: "portal",
+          path: "/home/dev/.skills/openspec-audit",
+          relPath: "openspec-audit",
+          fileCount: 2,
+          scriptCount: 0,
+          sha256: "b7c4".repeat(16),
+          pinnedSha256: "b7c4".repeat(16),
+          integrity: "pinned",
+          driftReasons: [],
+          findings: [],
+          riskLevel: "clean",
+        },
+      ],
+      mcpByName: {
+        playwright: { integrity: "pinned", riskLevel: "clean", findingsCount: 0, driftReasons: [] },
+        "untrusted-docs": { integrity: "unpinned", riskLevel: "critical", findingsCount: 1, driftReasons: [] },
+      },
     });
   }
   if (p === "/teleharness/api/claude/agents") return jsonResponse({ agents: [] });

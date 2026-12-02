@@ -18,9 +18,10 @@ export function normalizePickerProjects(projects) {
   const raw = list.map((p) => {
     const directory = String(p?.directory ?? "");
     const segs = splitSegs(directory);
-    const base = p?.name || projectDisplayName(directory) || directory;
+    const home = Boolean(p?.isHome);
+    const base = home ? t("project.home") : (p?.name || projectDisplayName(directory) || directory);
     const parents = segs.slice(0, -1);
-    return { p, directory, base, parents };
+    return { p, directory, base, parents, home };
   });
 
   const byBase = new Map();
@@ -33,7 +34,7 @@ export function normalizePickerProjects(projects) {
   for (const group of byBase.values()) {
     if (group.length <= 1) {
       const r = group[0];
-      r.displayLabel = r.p.displayLabel || r.base;
+      r.displayLabel = r.home ? r.base : (r.p.displayLabel || r.base);
       r.duplicateName = Boolean(r.p.duplicateName);
       continue;
     }

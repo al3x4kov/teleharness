@@ -70,7 +70,7 @@ export default function PipesList() {
         const latest = p.latestVersion ?? p.versions?.at(-1)?.version ?? null;
         return (
           <article class="t-card t-pipe" key={p.id}>
-            <div class="t-row t-between">
+            <div class="t-row t-between t-pipe-head">
               <h3><a href={"#/temporal/pipe/" + encodeURIComponent(p.id)}>{p.name || t("temporal.untitled")}</a></h3>
               <span class={"t-pill " + (latest ? "t-ok" : "t-off")}>{latest ? t("temporal.pipes.version", { n: latest }) : t("temporal.pipes.draft")}</span>
             </div>

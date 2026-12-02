@@ -442,20 +442,82 @@ export function extractPresentedFiles(text) {
   return out;
 }
 
-// FEAT-05.29: текст ответа без путей сервера (пользователю чата они ни о чём не говорят).
-// Ссылка на локальный файл → её название (пустое → имя файла); полный путь файла,
-// у которого есть карточка, → имя файла. Обычные ссылки и чужие пути не трогаются.
+const STANDALONE_PRESENTED_RE = /^\s*(?:[-*+]\s+|\d+[.)]\s+)?!?\[[^\]\n]*\]\(\s*(?:<([^>\n]+)>|([^)\n]+?))\s*\)[\s.,;]*$/;
+
+// Splits assistant markdown into prose segments and inline file-card blocks
+// right where standalone [name](absolute path) links appear, never splitting fenced code blocks.
+export function splitPresentedCardSegments(text, presentedPaths = [], alreadyPlaced = null) {
+  const s = String(text ?? "");
+  const allowed = new Map();
+  for (const p of presentedPaths ?? []) {
+    if (typeof p === "string" && p) allowed.set(p.toLowerCase(), p);
+  }
+  const placed = alreadyPlaced ?? new Set();
+  if (!s || allowed.size === 0) return { segments: s ? [{ kind: "md", text: s }] : [], inlinePaths: new Set() };
+
+  const segments = [];
+  const inlinePaths = new Set();
+  let mdLines = [];
+  let pendingBlanks = [];
+  let inFence = false;
+
+  const flushMd = () => {
+    if (mdLines.length === 0) return;
+    const chunk = mdLines.join("\n");
+    if (chunk.trim()) segments.push({ kind: "md", text: chunk });
+    mdLines = [];
+  };
+
+  for (const line of s.split("\n")) {
+    if (/^\s*(?:```|~~~)/.test(line)) {
+      inFence = !inFence;
+      if (mdLines.length > 0 && pendingBlanks.length > 0) mdLines.push(...pendingBlanks);
+      pendingBlanks = [];
+      mdLines.push(line);
+      continue;
+    }
+    if (!inFence && /^\s*$/.test(line)) {
+      pendingBlanks.push(line);
+      continue;
+    }
+    if (!inFence) {
+      const m = STANDALONE_PRESENTED_RE.exec(line);
+      if (m) {
+        const raw = localTarget(m[1] ?? m[2]);
+        const key = raw?.toLowerCase();
+        const canonical = key ? allowed.get(key) : null;
+        if (canonical) {
+          flushMd();
+          pendingBlanks = [];
+          inlinePaths.add(key);
+          if (!placed.has(key)) {
+            placed.add(key);
+            const last = segments[segments.length - 1];
+            if (last?.kind === "cards") last.paths.push(canonical);
+            else segments.push({ kind: "cards", paths: [canonical] });
+          }
+          continue;
+        }
+      }
+    }
+    if (mdLines.length > 0 && pendingBlanks.length > 0) mdLines.push(...pendingBlanks);
+    pendingBlanks = [];
+    mdLines.push(line);
+  }
+  flushMd();
+  return { segments, inlinePaths };
+}
+
+// Strip server filesystem paths from chat text while keeping friendly labels.
 export function hideServerPaths(text, cardPaths = []) {
   let s = String(text ?? "");
   if (!s) return s;
-  // строка, в которой только ссылка на файл с карточкой (можно с маркером списка),
-  // убирается целиком: карточка уже показывает этот файл, имя под ней — повтор
   const carded = new Set((cardPaths ?? []).map((p) => String(p).toLowerCase()));
   if (carded.size > 0) {
     s = s
       .split("\n")
       .filter((line) => {
-        const m = /^\s*(?:[-*+]\s+|\d+[.)]\s+)?!?\[[^\]\n]*\]\(\s*(?:<([^>\n]+)>|([^)\n]+?))\s*\)[\s.,;]*$/.exec(line);
+        const m = STANDALONE_PRESENTED_RE.exec(line);
         if (!m) return true;
         const p = localTarget(m[1] ?? m[2]);
         return !(p && carded.has(p.toLowerCase()));

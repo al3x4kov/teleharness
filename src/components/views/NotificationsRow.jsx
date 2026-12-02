@@ -40,7 +40,7 @@ export function testResultText(r, err) {
   return { ok: false, text: t("notify.test.noConnection") };
 }
 
-export default function NotificationsRow({ lib = pushLib }) {
+export default function NotificationsRow({ lib = pushLib, onStateChange }) {
   const [state, setState] = useState("loading");
   const [note, setNote] = useState(null); // {ok, text}
   const [testing, setTesting] = useState(false);
@@ -52,6 +52,10 @@ export default function NotificationsRow({ lib = pushLib }) {
       live = false;
     };
   }, []);
+
+  useEffect(() => {
+    onStateChange?.(state);
+  }, [state]);
 
   const on = state === "on";
   const busy = state === "loading" || state === "enabling" || state === "disabling";
@@ -132,7 +136,7 @@ export const KINDS = [
 ];
 export const SUMMARY_HINT = () => t("notify.kinds.summaryHint");
 
-export function PushKindsRow({ load = api.getPushPrefs, save = api.setPushPrefs }) {
+export function PushKindsRow({ load = api.getPushPrefs, save = api.setPushPrefs, masterOn = true }) {
   const [prefs, setPrefs] = useState(null);
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -144,6 +148,7 @@ export function PushKindsRow({ load = api.getPushPrefs, save = api.setPushPrefs 
     };
   }, []);
   async function put(next) {
+    if (!masterOn) return;
     const prev = prefs;
     setPrefs(next);
     setSaving(true);
@@ -159,7 +164,7 @@ export function PushKindsRow({ load = api.getPushPrefs, save = api.setPushPrefs 
   }
   if (!prefs) {
     return (
-      <li class="card" data-feat="FEAT-20.2">
+      <li class={"card" + (masterOn ? "" : " is-push-dimmed")} data-feat="FEAT-20.2">
         <div class="set-row"><div class="set-main"><div class="row-title">{t("notify.kinds.title")}</div>
           <div class={"set-value" + (error ? " is-error" : "")}>{error ?? t("notify.kinds.loading")}</div></div></div>
       </li>
@@ -167,10 +172,11 @@ export function PushKindsRow({ load = api.getPushPrefs, save = api.setPushPrefs 
   }
   const q = prefs.quiet ?? { on: false, from: "23:00", to: "08:00" };
   return (
-    <li class="card" data-feat="FEAT-20.2">
+    <li class={"card" + (masterOn ? "" : " is-push-dimmed")} data-feat="FEAT-20.2">
       <div class="set-row"><div class="set-main">
         <div class="row-title">{t("notify.kinds.title")}</div>
         <div class="set-hint">{t("notify.kinds.sub")}</div>
+        {!masterOn && <div class="set-hint pk-master-off" role="status">{t("notify.kinds.masterOffHint")}</div>}
       </div></div>
       {KINDS.map(([k, titleKey, hintKey]) => (
         <div class="set-row" key={k}>
@@ -179,7 +185,7 @@ export function PushKindsRow({ load = api.getPushPrefs, save = api.setPushPrefs 
             <div class="set-hint">{t(hintKey)}</div>
           </div>
           <button class="switch" type="button" role="switch" aria-labelledby={"pk-" + k} aria-checked={prefs[k] !== false ? "true" : "false"}
-            aria-busy={saving ? "true" : undefined} onClick={() => put({ ...prefs, [k]: prefs[k] === false })} />
+            aria-busy={saving ? "true" : undefined} disabled={!masterOn} onClick={() => put({ ...prefs, [k]: prefs[k] === false })} />
         </div>
       ))}
       <div class="set-row">
@@ -188,13 +194,13 @@ export function PushKindsRow({ load = api.getPushPrefs, save = api.setPushPrefs 
           <div class="set-hint">{q.on ? t("notify.quiet.on", { from: q.from, to: q.to }) : t("notify.quiet.off")}</div>
           {q.on && (
             <div class="pk-quiet">
-              <label>{t("notify.quiet.from")} <input type="time" value={q.from} onChange={(e) => put({ ...prefs, quiet: { ...q, from: e.currentTarget.value } })} /></label>
-              <label>{t("notify.quiet.to")} <input type="time" value={q.to} onChange={(e) => put({ ...prefs, quiet: { ...q, to: e.currentTarget.value } })} /></label>
+              <label>{t("notify.quiet.from")} <input type="time" value={q.from} disabled={!masterOn} onChange={(e) => put({ ...prefs, quiet: { ...q, from: e.currentTarget.value } })} /></label>
+              <label>{t("notify.quiet.to")} <input type="time" value={q.to} disabled={!masterOn} onChange={(e) => put({ ...prefs, quiet: { ...q, to: e.currentTarget.value } })} /></label>
             </div>
           )}
         </div>
         <button class="switch" type="button" role="switch" aria-labelledby="pk-quiet" aria-checked={q.on ? "true" : "false"}
-          onClick={() => put({ ...prefs, quiet: { ...q, on: !q.on } })} />
+          disabled={!masterOn} onClick={() => put({ ...prefs, quiet: { ...q, on: !q.on } })} />
       </div>
       <p class="set-hint pk-summary">{SUMMARY_HINT()}</p>
       {error && <p class="notif-status is-error" role="alert">{error}</p>}

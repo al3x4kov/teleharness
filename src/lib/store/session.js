@@ -28,7 +28,7 @@ import {
 } from "./state.js";
 import { freshSessionList } from "./catalog.js";
 import { clearWorktreeError, noteWorktreeError } from "../worktree-client.js"; // FEAT-20.7
-import { abortBusyChildren, resetChildFeeds } from "./childfeeds.js";
+import { abortBusyChildren, reconcileChildFeeds, resetChildFeeds } from "./childfeeds.js";
 import { setPinsNavigate } from "./pins.js";
 import { t } from "../i18n.js";
 
@@ -93,7 +93,7 @@ export function finalizeTurn(act) {
 // Server truth → busy/pending maps + reconciliation of the open chat in BOTH
 // directions (BUG-07.11 / CC-06): idle→busy when the page slept through the
 // start, busy→idle when it slept through the end.
-export async function pollBusy() {
+export async function pollBusy({ reconcileForce = false } = {}) {
   try {
     const askedAt = Date.now();
     const st = (await api.getSessionStatus()) ?? {};
@@ -127,6 +127,8 @@ export async function pollBusy() {
       releaseHeld(act.id, { idle: true });
     }
     releaseIdleHeld(m);
+    // BUG-366: сверяем фоновые запуски, чьи дети уже не busy на сервере
+    await reconcileChildFeeds({ force: reconcileForce });
   } catch {}
   refreshStall();
 }

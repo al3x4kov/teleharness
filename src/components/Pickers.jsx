@@ -207,9 +207,9 @@ const providerRank = (pid) => {
 // (≈4 rows), so Claude is visible without scrolling.
 export const ENGINE_GROUPS = [
   { engine: "acp", get title() { return t("pickers.engine.acpTitle"); }, get sub() { return t("pickers.engine.acp"); } },
-  { engine: "opencode", title: ENGINE_LABEL.opencode, get sub() { return t("pickers.engine.opencode"); } },
-  { engine: "claude", title: ENGINE_LABEL.claude, get sub() { return t("pickers.engine.claude"); } },
-  { engine: "codex", title: ENGINE_LABEL.codex, get sub() { return t("pickers.engine.codex"); } }, // only while Codex is connected
+  { engine: "opencode", get title() { return ENGINE_LABEL.opencode; }, get sub() { return t("pickers.engine.opencode"); } },
+  { engine: "claude", get title() { return ENGINE_LABEL.claude; }, get sub() { return t("pickers.engine.claude"); } },
+  { engine: "codex", get title() { return ENGINE_LABEL.codex; }, get sub() { return t("pickers.engine.codex"); } }, // only while Codex is connected
 ];
 
 const acpProviderSub = (pid) => (

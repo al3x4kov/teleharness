@@ -50,7 +50,7 @@ function baseName(filePath) {
 }
 
 function Result({ workflowId, step, open: initiallyOpen = false, label = null, hideLabel = null, copyable = false }) {
-  const [open, setOpen] = useState(initiallyOpen), [text, setText] = useState(null), [error, setError] = useState(""), [copied, setCopied] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen), [text, setText] = useState(null), [error, setError] = useState(""), [copied, setCopied] = useState(false), [expanded, setExpanded] = useState(false);
   useEffect(() => {
     if (!open || text !== null) return;
     api.temporalResult(workflowId, step).then((r) => setText(r.text ?? ""), (e) => setError(errorText(e)));
@@ -63,18 +63,24 @@ function Result({ workflowId, step, open: initiallyOpen = false, label = null, h
       setTimeout(() => setCopied(false), 2000);
     } catch {}
   }
+  const isLong = typeof text === "string" && (text.length > 600 || text.split("\n").length > 14);
   return (
     <div class="t-result">
       <div class="t-row t-nowrap" style="gap:6px">
         <button type="button" class="t-btn t-ghost t-tight" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? (hideLabel ?? t("temporal.rd.hide")) : (label ?? t("temporal.rd.show"))}</button>
+        {open && isLong && (
+          <button type="button" class="t-btn t-ghost t-tight" onClick={() => setExpanded((v) => !v)}>
+            {expanded ? t("temporal.rd.collapse") : t("temporal.rd.expand")}
+          </button>
+        )}
         {copyable && open && text && (
           <button type="button" class="t-btn t-tight" data-action="copy-output" onClick={copy}>
             {copied ? t("temporal.ext.copied") : t("temporal.ext.copy")}
           </button>
         )}
       </div>
-      {open && (error ? <p class="t-err-text" role="alert">{error}</p> : text === null ? <p class="t-muted t-small">{t("temporal.rd.loadingResult")}</p> : <div class="t-out md"><Markdown text={text || t("temporal.rd.noText")} /></div>)}
+      {open && (error ? <p class="t-err-text" role="alert">{error}</p> : text === null ? <p class="t-muted t-small">{t("temporal.rd.loadingResult")}</p> : <div class={"t-out md" + (expanded ? " is-expanded" : "")}><Markdown text={text || t("temporal.rd.noText")} /></div>)}
     </div>
   );
 }

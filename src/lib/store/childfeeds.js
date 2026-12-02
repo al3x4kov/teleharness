@@ -17,13 +17,21 @@ const MAX_PARALLEL = 3;
 // Ленты переживают закрытие агентов ради истории; потолок 50, вытесняются
 // самые старые завершённые.
 const MAX_FEEDS = 50;
+// BUG-366: пауза перед автоматическим ретраем упавшей загрузки ленты ребёнка
+const FAIL_RETRY_MS = 10_000;
+// BUG-366: окно после старта запуска, в котором !busy может быть гонкой запуска
+const CHILD_IDLE_GRACE_MS = 15_000;
 
 // childId → { messages, loadedAt, complete, loading, error }
 export const childFeeds = signal(new Map());
+// BUG-366: дочерние сессии, для которых сверка с /api/status (busy=false) +
+// принудительная перечитка ленты подтвердили завершение без финального текста.
+const settledChildren = signal(new Set());
 
 let seq = 0; // монотонный порядок заведённых лент (для вытеснения)
 const inflight = new Map(); // childId → Promise текущей загрузки
-const failedIds = new Set(); // загрузка не удалась: не ретраим без force
+const failedAt = new Map(); // childId → timestamp последней неудачной загрузки
+const idleStrikes = new Map(); // childId → сколько сверок подряд ребёнок был !busy
 let running = 0;
 const waiters = [];
 
@@ -65,11 +73,13 @@ export function patchChildFeed(id, fn) {
 }
 
 // Грузит ленту ребёнка один раз; повторные вызовы — из кэша; одновременные —
-// один запрос; ошибка не ретраится сама (только force или новая сессия).
-export async function ensureChildFeed(id, { force = false } = {}) {
+// один запрос; ошибка не ретраится мгновенно, но ретраится через retryMs или force (BUG-366).
+export async function ensureChildFeed(id, { force = false, retryMs = FAIL_RETRY_MS } = {}) {
   if (!id || typeof id !== "string") return;
   const cur = childFeeds.value.get(id);
-  if (!force && (cur?.complete || cur?.error || failedIds.has(id))) return;
+  const lastFail = failedAt.get(id);
+  const failCooldown = lastFail != null && Date.now() - lastFail < retryMs;
+  if (!force && (cur?.complete || failCooldown || (cur?.error && failCooldown))) return;
   if (inflight.has(id)) return inflight.get(id);
   const p = (async () => {
     if (running >= MAX_PARALLEL) await new Promise((res) => waiters.push(res));
@@ -80,7 +90,7 @@ export async function ensureChildFeed(id, { force = false } = {}) {
       // хронологию; хвостовое живое сообщение, которого в истории ещё нет,
       // остаётся (слияние по id).
       const shaped = (page?.list ?? []).map((m) => makeMessage(m?.info ?? m, m?.parts ?? []));
-      failedIds.delete(id);
+      failedAt.delete(id);
       patchEntry(id, (cur0) => {
         const have = new Set(shaped.map((m) => m.info?.id).filter(Boolean));
         const liveOnly = (cur0?.messages ?? []).filter((m) => m.info?.id && !have.has(m.info.id));
@@ -92,7 +102,7 @@ export async function ensureChildFeed(id, { force = false } = {}) {
     } catch {
       // Молча: лента — вспомогательные данные, карточка агента живёт и без неё.
       // Пустую ленту ошибкой не заводим (childFeedOf остаётся null).
-      failedIds.add(id);
+      failedAt.set(id, Date.now());
       if (childFeeds.value.get(id)) patchEntry(id, (cur0) => ({ ...cur0, loading: false, error: true, complete: false }));
     } finally {
       running -= 1;
@@ -107,7 +117,9 @@ export async function ensureChildFeed(id, { force = false } = {}) {
 
 export function resetChildFeeds() {
   inflight.clear();
-  failedIds.clear();
+  failedAt.clear();
+  idleStrikes.clear();
+  settledChildren.value = new Set();
   childFeeds.value = new Map();
 }
 
@@ -219,9 +231,11 @@ export const chatRuns = computed(() => {
   const act = active.value;
   if (!act) return [];
   const liveTail = liveTailOf(act, busyMap.value[act.id] != null);
+  const settled = settledChildren.value;
   return runsOfMessages(act.messages, {
     childFeed: (id) => childFeedOf(id),
     busy: (id) => busyMap.value[id] != null,
+    settled: (id) => settled.has(id),
     // токены и последняя активность — из записи дочерней сессии (как в карточке до FEAT-01.77), иначе из её ленты
     tokensOf: (id) => tokensOfRecord(id) ?? tokensOfFeed(childFeedOf(id)),
     updatedOf: (id) => { const t = sessions.value.find((x) => x.id === id)?.time?.updated; const n = typeof t === "number" ? t : Date.parse(t); return Number.isFinite(n) && n > 0 ? n : null; },
@@ -234,6 +248,51 @@ export const chatRuns = computed(() => {
 // Запуски в работе (running/queued) — подпись прелоадера, полоска «сейчас».
 export const activeAgentRuns = computed(() => activeRuns(chatRuns.value));
 export const agentsBusy = computed(() => activeAgentRuns.value.length > 0);
+
+// BUG-366: сверка незавершённых фоновых запусков с /api/status (busyMap).
+// Если дочерняя сессия уже не busy, а её лента пуста/упала/без финального
+// текста — принудительно перечитываем ленту; если после перечитки ребёнок
+// по-прежнему не busy и финального текста нет (после grace-окна или повторной
+// сверки), помечаем запуск как settled, чтобы полоса не залипала навечно.
+export async function reconcileChildFeeds({ force = false } = {}) {
+  const act = active.value;
+  if (!act) return;
+  const candidates = chatRuns.value.filter((r) => r.childId && (r.state === "running" || r.state === "queued"));
+  if (candidates.length === 0) return;
+  const now = Date.now();
+  const tasks = [];
+  for (const r of candidates) {
+    const cid = r.childId;
+    if (busyMap.value[cid] != null) {
+      idleStrikes.delete(cid);
+      if (settledChildren.value.has(cid)) {
+        const next = new Set(settledChildren.value);
+        next.delete(cid);
+        settledChildren.value = next;
+      }
+      continue;
+    }
+    tasks.push((async () => {
+      await ensureChildFeed(cid, { force: true });
+      if (active.value?.id !== act.id) return;
+      if (busyMap.value[cid] != null) return;
+      const stillActive = activeAgentRuns.value.some((x) => x.childId === cid);
+      if (!stillActive) {
+        idleStrikes.delete(cid);
+        return;
+      }
+      const age = typeof r.startedAt === "number" ? now - r.startedAt : CHILD_IDLE_GRACE_MS;
+      const strikes = (idleStrikes.get(cid) ?? 0) + 1;
+      idleStrikes.set(cid, strikes);
+      if (force || age >= CHILD_IDLE_GRACE_MS || strikes >= 2) {
+        const next = new Set(settledChildren.value);
+        next.add(cid);
+        settledChildren.value = next;
+      }
+    })());
+  }
+  if (tasks.length > 0) await Promise.allSettled(tasks);
+}
 
 // Автозагрузка: у работающего/ожидющего запуска с ребёнком лента нужна сразу.
 effect(() => {

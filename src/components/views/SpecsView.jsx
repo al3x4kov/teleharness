@@ -677,7 +677,7 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
   }
 
   // ---- STANDALONE PROJECT VIEW (#/specs?directory=…) ----
-  const projectName = project?.projectName || (directory ? directory.split(/[\\/]/).filter(Boolean).pop() : t("project.specs"));
+  const projectName = project?.projectName || (directory ? directory.split(/[\\/]/).filter(Boolean).pop() : "");
   const showBeadsTab = Boolean(project?.hasBeads || tab === "beads");
   const todayStr = new Date().toISOString().slice(0, 10);
 
@@ -695,7 +695,7 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
           </svg>
         </button>
         <div class="project-heading">
-          <h1>{t("project.specs")} · {projectName}</h1>
+          <h1>{projectName ? `${t("project.specs")} · ${projectName}` : t("project.specs")}</h1>
           <div class="project-sub">{directory || t("specs.noProjectSelected")}</div>
         </div>
       </header>

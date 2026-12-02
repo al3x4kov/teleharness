@@ -29,7 +29,7 @@ import {
   voiceInfo,
 } from "../../lib/store.js";
 import { displayTitle, firstUserText, revertCut } from "../../lib/normalize.js";
-import { lang, t } from "../../lib/i18n.js";
+import { dictTick, lang, t } from "../../lib/i18n.js";
 import { bindingLine, bindingOf } from "../../lib/engine.js";
 import MessageList from "../chat/MessageList.jsx";
 import Composer from "../chat/Composer.jsx";
@@ -198,12 +198,11 @@ export default function ChatView({ id }) {
 
   // Tab title follows the open chat (desktop convenience; mobile ignores it).
   useEffect(() => {
-    const prev = document.title;
     document.title = title && title !== t("common.untitled") ? `${title} · ${t("common.app")}` : `${t("common.chat")} · ${t("common.app")}`;
     return () => {
-      document.title = prev;
+      document.title = t("common.app");
     };
-  }, [id, title, lang.value]);
+  }, [id, title, lang.value, dictTick.value]);
 
   // «Назад» returns to the source (R-23): the project the chat was opened
   // from, or — on a deep link — the chat's own user project; else «Чаты».

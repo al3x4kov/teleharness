@@ -15,7 +15,7 @@ import { TerminalManager } from "./lib/terminal.js";
 import { terminalRoutes, createTerminalUpgradeHandler } from "./routes/terminal.js";
 import { createSystemdManager } from "./lib/systemd.js";
 import { systemdRoutes } from "./routes/systemd.js";
-import { WorkspaceRegistry, normDirKey } from "./lib/workspace-registry.js";
+import { WorkspaceRegistry, canonicalDir, normDirKey } from "./lib/workspace-registry.js";
 import { workspaceRoutes } from "./routes/workspaces.js";
 import { createDevServicesRadar } from "./lib/dev-services.js";
 import { devServicesRoutes } from "./routes/dev-services.js";
@@ -2117,9 +2117,11 @@ async function workspaceSessionExtras(user, admin, fallbackDir = null) {
     for (const d of idx.values()) {
       if (typeof d !== "string" || !d) continue;
       if (!projectCandidate(d, { tenantHome: config.TELEHARNESS_TENANT_HOME, problem: dirProblem, exists: (x) => { try { return statSync(x).isDirectory(); } catch { return false; } } })) continue;
-      const k = normDirKey(d);
+      const c = canonicalDir(d);
+      const chosen = c && !dirProblem(c) ? c : d;
+      const k = normDirKey(c || d);
       counts.set(k, (counts.get(k) ?? 0) + 1);
-      if (counts.get(k) === 1) dirs.push(d);
+      if (counts.get(k) === 1) dirs.push(chosen);
     }
     if (fallbackDir && !dirProblem(fallbackDir)) dirs.push(fallbackDir);
     if (ROOT && !dirProblem(ROOT)) dirs.push(ROOT);

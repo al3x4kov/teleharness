@@ -854,7 +854,7 @@ export default function DefinitionEditor({
               const supErrors = showIssues ? validation.errors.filter((e) => e.field === "supervisor") : [];
               return (
                 <>
-                  <label class="t-field" style="flex-direction:row;align-items:center;gap:8px;min-height:40px;cursor:pointer;font-weight:500">
+                  <label class="t-check" style="cursor:pointer;font-weight:500">
                     <input type="checkbox" aria-label={t("temporal.sup.enable")} style="width:18px;height:18px;margin:0;flex:0 0 auto" checked={Boolean(sup.enabled)}
                       onChange={(e) => patchSup({ enabled: e.currentTarget.checked })} />
                     <span>{t("temporal.sup.enable")}</span>

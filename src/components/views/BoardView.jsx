@@ -16,7 +16,7 @@ import {
 } from "../../lib/attention.js";
 import { connection, createAndOpen, explainApiError, init, pins, saveDraft, setNotice, togglePin } from "../../lib/store.js";
 import { navigate } from "../../lib/router.js";
-import { t } from "../../lib/i18n.js";
+import { dictTick, lang, t } from "../../lib/i18n.js";
 import { MenuButton, PinIcon } from "../Menu.jsx";
 import { useModalFocus } from "../Pickers.jsx";
 import ReviewQueue from "./ReviewQueue.jsx";
@@ -424,10 +424,9 @@ export default function BoardView({ section = null }) {
     return () => clearInterval(t);
   }, []);
   useEffect(() => {
-    const prev = document.title;
     document.title = t("board.docTitle");
-    return () => { document.title = prev; };
-  }, []);
+    return () => { document.title = t("common.app"); };
+  }, [lang.value, dictTick.value]);
   useEffect(() => {
     if (phone) {
       setSelectedKey(null);

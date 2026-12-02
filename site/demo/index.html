@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="google-site-verification" content="l3WPHfrvuyT_YZiqairKB2M7sJEGxPHQZstT0MyvoI8" />
   <title>Teleharness — Live Interactive Demo</title>
-  <meta name="description" content="Try Teleharness v2.19.0 live in your browser with zero install: Multi-CLI Chat, Attention Board, OpenSpec Workbench, MCP Control Plane, Telegram Bridge, Web Terminal PTY, Systemd UI, Security Sandbox, Diff Review, Worktrees, Costs, and Temporal Pipelines." />
+  <meta name="description" content="Try Teleharness live in your browser with zero install: Multi-CLI Chat, Multi-Repo Workspaces + Rust Radar, 11 Languages (+Arabic RTL), Skill &amp; MCP Security Firewall, Adversarial Verification, OpenSpec Workbench, Web Terminal PTY, Telegram Bridge, OS Sandbox, and Temporal Pipelines." />
   <meta name="robots" content="index,follow" />
   <meta name="apple-mobile-web-app-title" content="Teleharness Demo" />
   <meta name="application-name" content="Teleharness Demo" />
@@ -37,15 +37,18 @@
     var params;
     try { params = new URLSearchParams(location.search); } catch (e) { params = null; }
     try {
+      var SUPPORTED = ["en","ru","zh-CN","ja","ko","de","fr","es","pt","hi","ar"];
       var ql = params && params.get("lang");
-      if (ql === "en" || ql === "ru") {
+      var chosen = null;
+      if (ql && SUPPORTED.indexOf(ql) !== -1) {
         localStorage.setItem("teleharness.lang", ql);
-        document.documentElement.lang = ql;
+        chosen = ql;
       } else {
         var l = localStorage.getItem("teleharness.lang");
-        if (l !== "en" && l !== "ru") l = /^ru/i.test(navigator.language || "") ? "ru" : "en";
-        document.documentElement.lang = l;
+        chosen = (l && SUPPORTED.indexOf(l) !== -1) ? l : "en";
       }
+      document.documentElement.lang = chosen;
+      document.documentElement.dir = chosen === "ar" ? "rtl" : "ltr";
     } catch (e) {}
     try {
       var qt = params && params.get("theme");

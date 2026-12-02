@@ -226,6 +226,7 @@ export async function refreshMcp(attempt = 0, { force = false } = {}) {
     if (!settled && attempt < MCP_EMPTY_RETRY.tries) {
       if (list.length > 0) mcp.value = list;
       mcpRetryTimer = setTimeout(() => refreshMcp(attempt + 1), attempt < 6 ? MCP_EMPTY_RETRY.delayMs : MCP_EMPTY_RETRY.delayMs * 2);
+      mcpRetryTimer.unref?.();
       return;
     }
     mcp.value = list;

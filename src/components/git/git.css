@@ -207,7 +207,7 @@
 .chk-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 10px; }
 .chk {
   width: 22px; height: 22px; border-radius: 6px; border: 2px solid var(--text-3);
-  display: grid; place-items: center; color: #fff; font-size: 14px; line-height: 1;
+  display: grid; place-items: center; color: var(--on-accent); font-size: 14px; line-height: 1;
 }
 .chk.on { background: var(--accent); border-color: var(--accent); }
 .git-msg {

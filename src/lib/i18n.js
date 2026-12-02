@@ -18,21 +18,12 @@ export const LANG_KEY = "teleharness.lang";
 const DICTS = { en, ru };
 const inflight = new Map();
 
-function matchBrowserLang(navLang) {
-  const raw = String(navLang ?? "").trim().toLowerCase();
-  if (!raw) return "en";
-  if (raw.startsWith("zh")) return "zh-CN";
-  const prefix = raw.split(/[-_]/)[0];
-  if (isLang(prefix)) return prefix;
-  return "en";
-}
-
-// Pure detection (exported for tests): pinned > stored > headless("ru") > browser language (fallback "en").
-export function detectLang({ pinned, stored, navLang, headless } = {}) {
+// Pure detection (exported for tests): pinned > stored > headless("ru") > strict DEFAULT_LANG ("en").
+export function detectLang({ pinned, stored, headless } = {}) {
   if (isLang(pinned)) return pinned;
   if (isLang(stored)) return stored;
   if (headless) return "ru";
-  return matchBrowserLang(navLang);
+  return DEFAULT_LANG;
 }
 
 export function readStoredLang() {
@@ -58,14 +49,13 @@ function initialLang() {
   const detected = detectLang({
     pinned: globalThis.__TELEHARNESS_LANG__,
     stored: readStoredLang(),
-    navLang: globalThis.navigator?.languages?.[0] ?? globalThis.navigator?.language,
     headless: isHeadless(),
   });
-  return DICTS[detected] ? detected : (isHeadless() ? "ru" : "en");
+  return DICTS[detected] ? detected : (isHeadless() ? "ru" : DEFAULT_LANG);
 }
 
 export const lang = signal(initialLang());
-const dictTick = signal(0);
+export const dictTick = signal(0);
 export const langLoading = signal(null);
 export const langError = signal(null);
 
@@ -177,7 +167,6 @@ export async function initLang() {
   const wanted = detectLang({
     pinned: globalThis.__TELEHARNESS_LANG__,
     stored: readStoredLang(),
-    navLang: globalThis.navigator?.languages?.[0] ?? globalThis.navigator?.language,
     headless: isHeadless(),
   });
   if (DICTS[wanted]) {
@@ -186,7 +175,7 @@ export async function initLang() {
     return wanted;
   }
   const ok = await setLang(wanted, { sync: false, persist: false });
-  return ok ? wanted : (isHeadless() ? "ru" : "en");
+  return ok ? wanted : (isHeadless() ? "ru" : DEFAULT_LANG);
 }
 
 // Called after GET /teleharness/api/auth/me resolves with user.lang.

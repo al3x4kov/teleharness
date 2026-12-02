@@ -35,10 +35,13 @@ export function temporalRoutes(deps) {
   async function visibleRuns(user){
     const entries=await deps.listRuns(user.id);
     const supMap=deps.supervisorStatusMap?.(user.id)??null;
+    const defMap=typeof deps.store.getMap==="function"?deps.store.getMap(user.id,{deleted:true}):null;
     const visible=[];
     for (const entry of entries) {
+      if (visible.length>=200) break;
       try {
-        const record=deps.store.get(user.id,entry.definitionId,{deleted:true}); // BUG-264 п.6: history of a deleted pipe stays
+        const record=defMap?defMap.get(entry.definitionId):deps.store.get(user.id,entry.definitionId,{deleted:true}); // BUG-264 п.6 + BUG-352
+        if (!record) continue;
         const version=record.versions.find(v=>v.version===entry.version);
         if (!version) continue;
         access(user,version.definition,{engines:true});
@@ -50,7 +53,7 @@ export function temporalRoutes(deps) {
         if (!(error instanceof DefinitionError && [403,404].includes(error.status))) throw error;
       }
     }
-    return visible.slice(0,200);
+    return visible;
   }
   async function withSummaries(runs){
     const r=reader();

@@ -14,7 +14,7 @@ import {
   setNotice,
 } from "./state.js";
 import { dropDialog, pushDialog } from "./dialogs.js";
-import { isChildOfActive, patchChildFeed } from "./childfeeds.js";
+import { activeAgentRuns, ensureChildFeed, isChildOfActive, patchChildFeed } from "./childfeeds.js";
 import { applyPlan, clearPlanOnUserMessage, forgetPlan } from "./plan.js";
 import { chatGone } from "./pins.js";
 import { onSecurityEvent } from "../security-client.js";
@@ -274,7 +274,12 @@ function reduce(evt) {
       const bgAgents = st !== "idle" && typeof p.status === "object" && p.status?.bg === true;
       patchActive(p.sessionID, (act) => ({ ...act, bgAgents, status: st === "idle" ? "idle" : act.status === "stopping" ? "stopping" : "busy" }));
       // The turn ended: a held follow-up (ISSUE-002) starts the next one.
-      if (st === "idle") releaseHeld(p.sessionID, { idle: true });
+      if (st === "idle") {
+        releaseHeld(p.sessionID, { idle: true });
+        if (p.sessionID && isChildOfActive(p.sessionID) && activeAgentRuns.value.some((r) => r.childId === p.sessionID)) {
+          ensureChildFeed(p.sessionID, { force: true });
+        }
+      }
       return;
     }
     case "session.idle": {
@@ -294,6 +299,9 @@ function reduce(evt) {
       // feed missed (dead stream, reload or resync mid-turn) is healed by
       // the stored answer instead of waiting for a manual page reload.
       else if (before) scheduleHeal(p.sessionID);
+      if (p.sessionID && isChildOfActive(p.sessionID) && activeAgentRuns.value.some((r) => r.childId === p.sessionID)) {
+        ensureChildFeed(p.sessionID, { force: true });
+      }
       // A finished session cannot have live permission/question requests.
       dialogs.value = dialogs.value.filter((d) => d.sessionID !== p.sessionID);
       releaseHeld(p.sessionID, { idle: true });

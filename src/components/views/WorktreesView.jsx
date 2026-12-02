@@ -2,11 +2,13 @@
 // кадры T-15, P-4, D-5): все копии репозитория — чат/запуск, ветка, изменено,
 // размер, состояние, пересечения; «Ветки без чата»; настройки слияния и тестов.
 import { useEffect, useState } from "preact/hooks";
+import { api } from "../../lib/api.js";
 import { navigate } from "../../lib/router.js";
 import { hashDirectory } from "../../lib/git-client.js";
-import { setNotice } from "../../lib/store.js";
+import { me, setNotice } from "../../lib/store.js";
 import { t } from "../../lib/i18n.js";
 import { aheadLine, filesWord, fmtBytes, shortBranch, wtApi, wtTick } from "../../lib/worktree-client.js";
+import ProjectPicker from "../ProjectPicker.jsx";
 import { BranchIcon } from "../chat/Worktree.jsx";
 import { Modal } from "./HomeView.jsx";
 import "../worktree.css";
@@ -29,6 +31,7 @@ export default function WorktreesView() {
   const [testCmd, setTestCmd] = useState("");
   const [confirmBranch, setConfirmBranch] = useState(null);
   const [deletingBranch, setDeletingBranch] = useState(false);
+  const [wsProjects, setWsProjects] = useState([]);
   const load = async () => {
     try {
       const r = await wtApi.ofRepo(dir);
@@ -42,6 +45,12 @@ export default function WorktreesView() {
   };
   useEffect(() => {
     if (dir) void load();
+    else {
+      api.workspaces().then(
+        (r) => setWsProjects(Array.isArray(r?.projects) ? r.projects : []),
+        () => setWsProjects([]),
+      );
+    }
     wtApi.settings().then(setSettings).catch(() => {});
   }, [dir, wtTick.value]);
   const name = data?.name ?? (dir ? dir.split(/[\\/]/).filter(Boolean).pop() : "");
@@ -77,7 +86,21 @@ export default function WorktreesView() {
         </div>
       </header>
       <div class="wt-list">
-        {!dir ? <p class="wt-muted wt-full">{t("worktree.view.noProject")}</p> : null}
+        {!dir ? (
+          <div class="wt-card wt-full wt-empty-card">
+            <p class="wt-muted">{t("worktree.view.pickProject")}</p>
+            <ProjectPicker
+              projects={wsProjects}
+              value=""
+              placeholder={t("git.empty.pickPlaceholder")}
+              showPath={me.value?.role === "admin"}
+              onChange={(d) => d && navigate(`/worktrees?directory=${encodeURIComponent(d)}`)}
+            />
+            <div class="wt-card-actions" style="margin-top:10px">
+              <button type="button" class="btn" onClick={() => navigate("/")}>{t("worktree.view.goChats")}</button>
+            </div>
+          </div>
+        ) : null}
         {error ? <p class="wt-bad wt-full" role="alert"><span aria-hidden="true">✕</span> {error}</p> : null}
         {data && data.repo === false ? <p class="wt-muted wt-full">{t("worktree.view.notGit")}</p> : null}
         {data?.items?.length === 0 ? <p class="wt-muted wt-full">{t("worktree.view.empty")}</p> : null}

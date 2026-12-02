@@ -1224,7 +1224,7 @@ export default function SettingsView({ section = null, sub = null } = {}) {
     users: "",
     github: githubConn.value == null ? "" : githubConn.value.connected ? (githubConn.value.status === "ok" ? githubConn.value.login : t("settings.github.disconnected")) : t("settings.github.notConnected"),
     security: isAdmin && securityPendingRequestsCount.value > 0 ? t("settings.security.requestsBadge", { n: securityPendingRequestsCount.value }) : "",
-    about: appVersionLabel(VERSION, about.value?.version ?? null),
+    about: about.value?.version && about.value.version !== VERSION ? `${VERSION} (${about.value.version})` : VERSION,
   };
 
   const list = sectionsFor({ admin: isAdmin, voice });
@@ -1255,7 +1255,7 @@ export default function SettingsView({ section = null, sub = null } = {}) {
                 const row = (
                   <NavRow key={x.id} href={"#/settings/" + x.id} title={x.title} value={null} active={cur?.section === x.id}
                     icon={<SetIcon name={x.id} />}
-                    side={values[x.id] ? <span class="set-row-value" title={values[x.id]}>{values[x.id]}</span> : null} />
+                    side={values[x.id] ? <span class="set-row-value" title={x.id === "about" ? appVersionLabel(VERSION, about.value?.version ?? null) : values[x.id]}>{values[x.id]}</span> : null} />
                 );
                 if (x.id !== "prompt") return row;
                 // FEAT-03.19 (П32.У5): a plain switch stays IN the row.
@@ -1281,7 +1281,7 @@ export default function SettingsView({ section = null, sub = null } = {}) {
                 <li class="card">
                   <div class="set-row">
                     <div class="set-main">
-                      <div class="row-title">{t("settings.signOut")}</div>
+                      <div class="row-title">{t("settings.about.session")}</div>
                       <div class="set-value">{me.value?.name ?? "—"}</div>
                     </div>
                     <button
@@ -1317,25 +1317,7 @@ export default function SettingsView({ section = null, sub = null } = {}) {
       : id === "voice" ? (voiceInfo.value == null ? <Skeleton label={t("settings.voice.loading")} /> : <ul class="card-list"><VoiceSettings /></ul>)
       : id === "appearance" ? <AppearanceSection theme={theme} setTheme={setTheme} />
       : id === "language" ? <LanguageSection />
-      : id === "notifications" ? (
-        <ul class="card-list">
-          <NotificationsRow />
-          <PushKindsRow />
-          {isAdmin && (
-            <li class="card" data-feat="FEAT-21.3">
-              <div class="set-row">
-                <div class="set-main">
-                  <div class="row-title">{t("settings.section.telegram")}</div>
-                  <div class="set-hint">{t("settings.notif.telegramHint")}</div>
-                </div>
-                <button class="access-btn" type="button" onClick={() => navigate("/settings/telegram")}>
-                  {t("settings.notif.configure")}
-                </button>
-              </div>
-            </li>
-          )}
-        </ul>
-      )
+      : id === "notifications" ? <NotificationsSection isAdmin={isAdmin} />
       : id === "phone" ? <PhoneSection />
       : id === "acp" ? <AcpCatalog />
       : id === "mcp" ? <McpSection />
@@ -1416,3 +1398,28 @@ export default function SettingsView({ section = null, sub = null } = {}) {
     </div>
   );
 }
+
+function NotificationsSection({ isAdmin }) {
+  const [pushState, setPushState] = useState(null);
+  const masterOn = pushState == null || pushState === "loading" || pushState === "on";
+  return (
+    <ul class="card-list">
+      <NotificationsRow onStateChange={setPushState} />
+      <PushKindsRow masterOn={masterOn} />
+      {isAdmin && (
+        <li class="card" data-feat="FEAT-21.3">
+          <div class="set-row">
+            <div class="set-main">
+              <div class="row-title">{t("settings.section.telegram")}</div>
+              <div class="set-hint">{t("settings.notif.telegramHint")}</div>
+            </div>
+            <button class="access-btn" type="button" onClick={() => navigate("/settings/telegram")}>
+              {t("settings.notif.configure")}
+            </button>
+          </div>
+        </li>
+      )}
+    </ul>
+  );
+}
+

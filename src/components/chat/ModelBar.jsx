@@ -77,20 +77,20 @@ export default function ModelBar({ sessionId, hasMessages = false, messages = nu
     <div class="model-bar">
       {/* BUG-105: обе пилюли — одной строкой (на 402 px имя режется многоточием). */}
       <div class="model-pills">
-        <button class="model-pill" type="button" onClick={() => setSheet("model")}
+        <button class="model-pill is-model" type="button" onClick={() => setSheet("model")}
           aria-label={t("modelBar.modelLabel", { name, engine: claude ? "Claude" : codex ? "Codex" : gemini ? "Gemini" : acp ? "ACP" : "opencode" })}>
           <span class={"engine-dot" + (claude ? " is-claude" : codex ? " is-codex" : acp ? " is-acp" : "")} aria-hidden="true" />
           <span class="pill-label">{name}</span>
           <span class="pill-chev"><Glyph name="chevron" size={14} /></span>
         </button>
         {(claude || codex || acp) ? (claudeAgentPill && (
-          <button class="model-pill" type="button" aria-haspopup="dialog" onClick={() => setSheet("claude-agent")}
+          <button class="model-pill is-agent" type="button" aria-haspopup="dialog" onClick={() => setSheet("claude-agent")}
             aria-label={b.agent ? t("modelBar.claudeAgentLabel", { engine: roleEngine, name: agentLabel }) : t("modelBar.claudeAgentNone", { engine: roleEngine })}>
             <span class="pill-label">{agentLabel}</span>
             <span class="pill-chev"><Glyph name="chevron" size={14} /></span>
           </button>
         )) : (
-          <button class="model-pill" type="button" onClick={() => setSheet("agent")}
+          <button class="model-pill is-agent" type="button" onClick={() => setSheet("agent")}
             aria-label={t("modelBar.agentLabel", { name: b.agent ?? t("modelBar.agentDefault") })}>
             <span class="pill-label">{b.agent ?? t("modelBar.agentPill")}</span>
             <span class="pill-chev"><Glyph name="chevron" size={14} /></span>

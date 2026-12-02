@@ -100,6 +100,14 @@ export function onBrowserOnline() {
   stream?.reconnectNow?.();
 }
 
+// BUG-366: возврат во вкладку (телефон проснулся) — сразу сверяем /api/status
+// и ленты фоновых субагентов, не дожидаясь обрыва SSE.
+export function onVisibilityChange() {
+  if (globalThis.document?.visibilityState !== "visible") return;
+  if (globalThis.navigator?.onLine === false) return;
+  return pollBusy({ reconcileForce: true });
+}
+
 export function installEventStream() {
   // No-op outside browsers (node has no EventSource): node consumers drive
   // handleEvent directly.
@@ -109,6 +117,7 @@ export function installEventStream() {
     windowHooks = true;
     globalThis.addEventListener("offline", markOffline);
     globalThis.addEventListener("online", onBrowserOnline);
+    globalThis.document?.addEventListener?.("visibilitychange", onVisibilityChange);
   }
 }
 

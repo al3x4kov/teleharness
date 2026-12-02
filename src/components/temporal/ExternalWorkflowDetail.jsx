@@ -402,7 +402,20 @@ export default function ExternalWorkflowDetail({ workflowId }) {
               <p class="t-muted t-small">{t("temporal.ext.noEvents")}</p>
             ) : (
               <ol class="t-ext-events">
-                {events.map((ev) => (
+                {events.map((ev) => {
+                  const m = ev.summaryMeta;
+                  const evSummary = !m ? (ev.summary || "")
+                    : m.kind === "started" ? [m.workflowType, m.queue ? t("temporal.ext.ev.queue", { queue: m.queue }) : ""].filter(Boolean).join(" · ")
+                    : m.kind === "activityScheduled" ? [m.name, m.activityId ? `#${m.activityId}` : ""].filter(Boolean).join(" ")
+                    : m.kind === "activityFailed" ? (m.message || t("temporal.ext.ev.activityFailed"))
+                    : m.kind === "signaled" ? (m.name ? t("temporal.ext.ev.signal", { name: m.name }) : t("temporal.ext.ev.signalGeneric"))
+                    : m.kind === "wfFailed" ? (m.message || t("temporal.ext.ev.wfFailed"))
+                    : m.kind === "terminated" ? (m.reason || t("temporal.ext.ev.terminated"))
+                    : m.kind === "canceled" ? t("temporal.ext.ev.canceled")
+                    : m.kind === "timer" ? (m.duration ? t("temporal.ext.ev.timer", { duration: m.duration }) : t("temporal.ext.ev.timerGeneric"))
+                    : m.kind === "wfTaskDone" ? (m.identity ? t("temporal.ext.ev.worker", { identity: m.identity }) : t("temporal.ext.ev.wfTaskDone"))
+                    : (ev.summary || "");
+                  return (
                   <li key={ev.eventId} class={"t-ext-ev" + (ev.resettable ? " t-ext-ev-reset" : "")}>
                     <span class="t-ext-evid t-mono">#{ev.eventId}</span>
                     <div class="t-ext-evbody">
@@ -415,11 +428,12 @@ export default function ExternalWorkflowDetail({ workflowId }) {
                         )}
                       </div>
                       <div class="t-meta">
-                        {when(ev.eventTime, now)}{ev.summary ? ` · ${ev.summary}` : ""}
+                        {when(ev.eventTime, now)}{evSummary ? ` · ${evSummary}` : ""}
                       </div>
                     </div>
                   </li>
-                ))}
+                  );
+                })}
               </ol>
             )}
           </section>

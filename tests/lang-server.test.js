@@ -53,9 +53,9 @@ test("unauthenticated GET/PUT /api/me/lang returns 401", async () => {
   assert.equal((await api("/teleharness/api/me/lang", { method: "PUT", body: { lang: "en" }, token: null })).status, 401);
 });
 
-test("default lang is ru in /auth/me and /me/lang; PUT updates per-user cleanly for admin and tenant", async () => {
+test("default lang is en in /auth/me and /me/lang; PUT updates per-user cleanly for admin and tenant", async () => {
   const meAdmin0 = await (await api("/teleharness/api/auth/me")).json();
-  assert.equal(meAdmin0.user.lang, "ru");
+  assert.equal(meAdmin0.user.lang, "en");
 
   const r1 = await api("/teleharness/api/me/lang", { method: "PUT", body: { lang: "ja" } });
   assert.equal(r1.status, 200);
@@ -64,9 +64,9 @@ test("default lang is ru in /auth/me and /me/lang; PUT updates per-user cleanly 
   const meAdmin1 = await (await api("/teleharness/api/auth/me")).json();
   assert.equal(meAdmin1.user.lang, "ja");
 
-  // Tenant stays isolated at ru, then sets ar
+  // Tenant stays isolated at en, then sets ar
   const meTenant0 = await (await api("/teleharness/api/auth/me", { token: tenant.token })).json();
-  assert.equal(meTenant0.user.lang, "ru");
+  assert.equal(meTenant0.user.lang, "en");
 
   const rt = await api("/teleharness/api/me/lang", { method: "PUT", body: { lang: "ar" }, token: tenant.token });
   assert.equal(rt.status, 200);

@@ -144,6 +144,12 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
     });
   };
 
+  const isNetworkErr = (err) => {
+    if (!err || err.status || err.body) return false;
+    const m = String(err.message || "");
+    return err.name === "TypeError" || /failed to fetch|networkerror|load failed|fetch/i.test(m);
+  };
+
   const createSession = async (directory = "") => {
     const grid = estimateGrid(canvasRef.current, fontSize);
     try {
@@ -176,8 +182,18 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
           text: err?.body?.error || t("term.cwdNotFound"),
           action: fb ? { label: t("term.openHome"), run: () => createSession(fb) } : null,
         });
+      } else if (isNetworkErr(err)) {
+        setBanner({
+          tone: "error",
+          text: t("term.offline"),
+          action: { label: t("common.retry"), run: () => createSession(directory) },
+        });
       } else {
-        setBanner({ tone: "error", text: err?.body?.error || err?.message || t("term.openFailed") });
+        setBanner({
+          tone: "error",
+          text: err?.body?.error || err?.message || t("term.openFailed"),
+          action: { label: t("common.retry"), run: () => createSession(directory) },
+        });
       }
       return null;
     }
@@ -202,50 +218,62 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
     if (wsProjects === null) void loadWorkspaces(false);
   };
 
+  const bootTerminal = async (isCancelled = () => false) => {
+    setLoading(true);
+    try {
+      const data = await api.terminalSessions();
+      if (isCancelled()) return;
+      if (data?.enabled === false) {
+        setDisabledInfo({ reason: data.reason || "terminal_disabled", message: data.message || t("term.disabledServer") });
+        setLoading(false);
+        return;
+      }
+      setDisabledInfo(null);
+      setMaxSessions(data?.maxSessions || 4);
+      setDefaultDir(data?.defaultDir || "");
+      const list = Array.isArray(data?.sessions) ? data.sessions : [];
+      setSessions(list);
+
+      if (requestedDir) {
+        const existing = list.find((s) => s.alive && s.cwd === requestedDir);
+        if (existing) {
+          setActiveId(existing.id);
+        } else {
+          await createSession(requestedDir);
+        }
+      } else if (list.length > 0) {
+        const aliveFirst = list.find((s) => s.alive) || list[0];
+        setActiveId(aliveFirst.id);
+      } else {
+        await createSession(data?.defaultDir || "");
+      }
+    } catch (err) {
+      if (isCancelled()) return;
+      if (err?.status === 503) {
+        setDisabledInfo({ reason: "terminal_disabled", message: err?.body?.error || t("term.disabledServer") });
+      } else if (isNetworkErr(err)) {
+        setBanner({
+          tone: "error",
+          text: t("term.offline"),
+          action: { label: t("common.retry"), run: () => bootTerminal() },
+        });
+      } else {
+        setBanner({
+          tone: "error",
+          text: err?.body?.error || t("term.loadFailed"),
+          action: { label: t("common.retry"), run: () => bootTerminal() },
+        });
+      }
+    } finally {
+      if (!isCancelled()) setLoading(false);
+    }
+  };
+
   // Boot: load existing sessions & auto-open requested directory or first session
   useEffect(() => {
     if (!isAdmin) return undefined;
     let cancelled = false;
-    (async () => {
-      setLoading(true);
-      try {
-        const data = await api.terminalSessions();
-        if (cancelled) return;
-        if (data?.enabled === false) {
-          setDisabledInfo({ reason: data.reason || "terminal_disabled", message: data.message || t("term.disabledServer") });
-          setLoading(false);
-          return;
-        }
-        setDisabledInfo(null);
-        setMaxSessions(data?.maxSessions || 4);
-        setDefaultDir(data?.defaultDir || "");
-        const list = Array.isArray(data?.sessions) ? data.sessions : [];
-        setSessions(list);
-
-        if (requestedDir) {
-          const existing = list.find((s) => s.alive && s.cwd === requestedDir);
-          if (existing) {
-            setActiveId(existing.id);
-          } else {
-            await createSession(requestedDir);
-          }
-        } else if (list.length > 0) {
-          const aliveFirst = list.find((s) => s.alive) || list[0];
-          setActiveId(aliveFirst.id);
-        } else {
-          await createSession(data?.defaultDir || "");
-        }
-      } catch (err) {
-        if (cancelled) return;
-        if (err?.status === 503) {
-          setDisabledInfo({ reason: "terminal_disabled", message: err?.body?.error || t("term.disabledServer") });
-        } else {
-          setBanner({ tone: "error", text: err?.body?.error || t("term.loadFailed") });
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
+    void bootTerminal(() => cancelled);
     return () => {
       cancelled = true;
     };

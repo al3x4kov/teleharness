@@ -1881,6 +1881,14 @@
 .model-pill.is-static:hover { border-color: var(--border); }
 .pill-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pill-chev { color: var(--text-3); flex-shrink: 0; transform: rotate(90deg); }
+@media (max-width: 480px) {
+  .model-pills { flex-wrap: nowrap; gap: 5px; }
+  .model-pill,
+  .perm-pill { padding: 0 8px; gap: 5px; font-size: 12px; }
+  .model-pill.is-agent { flex: 1 1 92px; min-width: 82px; }
+  .model-pill.is-model { flex: 1 2 100px; min-width: 84px; }
+  .perm-pill { flex: 0 1 auto; max-width: 118px; }
+}
 .engine-dot {
   width: 7px;
   height: 7px;
@@ -2839,3 +2847,9 @@
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* Dim dependent push kind toggles when device notifications are off */
+.is-push-dimmed .set-row + .set-row { opacity: 0.55; }
+.is-push-dimmed .pk-summary { opacity: 0.65; }
+.pk-master-off { color: var(--warning); font-weight: 500; margin-top: 4px; }
+
