@@ -112,22 +112,22 @@ Everything needed to run spec-driven workflows, manage tools, operate a self-hos
 
 ## Multi-Repo Coding Workspaces, Dev Services Radar, Skill & MCP Firewall & 11 Languages (RTL)
 
-Designed for polyglot multi-repo teams, Rust/systems workflows, supply-chain hardening, and global teams:
+Designed for polyglot multi-repo teams across multiple languages and stacks, supply-chain hardening, and global teams:
 
-- **Multi-Repo Workspace Registry (`#/settings/workspaces`)** — auto-discover Git and OpenSpec repositories under configured workspace roots with stack hints (Rust/Cargo, Node, Python, Go, Docker), disambiguate duplicate folder names (`billing / api` vs `payments / api`), pin favorites per user, and switch branches across repos from a unified searchable `ProjectPicker`.
-- **Dev Services & Rust Debugger Radar (`#/settings/dev-services`)** — admin-only radar detecting listening dev servers, Docker containers, Rust `target/debug` binaries, `tokio-console`, LLDB/GDB, Node Inspector, and `.teleharness/services.json` manifests, with one-click copyable SSH tunnels, IDE attach snippets, and agent-injectable runtime context.
+- **Multi-Repo Workspace Registry (`#/settings/workspaces`)** — auto-discover Git and OpenSpec repositories under configured workspace roots with automatic stack detection across multiple languages (TypeScript/Node, Python, Go, Rust, Java, Docker, and more), disambiguate duplicate folder names (`billing / api` vs `payments / api`), pin favorites per user, and switch branches across repos from a unified searchable `ProjectPicker`.
+- **Dev Services & Debugger Radar (`#/settings/dev-services`)** — admin-only radar detecting listening dev servers, Docker containers, language debuggers and inspectors (Node Inspector, Python, Go, LLDB/GDB, and custom stack tools), and `.teleharness/services.json` manifests, with one-click copyable SSH tunnels, IDE attach snippets, and agent-injectable runtime context.
 - **Skill & MCP Security Firewall (`#/settings/security` → Skills & MCP)** — 16-rule static threat scanner (Unicode BiDi/Tags/zero-width smuggling, prompt-injection overrides, `curl|sh` & base64 remote exec, secret harvesting, insecure MCP transports), atomic `0600` SHA-256 lockfile rug-pull drift detection, fail-closed MCP sync gate, and **External Trigger Taint Mode** requiring human approval before `command` or `pull_request` pipeline steps run on external GitHub triggers.
 - **11 UI Languages + Full Arabic RTL (`#/settings/language`)** — English by default across all fresh sessions, plus Russian, Simplified Chinese, Japanese, Korean, German, French, Spanish, Portuguese, Hindi, and Arabic (`dir="rtl"` with mirrored chrome and strictly LTR code/diffs/terminal), synced per user across devices.
 
 <p align="center">
-  <img src="screenshots/desktop-light-workspaces.png" alt="Multi-Repo Workspace Registry showing discovered Rust, Go, Node, Python and Docker repositories" width="820">
+  <img src="screenshots/desktop-light-workspaces.png" alt="Multi-Repo Workspace Registry showing auto-discovered polyglot repositories across multiple languages and stacks" width="820">
 </p>
-<p align="center"><sub>Multi-Repo Workspace Registry: auto-discovered Git/OpenSpec repositories with stack hints, parent disambiguation and server-side roots.</sub></p>
+<p align="center"><sub>Multi-Repo Workspace Registry: auto-discovered Git/OpenSpec repositories across multiple languages with stack hints, parent disambiguation and server-side roots.</sub></p>
 
 <p align="center">
-  <img src="screenshots/desktop-light-dev-services.png" alt="Dev Services and Rust Debugger Radar showing listening ports, tokio-console, Docker containers and SSH tunnels" width="820">
+  <img src="screenshots/desktop-light-dev-services.png" alt="Dev Services and Debugger Radar showing listening ports, debuggers, Docker containers and SSH tunnels" width="820">
 </p>
-<p align="center"><sub>Dev Services &amp; Debugger Radar: listening servers, Rust/tokio-console targets, Docker containers, one-click SSH tunnels and IDE attach snippets.</sub></p>
+<p align="center"><sub>Dev Services &amp; Debugger Radar: listening servers, multi-language debugger targets, Docker containers, one-click SSH tunnels and IDE attach snippets.</sub></p>
 
 <p align="center">
   <img src="screenshots/desktop-light-firewall.png" alt="Skill and MCP Security Firewall showing static threat scan findings, SHA-256 lockfile drift and Taint Mode toggle" width="820">
