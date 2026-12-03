@@ -43,7 +43,14 @@ function createTriggerApi({ usesClaude = () => false } = {}) {
     );
     return { status: res.status, body: res.body };
   };
-  return { store, call, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
+  return {
+    store,
+    call,
+    cleanup: () => {
+      try { store.close(); } catch {}
+      rmSync(dir, { recursive: true, force: true });
+    },
+  };
 }
 
 test("BUG-401: PATCH /temporal/triggers/:id rejects non-boolean enabled with 400 before Claude check and store update", async () => {

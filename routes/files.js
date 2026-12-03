@@ -6,6 +6,7 @@
 //         workspaceFileExists, turnFiles, parseWindows, errLog,
 //         dirProblem, driveProblem, dirProblemText, dirAllowed }
 import { statSync } from "node:fs";
+import path from "node:path";
 import { canonicalDir, checkDirProblem } from "../lib/workspace-registry.js";
 
 export function fileRoutes(deps) {
@@ -138,7 +139,27 @@ export function fileRoutes(deps) {
             });
           }
         } catch (err) {
-          if (err?.code === "ENOTDIR") {
+          let notDir = err?.code === "ENOTDIR";
+          if (!notDir && err?.code === "ENOENT") {
+            let cur = path.dirname(dir);
+            for (let i = 0; i < 64 && cur && cur !== path.dirname(cur); i++) {
+              try {
+                if (!statSync(cur).isDirectory()) {
+                  notDir = true;
+                  break;
+                }
+                break;
+              } catch (e2) {
+                if (e2?.code === "ENOTDIR") {
+                  notDir = true;
+                  break;
+                }
+                if (e2?.code !== "ENOENT") break;
+                cur = path.dirname(cur);
+              }
+            }
+          }
+          if (notDir) {
             return sendJson(res, 400, {
               ok: false,
               exists: false,

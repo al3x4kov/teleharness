@@ -640,7 +640,7 @@ test("BUG-411: push агента с <agents@teleharness.local> и refs/heads/tel
       }),
       "agent_loop",
     );
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally { store.close(); rmSync(dir, { recursive: true, force: true }); }
 });
 
 

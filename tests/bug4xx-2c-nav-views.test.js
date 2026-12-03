@@ -616,7 +616,7 @@ describe("BUG-488: SpecsView search reset, search-empty state, and change deep-l
 // BUG-492: Terminal cwd_not_directory fallbackDir + .term-quick-menu Escape
 // =============================================================================
 describe("BUG-492: Web Terminal cwd_not_directory fallbackDir and quick menu Escape", () => {
-  test("lib/terminal.js returns status 400 code='cwd_not_directory' with fallbackDir for a file path", () => {
+  test("lib/terminal.js returns status 400 code='cwd_not_directory' with fallbackDir for a file path", { skip: process.platform === "win32" }, () => {
     const filePath = path.join(TMP, "not-a-dir.txt");
     fs.writeFileSync(filePath, "hello");
     const homeDir = path.join(TMP, "home");

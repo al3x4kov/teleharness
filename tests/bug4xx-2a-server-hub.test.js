@@ -41,7 +41,9 @@ import { waitFor } from "./helpers/wait.mjs";
 const PWD = "oc2-secret";
 const cleanups = [];
 after(async () => {
-  for (const fn of cleanups.splice(0)) await fn();
+  for (const fn of cleanups.splice(0).reverse()) {
+    try { await fn(); } catch {}
+  }
 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

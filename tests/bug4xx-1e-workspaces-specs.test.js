@@ -240,7 +240,8 @@ describe("BUG-436, BUG-437, BUG-438, BUG-467, BUG-486: WorkspaceRegistry, routes
   fs.symlinkSync(regDir, symRoot);
 
   const etcLink = path.join(TMP, "etc-link-437");
-  fs.symlinkSync("/etc", etcLink);
+  const sysTarget = process.platform === "win32" ? (process.env.SystemRoot || "C:\\Windows") : "/etc";
+  fs.symlinkSync(sysTarget, etcLink, process.platform === "win32" ? "junction" : "dir");
 
   const plainFile = path.join(TMP, "plain-file-438.txt");
   fs.writeFileSync(plainFile, "not a directory");
