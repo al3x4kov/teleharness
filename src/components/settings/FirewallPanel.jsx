@@ -3,7 +3,7 @@
 // просмотр находок статического сканера с санированными сниппетами и inline-подтверждение critical.
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { api } from "../../lib/api.js";
-import { t } from "../../lib/i18n.js";
+import { t, hasKey } from "../../lib/i18n.js";
 
 function shortSha(sha) {
   if (!sha) return "—";
@@ -480,6 +480,10 @@ export default function FirewallPanel({ onStateChange = null }) {
                         <ul class="fw-findings-list" data-testid="fw-findings-list">
                           {findings.map((f, idx) => {
                             const frm = riskMeta(f.severity);
+                            // BUG-462: сообщение находки локализуется по коду правила
+                            // (firewall.finding.<code>), серверный message — фолбэк.
+                            const msgKey = `firewall.finding.${f.code || f.ruleId}`;
+                            const msg = hasKey(msgKey) ? t(msgKey, f.params || {}) : f.message;
                             return (
                               <li key={`${f.ruleId}-${idx}`} class="fw-finding">
                                 <div class="fw-finding-head">
@@ -493,7 +497,7 @@ export default function FirewallPanel({ onStateChange = null }) {
                                     </span>
                                   )}
                                 </div>
-                                {f.message && <div class="fw-finding-msg">{f.message}</div>}
+                                {msg && <div class="fw-finding-msg">{msg}</div>}
                                 {f.snippet && <pre class="fw-snippet">{f.snippet}</pre>}
                               </li>
                             );

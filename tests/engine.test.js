@@ -3,6 +3,9 @@
 // modelName, bindingLine (BUG-11.1 / BUG-11.2).
 // Run: node --test tests/engine.test.js
 import { test } from "node:test";
+import { setLang as __pinSetLang } from "../src/lib/i18n.js";
+// BUG-412: пин языка до выполнения тестов — ожидания в этом файле рассчитаны на RU-строки.
+await __pinSetLang("ru", { persist: false, sync: false });
 import assert from "node:assert/strict";
 import {
   CLAUDE_PROVIDER,

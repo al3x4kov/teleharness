@@ -65,7 +65,9 @@ test("regenerate восстанавливает revert, если повторн�
   const revObj = { messageID: "u1" };
   installFetch([
     { method: "POST", path: `/teleharness/api/session/${SID}/revert`, reply: () => ({ id: SID, revert: revObj }) },
-    { method: "POST", path: `/teleharness/api/session/${SID}/prompt_async`, reply: () => ({ status: 500, body: { error: "boom" } }) },
+    // BUG-474 (a19-05): api.prompt шлёт POST /prompt, а не /prompt_async —
+    // прежний мок никогда не срабатывал и regenerate падал на несмокированном 404.
+    { method: "POST", path: `/teleharness/api/session/${SID}/prompt`, reply: () => ({ status: 500, body: { error: "boom" } }) },
   ]);
   ui.store.sessions.value = [
     { id: SID, title: "R", teleharness: { engine: "opencode", model: { providerID: "zai-coding-plan", modelID: "glm-5.3" } } },

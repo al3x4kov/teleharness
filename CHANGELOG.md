@@ -6,6 +6,20 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.24.8] — 2026-12-03
+
+Major portal performance overhaul (~89% smaller initial JS bundle, ~8.4× smaller heavy chat history payloads, fast SWR HomeView) plus 100 reliability, localization, accessibility, and RTL fixes across server, hub, Temporal, GitHub, Review, Workspaces, and UI (`v2.24.5`–`v2.24.8`).
+
+### Performance
+- **ESM code-splitting & lazy loading (`build.mjs`, `public/index.html`, `site/demo/index.html`, `scripts/build-pages.mjs`, `lib/static.js`, `src/main.jsx`, `src/components/AppShell.jsx`, `src/lib/hljs-loader.js`, `src/lib/i18n/ru-boot.js`).** Switched frontend bundling from monolithic IIFE (`~2.29 MB` raw / `~476 KB` Brotli) to ESM splitting (`app.js` `~196 KB` raw / `~52 KB` Brotli, **−89%**) with content-hashed `/chunks/*` served with `Cache-Control: public, max-age=31536000, immutable`. Lazy-loaded `highlight.js` grammars, 12 secondary views, desktop `RightPanel`, and non-English locale dictionaries (with pre-paint `<link rel="preload">` for the stored language) while keeping a single cascade-ordered `app.css`.
+- **Fast heavy chat history (`lib/message-compact.js`, `server.js`, `src/lib/api.js`, `src/lib/store/session.js`, `src/components/chat/{MessageList,ToolCard}.jsx`).** Added server-side `?compact=1` truncation of large completed tool outputs (`> 4 KB`) and inputs (`> 2 KB`), lowered initial history page size to `30` messages (with full on-demand expansion via `GET /api/session/:id/message`), added an in-memory 8-chat LRU cache for instant switching, and deferred `ToolCard` body mounting until opened (**−96%** mounted tool bodies in long threads; heavy session payloads cut up to **8.4×**).
+- **Fast HomeView & SWR session cache (`server.js`, `src/lib/store/catalog.js`, `src/components/views/HomeView.jsx`).** Stripped unused `permissions` arrays from `GET /api/session` (**−38%** payload) and added weak `ETag` + `304 Not Modified` revalidation, prioritized `/api/session` in `init()`, added per-user `sessionStorage` stale-while-revalidate caching, and windowed `HomeView` rendering (`HOME_PAGE = 40` with incremental *"Show more"*).
+
+### Fixed
+- **Server, Hub, HTTP compression & search (`server.js`, `lib/hub.js`, `lib/http-compress.js`, `lib/attach.js`, `lib/session-search.js`).** Fixed `abort` queue cleanup to prevent ghost follow-up turns; fixed Brotli/gzip streaming backpressure and zip drain deadlocks (`quality=4` for fast dynamic compression); switched `teleharnessInternal` SSE filtering to structural JSON inspection and cleaned `#sessionDir` on deletion/resync; excluded internal Temporal step chats (including Claude title overlays) and subagent sessions from `/api/session/search`; added strict JSON/title validation (`400`) and safe filename length caps.
+- **Temporal, GitHub, Review, Workspaces & Costs (`lib/temporal/*`, `routes/temporal*.js`, `lib/github/*`, `lib/review.js`, `lib/workspace-registry.js`, `lib/cost/report.js`).** Hardened Temporal trigger spec validation, external workflow error formatting, and GitHub webhook/poller pagination & ETag handling; fixed diff snapshots on staged `git mv`; added symlink alias tracking and `~` home expansion in Workspace Registry & Cost reports; fixed iOS PWA `apple-touch-icon.png` (`180×180`) and `black-translucent` status bar.
+- **11-language i18n, WCAG accessibility & Arabic RTL (`src/lib/i18n/locales/*.json`, `src/app.css`, `src/components/*`).** Eliminated remaining Russian leaks in non-RU locales (cached selftest probes, audit journal entries, GitHub `eventRef`, review statuses); improved WCAG contrast, `44px` touch targets, and `16px` mobile inputs; refined Arabic RTL drawer spacing with open `RightPanel` and LTR BiDi isolation for paths, diffs, and currency values.
+
 ## [2.24.4] — 2026-12-03
 
 Security hardening resolving all 7 open CodeQL alerts across filesystem access, i18n/preloader caches, and landing-page inspector asset selection.

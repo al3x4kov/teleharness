@@ -15,7 +15,7 @@ import {
   refreshBoard, scheduleBoardRefresh, SECTION, serverNow, snooze, startBoard, timeShort, timeText,
 } from "../../lib/attention.js";
 import { connection, createAndOpen, explainApiError, init, pins, saveDraft, setNotice, togglePin } from "../../lib/store.js";
-import { navigate } from "../../lib/router.js";
+import { navigate, useRoute } from "../../lib/router.js";
 import { dictTick, lang, t } from "../../lib/i18n.js";
 import { MenuButton, PinIcon } from "../Menu.jsx";
 import { useModalFocus } from "../Pickers.jsx";
@@ -70,10 +70,11 @@ function ItemMenu({ it, offline, onClose, onStop }) {
   useEffect(() => {
     const away = (e) => !ref.current?.contains(e.target) && onClose();
     const k = (e) => e.key === "Escape" && onClose();
-    setTimeout(() => document.addEventListener("click", away), 0);
+    const tid = setTimeout(() => document.addEventListener("click", away), 0);
     document.addEventListener("keydown", k);
     ref.current?.querySelector("button, a")?.focus();
     return () => {
+      clearTimeout(tid);
       document.removeEventListener("click", away);
       document.removeEventListener("keydown", k);
     };
@@ -121,7 +122,9 @@ function Item({ it, now, offline, admin, busyKey, onAnswer, onStop, selected = f
   const perm = it.state === "needs" && it.reason === "permission" && it.permission;
   const sending = busyKey === it.key;
   const sid = keySid(it.key);
-  const vbadge = it.verification ? verifyBadgeOf(it.verification, it.revision) : null;
+  const ver = it.verification ?? it.review?.verification ?? null;
+  const verRev = it.revision ?? it.review?.revision ?? null;
+  const vbadge = ver ? verifyBadgeOf(ver, verRev) : null;
   return (
     <li class={"bd-item is-" + it.state + (it.reason === "quiet" ? " is-quiet" : "") + (selected ? " is-selected" : "")} data-key={it.key}>
       <a class="bd-main" href={it.href} aria-label={label} aria-current={selected ? "true" : undefined} onClick={onSelect ? (e) => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) { e.preventDefault(); onSelect(it); } } : undefined}>
@@ -135,7 +138,7 @@ function Item({ it, now, offline, admin, busyKey, onAnswer, onStop, selected = f
                 <span aria-hidden="true">🛡</span> {t("firewall.taintBadge")}
               </span>
             )}
-            {vbadge && <span class={"rv-vbadge is-compact " + vbadge.cls} data-verdict={it.verification?.verdict}><span aria-hidden="true">{vbadge.icon}</span> {vbadge.word}</span>}
+            {vbadge && <span class={"rv-vbadge is-compact " + vbadge.cls} data-verdict={ver?.verdict}><span aria-hidden="true">{vbadge.icon}</span> {vbadge.word}</span>}
             {meta && <span class="bd-meta" title={meta}>{meta}</span>}
           </span>
           {it.snippet && !perm && <span class="bd-snippet">{it.snippet}</span>}
@@ -296,6 +299,9 @@ function BoardPreview({ it, now, offline, admin, busyKey, onAnswer, onStop, onCl
   const perm = it.state === "needs" && it.reason === "permission" && it.permission;
   const sending = busyKey === it.key;
   const canSeen = ["done", "failed", "older"].includes(it.state);
+  const ver = it.verification ?? it.review?.verification ?? null;
+  const verRev = it.revision ?? it.review?.revision ?? null;
+  const vbadge = ver ? verifyBadgeOf(ver, verRev) : null;
   const openLabel = it.kind === "run" ? t("board.preview.openRun") : it.kind === "review" ? t("board.preview.openReview") : t("board.preview.openChat");
   const kindWord = it.kind === "run" ? t("board.preview.kindRun") : it.kind === "review" ? t("board.preview.kindReview") : t("board.preview.kindChat");
   const runAction = (fn) => async () => {
@@ -320,6 +326,14 @@ function BoardPreview({ it, now, offline, admin, busyKey, onAnswer, onStop, onCl
                 </span>
               </>
             )}
+            {vbadge && (
+              <>
+                {" "}
+                <span class={"rv-vbadge is-compact " + vbadge.cls} data-verdict={ver?.verdict}>
+                  <span aria-hidden="true">{vbadge.icon}</span> {vbadge.word}
+                </span>
+              </>
+            )}
           </div>
           <h3>{it.title}</h3>
         </div>
@@ -328,6 +342,7 @@ function BoardPreview({ it, now, offline, admin, busyKey, onAnswer, onStop, onCl
       <dl class="bd-preview-meta">
         <div><dt>{t("board.preview.type")}</dt><dd>{kindWord}</dd></div>
         {meta && <div><dt>{t("board.preview.context")}</dt><dd>{meta}</dd></div>}
+        {ver?.summary && <div><dt>{t("board.preview.verification")}</dt><dd>{ver.summary}</dd></div>}
         <div><dt>{t("board.preview.time")}</dt><dd>{timeText(it, now)}</dd></div>
         {it.bgAgents > 0 && <div><dt>{t("board.preview.bg")}</dt><dd>{t("board.preview.bgCount", { count: it.bgAgents })}</dd></div>}
       </dl>
@@ -402,6 +417,7 @@ function ReviewPreview({ review, now, onClose }) {
 }
 
 export default function BoardView({ section = null }) {
+  const route = useRoute();
   const b = board.value;
   const st = boardStatus.value;
   const phone = usePhone();
@@ -422,6 +438,14 @@ export default function BoardView({ section = null }) {
     refreshBoard();
     const t = setInterval(() => tick((n) => n + 1), 30_000); // «ждёт N мин» идёт
     return () => clearInterval(t);
+  }, []);
+  useEffect(() => {
+    const onHash = () => tick((n) => n + 1);
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      window.addEventListener("hashchange", onHash);
+      return () => window.removeEventListener("hashchange", onHash);
+    }
+    return undefined;
   }, []);
   useEffect(() => {
     document.title = t("board.docTitle");
@@ -445,7 +469,9 @@ export default function BoardView({ section = null }) {
     return () => document.removeEventListener("keydown", onKey);
   }, [selectedKey, selectedReviewId, confirm]);
 
-  const item = typeof location !== "undefined" ? new URLSearchParams(location.hash.split("?")[1] ?? "").get("item") : null;
+  const item = typeof location !== "undefined"
+    ? new URLSearchParams((location.hash || "").split("?")[1] ?? "").get("item")
+    : (route?.query?.item ?? null);
   const offline = connection.value.state === "offline" || st.error === "network";
   const now = serverNow();
   const items = (b?.items ?? []).filter((it) => matches(it, { project, q }));

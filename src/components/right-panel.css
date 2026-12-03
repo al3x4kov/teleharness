@@ -188,7 +188,7 @@
   border: none;
   border-radius: var(--r-md);
   background: transparent;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   line-height: 1.35;
 }
@@ -449,4 +449,22 @@
   margin: 0;
   font-size: 13px;
   color: var(--text-2);
+}
+
+/* == BUG-463 (a15-04): RTL — панель зеркалится на inline-end (левый край) ==
+   В dir="rtl" .right-panel остаётся у правого края экрана, хотя контент
+   начинается справа; зеркалим позицию и границу, .shell освобождает место
+   инлайн-стартом (в RTL — левый padding). */
+html[dir="rtl"] .right-panel {
+  right: auto;
+  left: 0;
+  border-left: none;
+  border-right: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+@media (min-width: 1024px) {
+  html[dir="rtl"] .shell.has-right-panel {
+    padding-right: var(--drawer-w);
+    padding-left: var(--right-panel-w);
+  }
 }

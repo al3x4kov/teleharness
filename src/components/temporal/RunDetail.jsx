@@ -673,7 +673,7 @@ export default function RunDetail({ workflowId, modelLabels = {} }) {
       {sheet === "cancel" && (
         <Sheet title={t("temporal.rd.cancelQ")} onClose={() => setSheet(null)}>
           <ul class="t-consequences"><li>{t("temporal.rd.cancel1")}</li>
-            <li>{t("temporal.rd.cancel2")}</li></ul>
+            <li>{run.pipeDeleted ? t("temporal.rd.cancel2") : t("temporal.rd.cancel2Resume")}</li></ul>
           <div class="t-row t-stretch"><button class="t-btn" type="button" onClick={() => setSheet(null)}>{t("temporal.rd.dontCancel")}</button>
             <button class="t-btn t-danger-fill" type="button" data-action="confirm-cancel" disabled={busy} onClick={() => act("cancel")}>{t("temporal.rd.cancelRun")}</button></div>
           {allowed("terminate") && <p class="t-help">{t("temporal.rd.stuck")} <button class="t-link" type="button" onClick={() => setSheet("terminate")}>{t("temporal.rd.stopNow")}</button></p>}

@@ -218,6 +218,7 @@ export default function Drawer({ view, chatId }) {
   const recent = rest.slice(0, recentLimit);
   const row = (s, isPinned) => {
     const cur = view === "chat" && chatId === s.id;
+    const title = chatTitle(s);
     return (
       <li key={s.id} class="drawer-row">
         <a class={"drawer-item is-chat" + (cur ? " is-active" : "")}
@@ -228,7 +229,7 @@ export default function Drawer({ view, chatId }) {
           ) : (
             <Svg size={20}><path d="M20 11.5a7.5 7.5 0 0 1-11.2 6.5L4 19.5l1.5-4.3A7.5 7.5 0 1 1 20 11.5Z" /></Svg>
           )}
-          <span class="drawer-chat-title">{chatTitle(s)}</span>
+          <span class="drawer-chat-title" title={title}>{title}</span>
         </a>
         {/* У3: в браузере «⋯» строки — при наведении/фокусе; то же меню. */}
         <ChatMenu sessionId={s.id} variant="row" onDeleted={(id) => {

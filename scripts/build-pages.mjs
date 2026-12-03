@@ -84,6 +84,9 @@ async function main() {
   for (const f of ["app.js", "app.css", "fonts.css"]) {
     cpSync(path.join(ROOT, "public", f), path.join(demoDir, f));
   }
+  if (existsSync(path.join(ROOT, "public", "chunks"))) {
+    cpSync(path.join(ROOT, "public", "chunks"), path.join(demoDir, "chunks"), { recursive: true });
+  }
   cpSync(path.join(ROOT, "public", "fonts"), path.join(demoDir, "fonts"), { recursive: true });
   cpSync(path.join(ROOT, "public", "icons"), path.join(demoDir, "icons"), { recursive: true });
   if (existsSync(path.join(ROOT, "public", "locales"))) {
@@ -127,7 +130,7 @@ async function main() {
     target: "es2022",
     minify: true,
     define: {
-      __TELEHARNESS_DEMO_VERSION__: JSON.stringify(pkg.version || "2.24.4"),
+      __TELEHARNESS_DEMO_VERSION__: JSON.stringify(pkg.version || "2.24.8"),
     },
     plugins: [fixturesPlugin],
   });

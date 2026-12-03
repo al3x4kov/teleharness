@@ -19,12 +19,12 @@
   --border: #45443f;
   --text: #f3f2ee;
   --text-2: #aaa79f;
-  --text-3: rgba(243, 242, 238, 0.5);
-  --accent: #6e9fea;
-  --accent-press: #8db3ef;
+  --text-3: rgba(243, 242, 238, 0.62); /* BUG-456: AA >= 5.0:1 on --surface/--input (was 0.5, 4.19:1) */
+  --accent: #82aef2; /* BUG-455/456: AA >= 5.1:1 on --input (#3a3936) & .sd-tag-stack (was #6e9fea, 4.30:1) */
+  --accent-press: #9bc0f7;
   --accent-ink: #10213d;
-  --accent-wash: color-mix(in srgb, #6e9fea 14%, transparent);
-  --on-accent: #10213d; /* BUG-351: AA 8.9:1 on #6e9fea (was #ffffff, 2.69:1) */
+  --accent-wash: color-mix(in srgb, #82aef2 14%, transparent);
+  --on-accent: #10213d; /* BUG-351: AA >= 7.1:1 on #82aef2 (was #ffffff, 2.69:1) */
   --brand: #7c83ff;
   --brand-press: #6a71f0;
   --ink-pill: #f3f2ee;      /* тёмная пилюля действий в тёмной теме — светлая */
@@ -36,6 +36,7 @@
   --ok: var(--success);
   --warn: var(--warning);
   --danger: var(--error);
+  --on-danger: #1f1e1d; /* BUG-455: AA 7.0:1 dark ink on pastel --danger #f58a80 */
   --shadow-1: 0 12px 32px rgba(0, 0, 0, 0.45);
   --shadow-float: 0 2px 6px rgba(0, 0, 0, 0.25), 0 6px 20px rgba(0, 0, 0, 0.3);
   --r-xl: 28px;
@@ -57,7 +58,7 @@
   --border: #e6e4df;
   --text: #1f1e1d;
   --text-2: #6c6963; /* BUG-264: AA 4.5:1 и на --input (было #74716b, 4.19) */
-  --text-3: rgba(31, 30, 29, 0.48);
+  --text-3: rgba(31, 30, 29, 0.64); /* BUG-456: AA >= 4.73:1 on --surface/--bg/--input (was 0.48, 3.07:1) */
   --accent: #225ec0; /* BUG-362: AA >= 5.1:1 на --input и кремовой .bd-strip (было #2b6cd0, 4.35/4.29) */
   --accent-press: #1a4ca0;
   --accent-ink: #ffffff;
@@ -74,6 +75,7 @@
   --ok: var(--success);
   --warn: var(--warning);
   --danger: var(--error);
+  --on-danger: #ffffff; /* BUG-455: AA 5.91:1 white on --danger #b8332e */
   --shadow-1: 0 12px 32px rgba(40, 32, 20, 0.14);
   --shadow-float: 0 1px 3px rgba(40, 32, 20, 0.06), 0 6px 20px rgba(40, 32, 20, 0.08);
   --bubble-user: var(--input);
@@ -88,7 +90,7 @@
     --border: #e6e4df;
     --text: #1f1e1d;
     --text-2: #6c6963; /* BUG-264: AA 4.5:1 и на --input (было #74716b, 4.19) */
-    --text-3: rgba(31, 30, 29, 0.48);
+    --text-3: rgba(31, 30, 29, 0.64); /* BUG-456: AA >= 4.73:1 on --surface/--bg/--input */
     --accent: #225ec0; /* BUG-362: AA >= 5.1:1 на --input и кремовой .bd-strip */
     --accent-press: #1a4ca0;
     --accent-ink: #ffffff;
@@ -105,6 +107,7 @@
     --ok: var(--success);
     --warn: var(--warning);
     --danger: var(--error);
+    --on-danger: #ffffff;
     --shadow-1: 0 12px 32px rgba(40, 32, 20, 0.14);
     --shadow-float: 0 1px 3px rgba(40, 32, 20, 0.06), 0 6px 20px rgba(40, 32, 20, 0.08);
     --bubble-user: var(--input);
@@ -591,6 +594,23 @@ body {
   font-size: 15px;
 }
 
+/* BUG-442: preserve crisp danger contrast (>= 7.4:1) when combined with .btn on hover/active */
+.btn-danger:active:not(:disabled),
+.btn.btn-danger:active:not(:disabled) {
+  background: var(--danger-press, #872320);
+  color: #fff;
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-danger:hover:not(:disabled),
+  .btn.btn-danger:hover:not(:disabled) {
+    background: var(--danger-hover, #9e2a26);
+    color: #fff;
+    opacity: 1;
+  }
+}
+
 /* «Новый чат в проекте» — контурная кнопка во всю ширину (скрин 2179) */
 .project-new {
   width: 100%;
@@ -986,6 +1006,14 @@ body {
   padding: 0 12px;
   font-size: 14px;
 }
+/* BUG-461: compact padding/font on narrow viewports so claude-look doesn't override views.css */
+@media (max-width: 480px) {
+  .model-pill,
+  .perm-pill {
+    padding: 0 10px;
+    font-size: 13px;
+  }
+}
 
 /* == служебные полосы == */
 .stall-bar,
@@ -1022,7 +1050,7 @@ body {
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition: background var(--t, 0.15s);
@@ -1153,4 +1181,42 @@ body {
 }
 .file-card.is-unavailable .fc-sub {
   color: var(--text-2);
+}
+
+/* BUG-463: RTL mirroring for Drawer + logical alignment overrides for Costs & Temporal */
+html[dir="rtl"] .drawer {
+  left: auto;
+  right: 0;
+  transform: translateX(100%);
+}
+
+html[dir="rtl"] .drawer.is-open {
+  transform: none;
+  box-shadow: -8px 0 40px rgba(0, 0, 0, 0.18);
+}
+
+@media (min-width: 900px) {
+  html[dir="rtl"] .shell {
+    padding-left: 0;
+    padding-right: var(--drawer-w);
+  }
+
+  html[dir="rtl"] .drawer {
+    transform: none;
+    box-shadow: none;
+    border-right: none;
+    border-left: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  }
+}
+
+html[dir="rtl"] .cost-row,
+html[dir="rtl"] .cost-table th,
+html[dir="rtl"] .cost-table td,
+html[dir="rtl"] .ctx-meter.is-button,
+html[dir="rtl"] .t-steps3,
+html[dir="rtl"] .t-tile,
+html[dir="rtl"] .t-stepc-head,
+html[dir="rtl"] .t-runside,
+html[dir="rtl"] .t-jr {
+  text-align: start;
 }

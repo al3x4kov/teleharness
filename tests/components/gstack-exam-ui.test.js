@@ -69,14 +69,11 @@ test("/ ISSUE-004 & ISSUE-012: WorktreesView ведёт на /temporal/run/:id �
     const h = t$.mount(ui.WorktreesView, {});
     await t$.waitFor(() => $(h.root, ".wt-card"));
 
-    // Клик «Открыть запуск» → #/temporal/run/<encoded>
-    const openRun = [...$$(h.root, "button")].find((b) => b.textContent.includes("Открыть запуск"));
-    assert.ok(openRun, "кнопка «Открыть запуск» должна существовать");
-    t$.click(openRun);
-    await t$.flush();
-    assert.equal(location.hash, "#/temporal/run/wf-abc%2F1", "ссылка должна вести на /temporal/run/:id (не /temporal/runs/:id)");
-
-    // Клик «Удалить ветку» → портальная модалка без window.confirm
+    // Клик «Удалить ветку» → портальная модалка без window.confirm.
+    // ВАЖНО (регресс-фикс гонки): диалог проверяем ДО «Открыть запуск» —
+    // навигация на #/temporal/run/:id меняет route.directory, WorktreesView
+    // сбрасывает data (dirChanged) и отсоединяет карточку ветки: кнопка
+    // «Удалить ветку» после навигации — осиротевший узел, тест флапал.
     const delBtn = [...$$(h.root, "button")].find((b) => b.textContent.includes("Удалить ветку"));
     assert.ok(delBtn, "кнопка «Удалить ветку» должна существовать");
     t$.click(delBtn);
@@ -89,6 +86,13 @@ test("/ ISSUE-004 & ISSUE-012: WorktreesView ведёт на /temporal/run/:id �
     t$.click(okBtn);
     await t$.waitFor(() => deleted.length > 0);
     assert.equal(deleted.length, 1);
+
+    // Клик «Открыть запуск» → #/temporal/run/<encoded>
+    const openRun = [...$$(h.root, "button")].find((b) => b.textContent.includes("Открыть запуск"));
+    assert.ok(openRun, "кнопка «Открыть запуск» должна существовать");
+    t$.click(openRun);
+    await t$.flush();
+    assert.equal(location.hash, "#/temporal/run/wf-abc%2F1", "ссылка должна вести на /temporal/run/:id (не /temporal/runs/:id)");
     h.unmount();
   } finally {
     globalThis.confirm = origConfirm;
@@ -226,21 +230,30 @@ test("/ ISSUE-012: MenuButton на десктопе (≥900px) имеет aria-h
   hSheet.unmount();
 });
 
-test("/ ISSUE-007: несуществующий чат не вызывает /teleharness/api/worktrees, рендерит <h1 class='hero'>Чат не найден</h1> и скрывает RightPanel", async () => {
+test("BUG-332 / ISSUE-007: несуществующий чат — свежий список /session даёт «Чат не найден» без /message и без /worktrees", async () => {
   const wtCalls = [];
+  let messageCalls = 0;
+  let sessionCalls = 0;
   installFetch([
-    { path: "/teleharness/api/worktrees", reply: (req) => { wtCalls.push(req.url); return { status: 404, body: { error: "not found" } }; } },
-    { path: "/teleharness/api/session/ses_missing_ui/message", reply: () => ({ status: 404, body: { error: "not found" } }) },
+    { path: "/teleharness/api/worktrees", reply: (req) => { wtCalls.push(req.path); return { status: 404, body: { error: "not found" } }; } },
+    { path: "/teleharness/api/session/ses_missing_ui/message", reply: () => { messageCalls += 1; return { status: 404, body: { error: "not found" } }; } },
     { path: "/teleharness/api/session/ses_missing_ui/plan", reply: () => ({ status: 404, body: { error: "not found" } }) },
-    { path: "/teleharness/api/session", reply: () => [] },
+    { path: "/teleharness/api/session", reply: () => { sessionCalls += 1; return []; } },
     { path: /^\/teleharness\/api\//, reply: () => ({}) },
   ]);
   ui.store.me.value = { id: "admin", name: "Admin", role: "admin", engines: ["opencode"] };
   ui.store.sessions.value = [];
-  ui.store.active.value = { id: "ses_missing_ui", messages: [], loading: false, loadError: "404", loadErrorDetail: { status: 404 } };
+  ui.store.active.value = null;
 
   const h = t$.mount(ui.ChatView, { id: "ses_missing_ui" });
-  await t$.flush();
+  // BUG-474 (a19-06): поведенчески — без предустановки active.value. Контракт
+  // BUG-01.19: чат, которого нет в свежем списке /session, получает
+  // «Чат не найден» БЕЗ запроса истории (/message) и без /worktrees. Прежние
+  // моки /message и /plan были мёртвые именно поэтому. Заявление «скрывает
+  // RightPanel» из названия убрано: ChatView монтируется без AppShell.
+  await t$.waitFor(() => $$(h.root, "h1").some((x) => x.textContent.trim() === "Чат не найден"));
+  assert.ok(sessionCalls >= 1, "свежий список /session реально запрошен (проверка несуществующего чата)");
+  assert.equal(messageCalls, 0, "история несуществующего чата не запрашивается (BUG-01.19)");
   assert.equal(wtCalls.length, 0, "на 404 чата запрос /teleharness/api/worktrees не должен выполняться");
   const h1s = $$(h.root, "h1");
   assert.equal(h1s.length, 1, "на экране 404 ровно один <h1>");

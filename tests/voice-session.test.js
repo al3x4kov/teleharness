@@ -13,6 +13,10 @@ import { active, sessions } from "../src/lib/store.js";
 import { createVoiceSession } from "../src/lib/voice-session.js";
 import { VOICE_ERRORS } from "../src/lib/voice-machine.js";
 import { VOICE_HINT } from "../src/lib/voice-text.js";
+import { lang as uiLang } from "../src/lib/i18n.js";
+
+// BUG-462: подсказка voice-режима следует активному языку; файл пинен на RU.
+uiLang.value = "ru";
 
 const SID = "ses_voice";
 const INFO_SERVER = { enabled: true, ready: true, stt: true, voices: [{ id: "irina", name: "Ирина" }], defaultVoice: "irina" };

@@ -4,26 +4,49 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../../lib/api.js";
 import { t } from "../../lib/i18n.js";
-import { navigate } from "../../lib/router.js";
+import { navigate, parseQuery } from "../../lib/router.js";
 import { Banner, Empty, Sheet, Skeleton, StatusPill, errorText, formatDurationStr, hashQuery, useNow, when } from "./ui.jsx";
+import { statusToKind } from "./ExternalWorkflowsList.jsx";
 
-function statusToKind(status) {
-  switch (String(status || "").toUpperCase()) {
-    case "RUNNING": return "run";
-    case "COMPLETED": return "ok";
-    case "FAILED":
-    case "TIMED_OUT": return "err";
-    case "CANCELED": return "cancel";
-    case "TERMINATED": return "term";
-    case "CONTINUED_AS_NEW": return "ok";
-    default: return "unavailable";
-  }
+export function isExternalNotFoundError(err) {
+  if (!err) return false;
+  if (err.status === 404) return true;
+  const raw = String(err?.body?.error ?? err?.message ?? "");
+  return /\b(?:not\s*found|unknown\s+workflow|code\s*=\s*NotFound)\b/i.test(raw);
 }
 
-function fmtJson(value) {
-  if (value === null || value === undefined) return "";
-  if (typeof value === "string") return value;
-  try { return JSON.stringify(value, null, 2); } catch { return String(value); }
+export function formatExternalError(err, workflowId = "") {
+  if (!err?.status) return t("temporal.err.offline");
+  const raw = String(err?.body?.error ?? err?.message ?? "").trim();
+  if (isExternalNotFoundError(err)) {
+    return workflowId
+      ? t("temporal.ext.notFoundText", { id: workflowId })
+      : t("temporal.ext.notFoundBare");
+  }
+  if (err.status === 403) return t("temporal.ext.errForbidden");
+  if (err.status === 409 || /workflow execution already completed|already completed/i.test(raw)) {
+    return t("temporal.ext.errCompleted");
+  }
+  if (err.status === 503 || /connection refused|context deadline|dial tcp|\bunavailable\b/i.test(raw)) {
+    return t("temporal.ext.errUnavailable");
+  }
+  if (err.status === 400 && /bad workflowId|invalid argument|invalid query/i.test(raw)) {
+    return t("temporal.ext.errBadParams");
+  }
+  if (/^(?:Error:\s*)?failed\s+(?:describing|getting|sending|querying|resetting|canceling|terminating|listing|starting)\b|rpc error:|code\s*=\s*[A-Z][a-zA-Z]+|\bgrpc\b/i.test(raw)) {
+    return t("temporal.ext.errGeneric");
+  }
+  return errorText(err);
+}
+
+function fmtJson(val) {
+  if (val === undefined || val === null) return "";
+  if (typeof val === "string") return val;
+  try {
+    return JSON.stringify(val, null, 2);
+  } catch {
+    return String(val);
+  }
 }
 
 export default function ExternalWorkflowDetail({ workflowId }) {
@@ -148,7 +171,7 @@ export default function ExternalWorkflowDetail({ workflowId }) {
       setSigInput("");
       await load();
     } catch (ex) {
-      setActionErr(errorText(ex));
+      setActionErr(formatExternalError(ex, workflowId));
     } finally {
       setBusy(false);
     }
@@ -171,7 +194,7 @@ export default function ExternalWorkflowDetail({ workflowId }) {
       setQueryOut({ type: qType.trim(), text: fmtJson(res.result ?? res.raw ?? "") });
       setSheet(null);
     } catch (ex) {
-      setActionErr(errorText(ex));
+      setActionErr(formatExternalError(ex, workflowId));
     } finally {
       setBusy(false);
     }
@@ -211,7 +234,7 @@ export default function ExternalWorkflowDetail({ workflowId }) {
         await load();
       }
     } catch (ex) {
-      setActionErr(errorText(ex));
+      setActionErr(formatExternalError(ex, workflowId));
     } finally {
       setBusy(false);
     }
@@ -231,7 +254,7 @@ export default function ExternalWorkflowDetail({ workflowId }) {
       setNotice({ tone: "warn", title: t("temporal.ext.cancelDoneTitle"), text: t("temporal.ext.cancelDoneText") });
       await load();
     } catch (ex) {
-      setActionErr(errorText(ex));
+      setActionErr(formatExternalError(ex, workflowId));
     } finally {
       setBusy(false);
     }
@@ -252,25 +275,31 @@ export default function ExternalWorkflowDetail({ workflowId }) {
       setNotice({ tone: "warn", title: t("temporal.ext.termDoneTitle"), text: t("temporal.ext.termDoneText") });
       await load();
     } catch (ex) {
-      setActionErr(errorText(ex));
+      setActionErr(formatExternalError(ex, workflowId));
     } finally {
       setBusy(false);
     }
   }
 
   if (error && !data) {
+    const notFound = isExternalNotFoundError(error);
+    const notFoundTitle = t("temporal.ext.notFoundTitle");
     return (
       <Empty
-        icon="⚠"
-        title={t("temporal.ext.openErr")}
+        icon={notFound ? "🔍" : "⚠"}
+        title={notFound ? notFoundTitle : t("temporal.ext.openErr")}
         actions={
-          <>
-            <button type="button" class="t-btn t-primary" onClick={() => load()}>{t("temporal.retry")}</button>
-            <a class="t-btn" href="#/temporal/external">{t("temporal.ext.toList")}</a>
-          </>
+          notFound ? (
+            <a class="t-btn t-primary" href="#/temporal/external">{t("temporal.ext.toList")}</a>
+          ) : (
+            <>
+              <button type="button" class="t-btn t-primary" onClick={() => load()}>{t("temporal.retry")}</button>
+              <a class="t-btn" href="#/temporal/external">{t("temporal.ext.toList")}</a>
+            </>
+          )
         }
       >
-        <p>{errorText(error)}</p>
+        <p>{formatExternalError(error, workflowId)}</p>
       </Empty>
     );
   }

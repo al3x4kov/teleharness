@@ -14,23 +14,86 @@ import { installAppUpdate } from "../lib/app-update.js";
 import { KB_KEY, KB_MOVE_MS, learnKbH, predictFor, shellFrame } from "../lib/kb-predict.js";
 import { active, boot, connection, me, notice, noticeAction, onUnauthorized, sessions, setNavigate, setNotice } from "../lib/store.js";
 import HomeView from "./views/HomeView.jsx";
-import ProjectsView from "./views/ProjectsView.jsx";
-import ProjectView from "./views/ProjectView.jsx";
-import SettingsView from "./views/SettingsView.jsx";
 import LoginView from "./views/LoginView.jsx";
-import PairView from "./views/PairView.jsx";
 import ChatView from "./views/ChatView.jsx";
-import GitView from "./views/GitView.jsx"; // FEAT-18.8
-import TemporalView from "./views/TemporalView.jsx"; // FEAT-19.1
-import BoardView from "./views/BoardView.jsx"; // FEAT-20.2
-import ReviewView from "./views/ReviewView.jsx"; // FEAT-20.1
-import WorktreesView from "./views/WorktreesView.jsx"; // FEAT-20.7
 import { startBoard, stopBoard, syncTitleBadge } from "../lib/attention.js";
 import Drawer from "./Drawer.jsx";
-import SpecsView from "./views/SpecsView.jsx"; // FEAT-21.1
-import TerminalView from "./views/TerminalView.jsx"; // FEAT-21.4
-import RightPanel from "./chat/RightPanel.jsx";
 import { t } from "../lib/i18n.js";
+
+// FEAT-09.32: lazy-load secondary views & desktop RightPanel on demand while
+// keeping the critical path (HomeView, ChatView, LoginView, Drawer) sync.
+// Resolved components are cached so subsequent visits render in 0 ms.
+function lazyView(loader, { silent = false } = {}) {
+  let Resolved = null;
+  let inflight = null;
+  return function LazyRouteView(props) {
+    const [Comp, setComp] = useState(() => Resolved);
+    const [failed, setFailed] = useState(false);
+    const [attempt, setAttempt] = useState(0);
+
+    useEffect(() => {
+      if (Resolved) {
+        if (Comp !== Resolved) setComp(() => Resolved);
+        return undefined;
+      }
+      let alive = true;
+      setFailed(false);
+      if (!inflight) {
+        inflight = loader().then(
+          (mod) => {
+            Resolved = mod?.default ?? mod;
+            return Resolved;
+          },
+          (err) => {
+            inflight = null;
+            throw err;
+          },
+        );
+      }
+      inflight.then(
+        (c) => {
+          if (alive) setComp(() => c);
+        },
+        () => {
+          if (alive) setFailed(true);
+        },
+      );
+      return () => {
+        alive = false;
+      };
+    }, [attempt]);
+
+    if (Comp) return <Comp {...props} />;
+    if (failed) {
+      if (silent) return null;
+      return (
+        <div class="load-error" role="alert">
+          <p class="load-error-title">{t("home.loadFailedHint")}</p>
+          <button class="btn" type="button" onClick={() => setAttempt((n) => n + 1)}>{t("common.retry")}</button>
+        </div>
+      );
+    }
+    if (silent) return null;
+    return (
+      <div class="login-splash" role="status" aria-label={t("common.loading")}>
+        <span class="login-splash-dot" />
+      </div>
+    );
+  };
+}
+
+const ProjectsView = lazyView(() => import("./views/ProjectsView.jsx"));
+const ProjectView = lazyView(() => import("./views/ProjectView.jsx"));
+const SettingsView = lazyView(() => import("./views/SettingsView.jsx"));
+const PairView = lazyView(() => import("./views/PairView.jsx"));
+const GitView = lazyView(() => import("./views/GitView.jsx")); // FEAT-18.8
+const TemporalView = lazyView(() => import("./views/TemporalView.jsx")); // FEAT-19.1
+const BoardView = lazyView(() => import("./views/BoardView.jsx")); // FEAT-20.2
+const ReviewView = lazyView(() => import("./views/ReviewView.jsx")); // FEAT-20.1
+const WorktreesView = lazyView(() => import("./views/WorktreesView.jsx")); // FEAT-20.7
+const SpecsView = lazyView(() => import("./views/SpecsView.jsx")); // FEAT-21.1
+const TerminalView = lazyView(() => import("./views/TerminalView.jsx")); // FEAT-21.4
+const RightPanel = lazyView(() => import("./chat/RightPanel.jsx"), { silent: true }); // FEAT-20.37
 
 const VIEWS = { terminal: TerminalView, specs: SpecsView, worktrees: WorktreesView, reviewItem: ReviewView, board: BoardView, home: HomeView, projects: ProjectsView, project: ProjectView, settings: SettingsView, chat: ChatView, git: GitView, temporal: TemporalView };
 const RIGHT_PANEL_MQ = "(min-width: 1024px)";
@@ -64,7 +127,7 @@ export function useRightPanelViewport() {
 }
 
 export default function AppShell() {
-  const { view, path, params } = useRoute();
+  const { view, path, params, query } = useRoute();
   const isWideViewport = useRightPanelViewport();
 
   // Navigation wiring lives here, not in HomeView: createAndOpen() is also
@@ -329,7 +392,7 @@ export default function AppShell() {
             <button class="notice-close" type="button" aria-label={t("shell.closeNotice")} onClick={() => setNotice(null)}>×</button>
           </div>
         )}
-        <View {...params} />
+        <View {...params} {...(view === "git" || view === "worktrees" ? { directory: query?.directory || null } : {})} />
       </main>
       {hasRightPanel ? <RightPanel id={params.id} /> : null}
     </div>

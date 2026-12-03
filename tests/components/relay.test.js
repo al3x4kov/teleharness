@@ -55,7 +55,9 @@ async function openChat(opts) {
   const s = routes(opts);
   ui.store.me.value = { id: "admin", name: "admin", role: "admin" };
   ui.store.sessions.value = [s];
-  await ui.store.loadProviders?.();
+  // BUG-474 (a19-06): метода loadProviders у стора нет — ?. молча превращал
+  // вызов в no-op. Реальная загрузка каталога провайдеров — refreshProvider().
+  await ui.store.refreshProvider();
   const h = t$.mount(ui.ChatView, { id: SID });
   await t$.waitFor(() => $$(h.root, ".msg").length >= 2);
   return h;

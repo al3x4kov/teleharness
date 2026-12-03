@@ -18,7 +18,7 @@
   --border: #26262b;        /* 1px границы */
   --text: #f4f4f5;
   --text-2: #9a9ca3;
-  --text-3: rgba(244, 244, 245, 0.55);
+  --text-3: rgba(244, 244, 245, 0.62);
   --accent: #45b8a8;        /* фосфорный тил — мир терминала opencode */
   --accent-press: #5fcabb;
   --accent-ink: #0d2622;    /* текст на заливке акцентом (dark) */
@@ -52,7 +52,7 @@
   --border: #d9dbd9;
   --text: #191b1a;
   --text-2: #5d615f;
-  --text-3: rgba(25, 27, 26, 0.55);
+  --text-3: rgba(25, 27, 26, 0.64);
   --accent: #0e7265;        /* текст-грейд: 5.9:1 на белом */
   --accent-press: #0a5c51;
   --accent-ink: #ffffff;
@@ -72,7 +72,7 @@
     --border: #d9dbd9;
     --text: #191b1a;
     --text-2: #5d615f;
-    --text-3: rgba(25, 27, 26, 0.55);
+    --text-3: rgba(25, 27, 26, 0.64);
     --accent: #0e7265;
     --accent-press: #0a5c51;
     --accent-ink: #ffffff;
@@ -745,7 +745,7 @@ button:disabled {
     background: var(--surface);
   }
 
-  .btn:hover:not(:disabled) {
+  .btn:not(.btn-danger):not(.btn-primary):hover:not(:disabled) {
     background: var(--input);
   }
 
@@ -763,7 +763,7 @@ button:disabled {
   background: var(--surface);
 }
 
-.btn:active:not(:disabled) {
+.btn:not(.btn-danger):not(.btn-primary):active:not(:disabled) {
   background: var(--input);
 }
 
@@ -800,38 +800,62 @@ button:disabled {
   border: 0;
 }
 
-/* RTL support for Arabic (ar). Technical code, paths, diffs and terminal
-   keep LTR flow so identifiers/paths stay readable; directional icons mirror. */
+/* FEAT-03.30 + BUG-463: RTL support for Arabic (ar). Technical code, paths, diffs,
+   diff stats, currency amounts, and terminal keep LTR flow so identifiers/paths stay readable;
+   directional icons and breadcrumbs mirror cleanly. */
 html[dir="rtl"] pre,
 html[dir="rtl"] code,
 html[dir="rtl"] .mono,
 html[dir="rtl"] .term-root,
+html[dir="rtl"] .term-canvas-wrap,
+html[dir="rtl"] .term-input-bar,
+html[dir="rtl"] .term-cwd,
+html[dir="rtl"] .term-keys-bar,
 html[dir="rtl"] .diff-view,
-html[dir="rtl"] .rv-preview {
+html[dir="rtl"] .rv-preview,
+html[dir="rtl"] .rv-diff {
   direction: ltr;
   unicode-bidi: isolate;
   text-align: left;
 }
 
-html[dir="rtl"] .set-chev,
+html[dir="rtl"] .rv-file-stat,
+html[dir="rtl"] .rv-path,
+html[dir="rtl"] .rv-vfile,
+html[dir="rtl"] .rv-vfile-plain,
+html[dir="rtl"] .dnum,
+html[dir="rtl"] .fn-sub:not(.is-label),
+html[dir="rtl"] .git-br-path,
+html[dir="rtl"] .cost-num,
+html[dir="rtl"] .cost-big,
+html[dir="rtl"] .rp-modal-path {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+html[dir="rtl"] .cost-num .cost-tag {
+  direction: rtl;
+  unicode-bidi: isolate;
+}
+
 html[dir="rtl"] .set-chevron,
 html[dir="rtl"] .set-back svg,
 html[dir="rtl"] .set-hist-btn svg,
-html[dir="rtl"] .settings-back svg,
-html[dir="rtl"] .settings-fwd svg,
-html[dir="rtl"] .back-btn svg {
+html[dir="rtl"] .set-crumb-sep,
+html[dir="rtl"] .page-header.is-project > .icon-btn:first-child svg,
+html[dir="rtl"] .term-topbar > .icon-btn:first-child svg,
+html[dir="rtl"] .chat-header > .icon-btn:first-child:not(.menu-btn) svg,
+html[dir="rtl"] .t-back,
+html[dir="rtl"] .chev {
   transform: scaleX(-1);
 }
 
-html[dir="rtl"] .drawer-panel {
-  left: auto;
-  right: 0;
-  border-right: none;
-  border-left: 1px solid var(--border);
+html[dir="rtl"] .set-crumb-sep {
+  display: inline-block;
 }
 
 html[dir="rtl"] .set-row,
 html[dir="rtl"] .session-row,
 html[dir="rtl"] .drawer-item {
-  text-align: right;
+  text-align: start;
 }

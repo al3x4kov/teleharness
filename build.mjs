@@ -1,7 +1,7 @@
 // teleharness frontend bundler. Bundles src/main.jsx -> public/app.js with esbuild.
 // Tolerates a missing frontend (this scaffold ships before src/ exists).
 import { build } from "esbuild";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -26,21 +26,59 @@ if (!existsSync(entry)) {
   process.exit(0);
 }
 
+// FEAT-09.32: clean stale hashed chunks before every build so old versions don't accumulate.
+const chunksDir = path.join(outDir, "chunks");
+rmSync(chunksDir, { recursive: true, force: true });
+mkdirSync(outDir, { recursive: true });
+
+// FEAT-09.32: strip synchronous ru.js from the prod bundle (~375 KB raw saved);
+// Russian loads lazily from /teleharness/locales/ru.json (with <link rel="preload">).
+const stripRuBootPlugin = {
+  name: "strip-ru-boot",
+  setup(b) {
+    b.onLoad({ filter: /[\\/]src[\\/]lib[\\/]i18n[\\/]ru-boot\.js$/ }, () => ({
+      contents: "export default null;\n",
+      loader: "js",
+    }));
+  },
+};
+
+// FEAT-09.32: all 26 stylesheets are imported centrally in src/main.jsx in strict
+// cascade order (ending with claude-look.css). Skipping duplicate CSS imports from
+// component modules eliminates 0-byte side-effect JS chunks and stray chunks/*.css.
+const centralCssOnlyPlugin = {
+  name: "central-css-only",
+  setup(b) {
+    b.onResolve({ filter: /\.css$/ }, (args) => {
+      if (args.importer && !args.importer.endsWith(".css") && path.resolve(args.importer) !== entry) {
+        return { path: args.path, namespace: "skip-css" };
+      }
+      return null;
+    });
+    b.onLoad({ filter: /.*/, namespace: "skip-css" }, () => ({ contents: "", loader: "js" }));
+  },
+};
+
 const result = await build({
-  entryPoints: [entry],
+  entryPoints: { app: entry },
   bundle: true,
   minify: true,
-  format: "iife",
+  format: "esm",
+  splitting: true,
   target: "es2020",
-  outfile: path.join(outDir, "app.js"),
+  outdir: outDir,
+  entryNames: "[name]",
+  chunkNames: "chunks/[name]-[hash]",
   jsx: "automatic",
   jsxImportSource: "preact",
   // FEAT-03.19: the preloader artwork is imported as SVG text (same loader as tests/components/helpers/load.mjs).
   loader: { ".svg": "text" },
+  plugins: [stripRuBootPlugin, centralCssOnlyPlugin],
   metafile: true,
 });
 
-console.log(`[teleharness/build] wrote ${path.relative(root, path.join(outDir, "app.js")) || "app.js"}`);
+const jsChunks = Object.keys(result.metafile.outputs).filter((f) => /[\\/]chunks[\\/]/.test(f) && f.endsWith(".js"));
+console.log(`[teleharness/build] wrote ${path.relative(root, path.join(outDir, "app.js")) || "app.js"} (+ ${jsChunks.length} split chunks)`);
 
 // Emit lazy-loaded locale dictionaries into <outDir>/locales/*.json minified so app.js stays lean.
 const localesSrc = path.join(root, "src", "lib", "i18n", "locales");

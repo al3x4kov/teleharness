@@ -234,7 +234,8 @@ export function adminRoutes(deps) {
         if (req.method === "GET") return sendJson(res, 200, { text: deps.getSystemPrompt(user.id), max: deps.SYSTEM_PROMPT_MAX });
         if (req.method !== "PUT") return sendJson(res, 405, { error: "method not allowed" });
         const body = await deps.readJsonBody(req, 64 * 1024);
-        if (body === null || typeof body !== "object") return sendJson(res, 400, { error: "bad json body" });
+        if (body === null || typeof body !== "object" || Array.isArray(body)) return sendJson(res, 400, { error: "bad json body" });
+        if (typeof body.text !== "string") return sendJson(res, 400, { error: "Системный промпт должен быть текстом" });
         let text;
         try {
           text = deps.cleanSystemPrompt(body.text);
@@ -270,6 +271,8 @@ export function adminRoutes(deps) {
     // the caller's own «Продолжать автоматически при лимите» (any role; only their
     // own record). Off by default. PUT accepts only models available to the caller
     // (engine allowed, in its catalog) — a foreign one → 403 «model not allowed».
+    // BUG-404: disabling (on === false) or editing/removing entries when a previously
+    // saved model became stale must never lock the user out with 403.
     {
       method: "*",
       path: "/teleharness/api/me/auto-relay",
@@ -278,18 +281,40 @@ export function adminRoutes(deps) {
         if (req.method === "GET") return sendJson(res, 200, { ...deps.readAutoRelay(deps.getAutoRelay(user.id)), max: deps.AUTO_RELAY_ORDER_MAX });
         if (req.method !== "PUT") return sendJson(res, 405, { error: "method not allowed" });
         const body = await deps.readJsonBody(req, 16 * 1024);
-        if (body === null || typeof body !== "object") return sendJson(res, 400, { error: "bad json body" });
+        if (body === null || typeof body !== "object" || Array.isArray(body)) return sendJson(res, 400, { error: "bad json body" });
         let value;
         try {
           value = deps.cleanAutoRelay(body);
         } catch (err) {
           return sendJson(res, err.status ?? 400, { error: err.message });
         }
+        const prev = deps.readAutoRelay(deps.getAutoRelay(user.id));
+        const keyOf = (m) => `${m.providerID}/${m.modelID}`;
+        const prevKeys = new Set(prev.order.map(keyOf));
+        const okModels = [];
+        const badModels = [];
         for (const m of value.order) {
-          if (!(await deps.autoRelayModelOk(user, m))) return sendJson(res, 403, { error: "model not allowed", model: m });
+          if (await deps.autoRelayModelOk(user, m)) okModels.push(m);
+          else badModels.push(m);
+        }
+        let toSave = value;
+        if (badModels.length > 0) {
+          // BUG-404: модель, ставшая недоступной ПОСЛЕ сохранения, не запирает
+          // настройки: выключение (on: false) и любые правки списка с устаревшей
+          // записью (выключение тумблера, переупорядочивание, удаление) проходят
+          // — устаревшие записи отфильтровываются из порядка, как в me/pins.
+          // 403 остаётся только на ПОПЫТКУ ДОБАВИТЬ модель, которой у вызывающего
+          // никогда не было в списке.
+          if (!value.on) {
+            toSave = { on: false, order: okModels };
+          } else {
+            const addedBad = badModels.find((m) => !prevKeys.has(keyOf(m)));
+            if (addedBad) return sendJson(res, 403, { error: "model not allowed", model: addedBad });
+            toSave = { on: true, order: okModels };
+          }
         }
         try {
-          return sendJson(res, 200, { ...deps.readAutoRelay(deps.setAutoRelay(user.id, value)), max: deps.AUTO_RELAY_ORDER_MAX });
+          return sendJson(res, 200, { ...deps.readAutoRelay(deps.setAutoRelay(user.id, toSave)), max: deps.AUTO_RELAY_ORDER_MAX });
         } catch (err) {
           return apiError(res, err);
         }

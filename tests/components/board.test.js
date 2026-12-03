@@ -585,3 +585,124 @@ test("TASK-20.34 п.2 / FEAT-20.2: на телефоне (< 768 px) preview pane
   assert.equal($(pv, "a.bd-primary").textContent, "Открыть ревью");
   assert.equal($(pv, "a.bd-primary").getAttribute("href"), "#/review/rv_1");
 });
+
+test("BUG-428: вкладка «Всё» читает it.review.verification (компактный формат с плоским blockers) и ReviewPreview показывает summary", async () => {
+  const ver = {
+    id: "vrf_428",
+    verdict: "fail",
+    summary: "Не проверен срок действия токена",
+    revision: 2,
+    stale: false,
+    blockers: 2,
+    warnings: 1,
+  };
+  const reviewCard = it("review:rv_428", "needs", {
+    kind: "review",
+    reason: "review",
+    href: "#/review/rv_428",
+    review: { id: "rv_428", status: "waiting", revision: 2, files: 1, drafts: 0, verification: ver },
+  });
+  const reviews = [{
+    id: "rv_428",
+    key: "review:rv_428",
+    status: "waiting",
+    needsYou: true,
+    revision: 2,
+    title: "Проверка токена",
+    source: "chat",
+    project: { name: "app", dir: "/p/app" },
+    turns: 1,
+    files: 1,
+    additions: 4,
+    deletions: 1,
+    drafts: 0,
+    since: NOW - 10 * MIN,
+    href: "#/review/rv_428",
+    verification: ver,
+  }];
+  const { root } = await mountBoard([reviewCard], {
+    sources: { opencode: "ok", claude: "ok", temporal: "ok", reviews: "ok" },
+    reviews,
+    counts: { ...counts([reviewCard]), review: 1 },
+  });
+  const badge = $(root, '[data-key="review:rv_428"] .rv-vbadge');
+  assert.ok(badge, "бейдж верификации должен рендериться на вкладке «Всё» из it.review.verification");
+  assert.match(badge.textContent, /2 блокера/);
+
+  // В BoardPreview тоже показывается бейдж и summary
+  t$.click($(root, '[data-key="review:rv_428"] a.bd-main'));
+  await t$.flush();
+  const bpv = $(root, ".bd-preview");
+  assert.ok(bpv);
+  assert.match(bpv.textContent, /2 блокера/);
+  assert.match(bpv.textContent, /Не проверен срок действия токена/);
+  t$.cleanup();
+
+  // В ReviewPreview на вкладке «Ждёт ревью» показывается verification.summary
+  const r2 = await mountBoard([reviewCard], {
+    sources: { opencode: "ok", claude: "ok", temporal: "ok", reviews: "ok" },
+    reviews,
+    counts: { ...counts([reviewCard]), review: 1 },
+  }, { section: "review" });
+  t$.click($(r2.root, ".rq-item"));
+  await t$.flush();
+  const rpv = $(r2.root, ".bd-preview");
+  assert.ok(rpv);
+  assert.match(rpv.textContent, /2 блокера/);
+  assert.match(rpv.textContent, /Не проверен срок действия токена/);
+});
+
+test("BUG-434: изменение #/board?item=<key> при уже смонтированном BoardView реагирует на hashchange", async () => {
+  location.hash = "#/board";
+  const { root } = await mountBoard([it("chat:alive", "done")]);
+  assert.equal($(root, ".bd-gone"), null);
+
+  // Переход на отсутствующий item при уже смонтированном BoardView -> показывает .bd-gone
+  location.hash = "#/board?item=chat:missing";
+  window.dispatchEvent(new Event("hashchange"));
+  await t$.waitFor(() => $(root, ".bd-gone"));
+  assert.ok($(root, ".bd-gone"), "должен отобразиться экран «удалён или недоступен»");
+
+  // Возврат на #/board -> снова показывает доску
+  location.hash = "#/board";
+  window.dispatchEvent(new Event("hashchange"));
+  await t$.waitFor(() => $(root, '[data-key="chat:alive"]'));
+  assert.equal($(root, ".bd-gone"), null);
+
+  // Переход на существующий item -> редирект на href элемента
+  location.hash = "#/board?item=chat:alive";
+  window.dispatchEvent(new Event("hashchange"));
+  await t$.waitFor(() => location.hash === "#/chat/alive");
+  assert.equal(location.hash, "#/chat/alive");
+  location.hash = "#/board";
+});
+
+test("BUG-498: ItemMenu отменяет setTimeout(0) при немедленном закрытии и не оставляет утекший click-слушатель", async () => {
+  const { root } = await mountBoard([it("chat:m1", "done")]);
+  const origAdd = document.addEventListener.bind(document);
+  const origRem = document.removeEventListener.bind(document);
+  let addedClicks = 0;
+  let removedClicks = 0;
+  document.addEventListener = (type, fn, opts) => {
+    if (type === "click") addedClicks += 1;
+    return origAdd(type, fn, opts);
+  };
+  document.removeEventListener = (type, fn, opts) => {
+    if (type === "click") removedClicks += 1;
+    return origRem(type, fn, opts);
+  };
+  try {
+    // Открываем меню и сразу закрываем по Escape ДО срабатывания setTimeout(..., 0)
+    t$.click($(root, '[data-key="chat:m1"] .bd-more'));
+    assert.ok($(root, ".bd-menu"), "меню открылось");
+    t$.act(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    assert.equal($(root, ".bd-menu"), null, "меню закрылось синхронно");
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(addedClicks, 0, "отложенный click-слушатель не должен регистрироваться после размонтирования ItemMenu");
+    assert.equal(removedClicks >= 0, true);
+  } finally {
+    document.addEventListener = origAdd;
+    document.removeEventListener = origRem;
+  }
+});
+

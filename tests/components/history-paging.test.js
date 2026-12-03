@@ -31,7 +31,7 @@ const msg = (i) => {
     parts: [{ id: `p_${id}`, type: "text", text: `сообщение ${i}` }],
   };
 };
-const HISTORY = Array.from({ length: 250 }, (_, i) => msg(i));
+const HISTORY = Array.from({ length: 75 }, (_, i) => msg(i));
 const asks = () => fetchCalls.filter((c) => c.path === `/teleharness/api/session/${SID}/message`);
 const texts = (root) => $$(root, ".msg").map((el) => (el.querySelector(".bubble-text, .md") ?? el).textContent.trim());
 
@@ -83,7 +83,7 @@ test("BUG-08.8: первая страница — только последни�
   const act = ui.store.active.value;
   assert.equal(act.messages.length, Number(asks()[0].query.limit));
   assert.equal(act.hasOlder, true);
-  assert.equal(act.messages.at(-1).info.id, "m0249", "последнее сообщение на месте");
+  assert.equal(act.messages.at(-1).info.id, `m${String(HISTORY.length - 1).padStart(4, "0")}`, "последнее сообщение на месте");
   assert.equal(!!byText(root, "button.load-more", "Загрузить ещё"), true);
 });
 
@@ -92,7 +92,7 @@ test("BUG-08.8: прокрутка к началу догружает стары
   const { root } = await openLong({ gate: (q) => (q.before ? new Promise((r) => (release = r)) : null) });
   const el = fakeLayout(root);
   const limit = Number(asks()[0].query.limit);
-  // 1) верх ленты: сначала раскрывается то, что уже в сторе (окно 50 → 100)
+  // 1) верх ленты: сначала раскрывается то, что уже в сторе
   while ($$(root, ".msg").length < limit) {
     scrollTo(el, 0);
     await t$.flush();
@@ -117,14 +117,15 @@ test("BUG-08.8: прокрутка к началу догружает стары
   // тот же верхний пузырь остался под глазами: scrollTop сдвинут ровно на прирост высоты
   assert.equal(el.scrollTop, 10 + (el.scrollHeight - h0));
   assert.ok(texts(root).indexOf(firstOnScreen) === limit, "старые сообщения встали ВЫШЕ прежних");
-  assert.equal(texts(root)[0], "сообщение 50");
+  const after2 = HISTORY.length - 2 * limit;
+  assert.equal(texts(root)[0], `сообщение ${after2}`);
   // 3) последняя страница → «Начало чата», кнопки нет, лишних запросов нет
   scrollTo(el, 0);
   await t$.waitFor(() => asks().length === 3);
   release();
   await t$.waitFor(() => texts(root)[0] === "сообщение 0");
   await t$.flush();
-  assert.equal($$(root, ".msg").length, 250);
+  assert.equal($$(root, ".msg").length, HISTORY.length);
   assert.equal(!!$(root, "button.load-more"), false);
   assert.equal(!!byText(root, ".history-start", "Начало чата"), true);
   scrollTo(el, 0);
@@ -162,9 +163,10 @@ test("BUG-08.8: resync/idle после догрузки не выбрасыва�
   await ui.store.resync();
   await t$.flush(10);
   const act = ui.store.active.value;
+  const firstId = `m${String(HISTORY.length - 2 * limit).padStart(4, "0")}`;
   assert.equal(act.messages.length, 2 * limit, "старые страницы на месте");
-  assert.equal(act.messages[0].info.id, "m0050");
-  assert.equal(act.olderCursor, "m0050");
+  assert.equal(act.messages[0].info.id, firstId);
+  assert.equal(act.olderCursor, firstId);
   assert.equal(act.hasOlder, true);
   assert.equal(new Set(act.messages.map((m) => m.info.id)).size, act.messages.length, "без дублей");
   assert.ok(root);
@@ -211,7 +213,7 @@ test("BUG-08.8: длинный чат без заголовка — шапка �
 
 test("BUG-08.8: сервер без пагинации (отдаёт всё на любой запрос) — страница без новых сообщений = начало истории, без бесконечной догрузки", async () => {
   // мок teleharness-qa и старые сервера игнорируют limit/before и не шлют x-teleharness-has-more
-  const ALL = HISTORY.slice(0, 120);
+  const ALL = Array.from({ length: 120 }, (_, i) => msg(i));
   installFetch([
     { method: "GET", path: "/teleharness/api/session", reply: () => [SESSION] },
     { method: "GET", path: `/teleharness/api/session/${SID}/message`, reply: () => ALL },

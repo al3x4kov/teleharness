@@ -13,8 +13,10 @@ import { STATUS, commentsWord, filesWord, hhmm, reviewApi, shortModel, turnsWord
 export const PAGE = 30;
 const FILTERS = [["all", "review.filter.all"], ["chats", "review.filter.chats"], ["runs", "review.filter.runs"], ["returned", "review.filter.returned"]];
 
+const isWaiting = (x) => (typeof x?.needsYou === "boolean" ? x.needsYou : x?.status !== "returned" && x?.status !== "chat-deleted");
+
 export function filterQueue(list, f) {
-  const all = [...(list ?? [])].sort((a, b) => (a.since ?? 0) - (b.since ?? 0));
+  const all = [...(list ?? [])].sort((a, b) => ((isWaiting(a) ? 0 : 1) - (isWaiting(b) ? 0 : 1)) || ((a.since ?? 0) - (b.since ?? 0)));
   if (f === "chats") return all.filter((x) => x.source === "chat");
   if (f === "runs") return all.filter((x) => x.source === "run");
   if (f === "returned") return all.filter((x) => x.status === "returned");
@@ -61,14 +63,16 @@ export default function ReviewQueue({ reviews, offline = false, at = null, now =
           {list.slice(0, shown).map((r) => {
             const s = STATUS[r.status] ?? STATUS.waiting;
             const vb = verifyBadgeOf(r.verification, r.revision);
+            // BUG-462: пустой title с сервера («Чат» больше не приходит) — локализуем на клиенте.
+            const title = r.title || t("common.untitled");
             return (
               <li key={r.id}>
-                <a class={"rq-item" + (selectedId === r.id ? " is-selected" : "")} href={r.href ?? `#/review/${r.id}`} data-key={r.key} aria-current={selectedId === r.id ? "true" : undefined} aria-label={t("review.queue.itemLabel", { status: s.word, title: r.title, files: filesWord(r.files), waited: waited(r.since, now) }) + (vb ? t("review.verify.ariaCheck", { word: vb.word }) : "")} onClick={onSelect ? (e) => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) { e.preventDefault(); onSelect(r); } } : undefined}>
+                <a class={"rq-item" + (selectedId === r.id ? " is-selected" : "")} href={r.href ?? `#/review/${r.id}`} data-key={r.key} aria-current={selectedId === r.id ? "true" : undefined} aria-label={t("review.queue.itemLabel", { status: s.word, title, files: filesWord(r.files), waited: waited(r.since, now) }) + (vb ? t("review.verify.ariaCheck", { word: vb.word }) : "")} onClick={onSelect ? (e) => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) { e.preventDefault(); onSelect(r); } } : undefined}>
                   <span class="rq-chips">
                     <span class={"rv-chip is-" + r.status}><span aria-hidden="true">{s.icon}</span> {s.word}{r.revision > 1 ? ` · ${t("review.rev", { n: r.revision })}` : ""}</span>
                     {vb && <span class={"rv-vbadge is-compact " + vb.cls} data-verdict={r.verification?.verdict}><span aria-hidden="true">{vb.icon}</span> {vb.word}</span>}
                   </span>
-                  <b>{r.title}</b>
+                  <b>{title}</b>
                   <span class="rq-meta">
                     <span>{r.source === "run" ? t("review.source.run") : t("review.source.chat")}{projectLabel(r.project) ? ` · ${projectLabel(r.project)}` : ""}</span>
                     <span>{turnsWord(r.turns)} · {filesWord(r.files)} · <span class="rv-plus">+{r.additions}</span> <span class="rv-minus">−{r.deletions}</span></span>
@@ -87,7 +91,7 @@ export default function ReviewQueue({ reviews, offline = false, at = null, now =
         <summary>{t("review.accepted30")}</summary>
         {accepted == null ? <p class="bd-hint">{t("review.loading")}</p> : accepted.length === 0 ? <p class="bd-hint">{t("review.noAccepted")}</p> : (
           <ul class="rq-list">
-            {accepted.map((r) => <li key={r.id}><a class="rq-item" href={r.href}><span class="rv-chip">✓ {t("review.acceptedAt", { hhmm: hhmm(r.acceptedAt) })}</span><b>{r.title}</b><span class="rq-meta">{filesWord(r.files)}</span></a></li>)}
+            {accepted.map((r) => <li key={r.id}><a class="rq-item" href={r.href}><span class="rv-chip">✓ {t("review.acceptedAt", { hhmm: hhmm(r.acceptedAt) })}</span><b>{r.title || t("common.untitled")}</b><span class="rq-meta">{filesWord(r.files)}</span></a></li>)}
           </ul>
         )}
       </details>

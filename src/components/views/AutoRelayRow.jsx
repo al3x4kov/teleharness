@@ -35,6 +35,12 @@ export function moveUp(order, i) {
 
 const label = (m) => `${modelName(providerCfg.value, m)} · ${engineShortOf(m.providerID)}`;
 
+// BUG-404: модель, которой больше нет в каталоге провайдера пользователя
+// (пропала из /api/provider), помечается в списке — её видно, её можно убрать.
+const isStaleModel = (m) =>
+  !(providerCfg.value?.models ?? []).some((x) => x.providerID === m?.providerID && x.id === m?.modelID);
+const staleLabel = () => (t("autoRelay.stale") !== "autoRelay.stale" ? t("autoRelay.stale") : "нет в каталоге");
+
 export default function AutoRelayRow({ client = api }) {
   const [state, setState] = useState({ status: "loading", on: false, order: [] }); // loading | ready | error
   const [saving, setSaving] = useState(false);
@@ -106,6 +112,7 @@ export default function AutoRelayRow({ client = api }) {
                       <span class="autorelay-n">{i + 1}.</span>
                       <span class="autorelay-name">
                         <span class={"engine-dot" + (engineOf(m.providerID) === "claude" ? " is-claude" : engineOf(m.providerID) === "codex" ? " is-codex" : engineOf(m.providerID) === "acp" ? " is-acp" : "")} aria-hidden="true" /> {label(m)}
+                        {isStaleModel(m) && <span class="autorelay-stale" title={t("autoRelay.staleHint") !== "autoRelay.staleHint" ? t("autoRelay.staleHint") : "Модель недоступна в каталоге — при сохранении будет убрана из списка"}> · {staleLabel()}</span>}
                       </span>
                       <button class="autorelay-btn" type="button" aria-label={t("autoRelay.up", { name: label(m) })} disabled={saving || i === 0} onClick={() => save({ order: moveUp(order, i) })}>↑</button>
                       <button class="autorelay-btn" type="button" aria-label={t("autoRelay.remove", { name: label(m) })} disabled={saving} onClick={() => save({ order: removeAt(order, i) })}>✕</button>

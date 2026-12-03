@@ -5,6 +5,9 @@
 // deps: { sendJson, homeDir, fileRoots, serveWorkspaceFile,
 //         workspaceFileExists, turnFiles, parseWindows, errLog,
 //         dirProblem, driveProblem, dirProblemText, dirAllowed }
+import { statSync } from "node:fs";
+import { canonicalDir, checkDirProblem } from "../lib/workspace-registry.js";
+
 export function fileRoutes(deps) {
   const { sendJson } = deps;
   const inFlightBytes = new Map(); // userId -> reserved bytes for concurrent uploads (BUG-302)
@@ -115,10 +118,38 @@ export function fileRoutes(deps) {
       scope: "user",
       handler: ({ res, url, user }) => {
         const dir = url.searchParams.get("directory") ?? "";
-        const problem = deps.dirProblem(dir) ?? deps.driveProblem(dir);
+        const problem = checkDirProblem(dir, deps.dirProblem) ?? deps.driveProblem(dir);
         if (problem) return sendJson(res, 400, { error: deps.dirProblemText(problem), code: problem });
         if (!deps.dirAllowed(user, dir)) return sendJson(res, 403, { error: "outside your scope" });
-        return sendJson(res, 200, { ok: true });
+        // BUG-438: reject existing non-directory paths (regular files, etc.)
+        let exists = false;
+        let isDir = false;
+        try {
+          const st = statSync(dir);
+          exists = true;
+          isDir = st.isDirectory();
+          if (!isDir) {
+            return sendJson(res, 400, {
+              ok: false,
+              exists: true,
+              isDir: false,
+              code: "not-directory",
+              error: "указанный путь является файлом, а не папкой",
+            });
+          }
+        } catch (err) {
+          if (err?.code === "ENOTDIR") {
+            return sendJson(res, 400, {
+              ok: false,
+              exists: false,
+              isDir: false,
+              code: "not-directory",
+              error: "указанный путь не может быть папкой",
+            });
+          }
+        }
+        const canonical = exists ? canonicalDir(dir) : dir;
+        return sendJson(res, 200, { ok: true, exists, isDir, canonical });
       },
     },
     // Workspace file for chat artifact preview/download (lib/file.js: lexical

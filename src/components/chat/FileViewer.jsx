@@ -385,6 +385,10 @@ export default function FileViewer({ file, onClose }) {
           const { bytes: raw } = decodeDataUrl(file.dataUrl);
           if (dead) return;
           setBytes(raw.byteLength);
+          if (raw.byteLength === 0) {
+            setPhase("empty");
+            return;
+          }
           const cap = isOffice ? OFFICE_CAP : TEXT_CAP;
           if (raw.byteLength > cap) {
             setPhase("too-big");
@@ -451,6 +455,10 @@ export default function FileViewer({ file, onClose }) {
           setPhase("too-big");
           return;
         }
+        if (read.bytes === 0) {
+          setPhase("empty");
+          return;
+        }
         if (isOffice) {
           try {
             const data = await parseOfficeBuffer(read.buffer);
@@ -483,8 +491,12 @@ export default function FileViewer({ file, onClose }) {
     setPhase("error");
   };
 
+  // BUG-414 (регрессия BUG-301): на 403/404/network error и без downloadUrl
+  // кнопка скачивания неактивна (кроме status === -1: ошибка декодирования медиа, где файл доступен).
+  const downloadDisabled = !downloadUrl || (phase === "error" && status !== -1);
+
   const triggerDownload = (e) => {
-    if (!downloadUrl || (phase === "error" && status !== -1) || downloading) {
+    if (downloadDisabled || downloading) {
       e.preventDefault();
       return;
     }
@@ -545,9 +557,11 @@ export default function FileViewer({ file, onClose }) {
 
   const downloadBtn = (label = t("fileViewer.download")) => (
     <a
-      class={"btn-primary file-bin-dl" + (downloading ? " is-busy" : "")}
-      href={downloadUrl || "#"}
-      download={file.name || true}
+      class={"btn-primary file-bin-dl" + (downloading ? " is-busy" : "") + (downloadDisabled ? " is-disabled" : "")}
+      href={downloadDisabled ? undefined : downloadUrl}
+      download={downloadDisabled ? undefined : (file.name || true)}
+      aria-disabled={downloadDisabled ? "true" : undefined}
+      tabIndex={downloadDisabled ? -1 : undefined}
       aria-busy={downloading || undefined}
       onClick={triggerDownload}
     >
@@ -699,7 +713,16 @@ export default function FileViewer({ file, onClose }) {
           {kind === "pdf" && phase === "ready" && (
             <a class="file-head-link" href={url} target="_blank" rel="noopener noreferrer">{t("fileViewer.openFull")}</a>
           )}
-          <a class={"file-head-btn" + (downloading ? " is-busy" : "")} href={downloadUrl || "#"} download={file.name || true} aria-label={t("fileViewer.downloadAria", { name: file.name })} aria-busy={downloading || undefined} onClick={triggerDownload}>
+          <a
+            class={"file-head-btn" + (downloading ? " is-busy" : "") + (downloadDisabled ? " is-disabled" : "")}
+            href={downloadDisabled ? undefined : downloadUrl}
+            download={downloadDisabled ? undefined : (file.name || true)}
+            aria-label={t("fileViewer.downloadAria", { name: file.name })}
+            aria-disabled={downloadDisabled ? "true" : undefined}
+            tabIndex={downloadDisabled ? -1 : undefined}
+            aria-busy={downloading || undefined}
+            onClick={triggerDownload}
+          >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />

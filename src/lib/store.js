@@ -62,6 +62,10 @@ export {
   userProjects,
 } from "./store/state.js";
 export {
+  HISTORY_PAGE,
+  CHAT_CACHE_MAX,
+  clearChatCache,
+  invalidateChatCache,
   cancelEdit,
   canRewind,
   lastUserMessage,
@@ -138,8 +142,10 @@ export {
   admin,
   boot,
   checkProjectDir,
+  clearSessionsCache,
   deleteUpload,
   fileUrl,
+  needsSessionsRefresh,
   refreshAbout,
   refreshAgents,
   refreshClaudeAgents,

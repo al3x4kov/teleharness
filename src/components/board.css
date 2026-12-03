@@ -117,7 +117,7 @@
 .bd-moreitems { margin-top: 8px; width: 100%; }
 
 .bd-menu { position: absolute; z-index: 30; top: 50px; right: 6px; min-width: 240px; max-width: calc(100vw - 32px); background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-1); padding: 6px; display: flex; flex-direction: column; }
-.bd-menu a, .bd-menu button { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px; text-align: left; text-decoration: none; border-radius: 10px; cursor: pointer; }
+.bd-menu a, .bd-menu button { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px; text-align: start; text-decoration: none; border-radius: 10px; cursor: pointer; }
 .bd-menu a:hover, .bd-menu button:hover:not(:disabled), .bd-menu a:focus-visible, .bd-menu button:focus-visible { background: var(--input); }
 .bd-menu button:disabled { opacity: 0.5; cursor: not-allowed; }
 
@@ -159,6 +159,8 @@
   .bd-markall { padding: 0 6px; font-size: 13px; }
   .bd-actions { padding-left: 12px; }
   .bd-actions .bd-btn { flex: 1 1 auto; padding: 0 14px; }
+  /* BUG-460: 15px < 16px вызывал автозум iOS Safari при фокусе селекта. */
+  .bd-select { font-size: 16px; }
 }
 /* после правила телефона: иначе его flex перебивает столбец ≤ 360 (BUG-277) */
 @media (max-width: 360px) {

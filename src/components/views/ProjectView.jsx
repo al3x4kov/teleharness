@@ -34,6 +34,8 @@ export default function ProjectView({ id, client = api }) {
   const [creating, setCreating] = useState(false);
   const [creatingWt, setCreatingWt] = useState(null);
   const [branchInfo, setBranchInfo] = useState(null);
+  const [wsProject, setWsProject] = useState(null);
+  const [resolvedCanonical, setResolvedCanonical] = useState(null);
   const [removing, setRemoving] = useState(false);
   const [openId, setOpenId] = useState(null);
   const [renaming, setRenaming] = useState(null);
@@ -42,28 +44,80 @@ export default function ProjectView({ id, client = api }) {
 
   const dir = typeof id === "string" ? id : "";
   const dirKey = normDir(dir);
-  const origin = "/project/" + encodeURIComponent(dir);
-  const items = sessions.value.filter(
-    (s) => normDir(s.directory) === dirKey && !isSubagentSession(s, agents.value) && !isPipelineStepSession(s),
-  );
-  const groups = groupSessionsByDate(items);
-  const isUserAdded = userProjects.value.some((x) => normDir(x) === dirKey);
-  const name = projectDisplayName(dir) || t("project.fallbackName");
-  const isAdmin = me.value?.role === "admin";
 
+  // BUG-413 + BUG-435: fetch server Workspace Registry entry to merge symlink aliases
+  // (e.g. symlink aliases <-> canonical paths) and detect server-pinned projects.
   useEffect(() => {
-    setBranchInfo(null);
-    if (!dir || typeof client?.gitBranches !== "function") return undefined;
+    setWsProject(null);
+    setResolvedCanonical(null);
+    if (!dir || typeof client?.workspaces !== "function") return undefined;
     let alive = true;
-    client.gitBranches({ directory: dir }).then((r) => {
-      if (alive && r?.repo) setBranchInfo(r);
+    const findMatch = (projects, key) =>
+      projects.find(
+        (p) =>
+          normDir(p?.directory) === key ||
+          (Array.isArray(p?.aliases) && p.aliases.some((a) => normDir(a) === key)),
+      ) ?? null;
+
+    client.workspaces().then(async (r) => {
+      if (!alive) return;
+      const projects = Array.isArray(r?.projects) ? r.projects : [];
+      let matched = findMatch(projects, dirKey);
+      if (!matched && typeof client?.checkDir === "function") {
+        try {
+          const chk = await client.checkDir(dir);
+          if (!alive) return;
+          const canon = typeof chk?.canonical === "string" ? chk.canonical.trim() : "";
+          if (canon && normDir(canon) !== dirKey) {
+            setResolvedCanonical(canon);
+            matched = findMatch(projects, normDir(canon));
+          }
+        } catch {
+          // Ignore dircheck fallback errors
+        }
+      }
+      if (alive && matched) setWsProject(matched);
     }, () => {});
     return () => { alive = false; };
   }, [dir]);
 
-  async function newChat(targetDir = dir) {
+  const effectiveDir = wsProject?.directory || resolvedCanonical || dir;
+  const dirKeys = new Set([dirKey]);
+  if (wsProject?.directory) dirKeys.add(normDir(wsProject.directory));
+  if (resolvedCanonical) dirKeys.add(normDir(resolvedCanonical));
+  if (Array.isArray(wsProject?.aliases)) {
+    for (const a of wsProject.aliases) {
+      const k = normDir(a);
+      if (k) dirKeys.add(k);
+    }
+  }
+
+  const origin = "/project/" + encodeURIComponent(effectiveDir);
+  const items = sessions.value.filter(
+    (s) => dirKeys.has(normDir(s.directory)) && !isSubagentSession(s, agents.value) && !isPipelineStepSession(s),
+  );
+  const groups = groupSessionsByDate(items);
+  const isUserAdded = userProjects.value.some((x) => dirKeys.has(normDir(x)));
+  const isServerPinned = Boolean(wsProject?.pinned);
+  const canRemove = isUserAdded || isServerPinned;
+  const name = wsProject?.isHome
+    ? t("project.home")
+    : (wsProject?.displayLabel || projectDisplayName(effectiveDir) || t("project.fallbackName"));
+  const isAdmin = me.value?.role === "admin";
+
+  useEffect(() => {
+    setBranchInfo(null);
+    if (!effectiveDir || typeof client?.gitBranches !== "function") return undefined;
+    let alive = true;
+    client.gitBranches({ directory: effectiveDir }).then((r) => {
+      if (alive && r?.repo) setBranchInfo(r);
+    }, () => {});
+    return () => { alive = false; };
+  }, [effectiveDir]);
+
+  async function newChat(targetDir = effectiveDir) {
     if (creating || creatingWt) return;
-    if (targetDir === dir) setCreating(true);
+    if (targetDir === effectiveDir) setCreating(true);
     else setCreatingWt(targetDir);
     try {
       await createAndOpen({ directory: targetDir }); // navigates into the chat
@@ -87,33 +141,33 @@ export default function ProjectView({ id, client = api }) {
         </button>
         <div class="project-heading">
           <h1>{name}</h1>
-          <div class="project-sub">{dir}</div>
+          <div class="project-sub">{effectiveDir}</div>
         </div>
-        {isUserAdded && (
+        {canRemove && (
           <button class="icon-btn" type="button" onClick={() => setRemoving(true)} aria-label={t("project.remove")}>
             <Glyph name="trash" size={22} />
           </button>
         )}
       </header>
-      <button class="btn-primary project-new" type="button" onClick={() => newChat(dir)} disabled={creating || Boolean(creatingWt) || !dir} aria-busy={creating ? "true" : undefined}>
+      <button class="btn-primary project-new" type="button" onClick={() => newChat(effectiveDir)} disabled={creating || Boolean(creatingWt) || !effectiveDir} aria-busy={creating ? "true" : undefined}>
         {creating ? <span class="btn-spin" aria-hidden="true" /> : <Glyph name="plus" />}
         {creating ? t("home.creating") : t("project.newChat", { name })}
       </button>
       {/* FEAT-18.8: git проекта (не под git — экран так и скажет) */}
-      {dir && (
-        <button class="gbtn git-open" type="button" data-feat="FEAT-18.8" onClick={() => navigate(gitHash({ directory: dir }))}>
+      {effectiveDir && (
+        <button class="gbtn git-open" type="button" data-feat="FEAT-18.8" onClick={() => navigate(gitHash({ directory: effectiveDir }))}>
           <BranchIcon /> Git
         </button>
       )}
       {/* FEAT-20.7: рабочие копии репозитория проекта */}
-      {dir && (
-        <button class="gbtn git-open" type="button" data-feat="FEAT-20.7" onClick={() => navigate(`/worktrees?${new URLSearchParams({ directory: dir })}`)}>
+      {effectiveDir && (
+        <button class="gbtn git-open" type="button" data-feat="FEAT-20.7" onClick={() => navigate(`/worktrees?${new URLSearchParams({ directory: effectiveDir })}`)}>
           <BranchIcon /> {t("project.worktrees")}
         </button>
       )}
       {/* FEAT-21.1: OpenSpec Workbench + Beads */}
-      {dir && (
-        <button class="gbtn git-open" type="button" data-feat="FEAT-21.1" onClick={() => navigate(`/specs?${new URLSearchParams({ directory: dir })}`)}>
+      {effectiveDir && (
+        <button class="gbtn git-open" type="button" data-feat="FEAT-21.1" onClick={() => navigate(`/specs?${new URLSearchParams({ directory: effectiveDir })}`)}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
             <rect x="9" y="3" width="6" height="4" rx="1" />
@@ -123,8 +177,8 @@ export default function ProjectView({ id, client = api }) {
         </button>
       )}
       {/* FEAT-21.4: admin-only веб-терминал в папке проекта */}
-      {dir && isAdmin && (
-        <button class="gbtn git-open" type="button" data-feat="FEAT-21.4" onClick={() => navigate(`/terminal?${new URLSearchParams({ directory: dir })}`)}>
+      {effectiveDir && isAdmin && (
+        <button class="gbtn git-open" type="button" data-feat="FEAT-21.4" onClick={() => navigate(`/terminal?${new URLSearchParams({ directory: effectiveDir })}`)}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="m4 17 6-6-6-6" />
             <path d="M12 19h8" />
@@ -140,7 +194,7 @@ export default function ProjectView({ id, client = api }) {
               <BranchIcon /> {t("project.branchesCount", { count: branchInfo.local?.length ?? 0 })}
               {(branchInfo.worktrees?.length ?? 0) > 1 ? ` · ${t("project.worktreesCount", { count: branchInfo.worktrees.length })}` : ""}
             </span>
-            <button type="button" class="gbtn git-br-btn" onClick={() => navigate(gitHash({ directory: dir }))}>
+            <button type="button" class="gbtn git-br-btn" onClick={() => navigate(gitHash({ directory: effectiveDir }))}>
               {t("project.manageBranches")}
             </button>
           </div>
@@ -177,8 +231,8 @@ export default function ProjectView({ id, client = api }) {
           ))}
         </section>
       )}
-      {dir && isAdmin && <DevServicesCard directory={dir} client={client} />}
-      {dir && <ProjectCost dir={dir} />}
+      {effectiveDir && isAdmin && <DevServicesCard directory={effectiveDir} client={client} />}
+      {effectiveDir && <ProjectCost dir={effectiveDir} />}
       {loadState === "loading" ? (
         <div class="sk-list" role="status" aria-label={t("project.loading")}>
           {[0, 1, 2].map((i) => (
@@ -242,15 +296,22 @@ export default function ProjectView({ id, client = api }) {
       {removing && (
         <Modal title={t("project.removeQ")} onClose={() => setRemoving(false)}>
           <p class="modal-text">
-            {t("project.removeText", { name: dirBasename(dir) || dir })}
+            {t("project.removeText", { name: dirBasename(effectiveDir) || effectiveDir })}
           </p>
           <div class="modal-actions">
             <button class="btn" type="button" onClick={() => setRemoving(false)}>{t("common.cancel")}</button>
             <button
               class="btn-danger" type="button"
-              onClick={() => {
-                removeUserProject(dir);
-                api.workspaceRemovePin(dir).catch(() => {});
+              onClick={async () => {
+                for (const u of [...userProjects.value]) {
+                  if (dirKeys.has(normDir(u))) removeUserProject(u);
+                }
+                removeUserProject(effectiveDir);
+                if (effectiveDir !== dir) removeUserProject(dir);
+                const rmPin = client?.workspaceRemovePin ?? api.workspaceRemovePin;
+                if (typeof rmPin === "function") {
+                  await rmPin(effectiveDir).catch(() => {});
+                }
                 setRemoving(false);
                 navigate("/projects");
               }}

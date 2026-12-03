@@ -16,7 +16,8 @@
   --add-bg: color-mix(in srgb, #2da44e 14%, transparent);
   --del: #b42318;
   --del-bg: color-mix(in srgb, #d1242f 12%, transparent);
-  --mod: #b26b00;
+  /* BUG-456: #b26b00 давал 4.20:1 на белом (< WCAG AA); #9a5c00 — 5.38:1. */
+  --mod: #9a5c00;
 }
 
 /* ---- shared bits ---- */
@@ -37,17 +38,19 @@
 .frow {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px;
   padding: 6px 8px; border: 0; border-radius: 12px; background: transparent;
-  color: var(--text); font: inherit; text-align: left; cursor: pointer;
+  color: var(--text); font: inherit; text-align: start; cursor: pointer;
 }
 .frow + .frow { border-top: 1px solid var(--border); border-radius: 0; }
 .frow:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .fn { flex: 1; min-width: 0; display: block; }
 .fn b { display: block; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* the folder is cut from the START — the end (closest to the name) stays */
+/* BUG-459: raw `direction: rtl` start-cut рендерился в WebKit/Safari с BiDi-
+   искажениями и наложением глифов («l» налезала на «/»); безопасный LTR
+   ellipsis не искажает порядок символов ни в одном движке. */
 .fn-sub {
   display: block; font-size: 12.5px; color: var(--text-2);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  direction: rtl; text-align: left;
+  direction: ltr; text-align: left;
 }
 .fn-sub bdi { direction: ltr; unicode-bidi: isolate; }
 /* TASK-18.13 D11: a short label («корень проекта · изменён») is not a path —
@@ -88,7 +91,7 @@
 .chg {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin: 10px 0 4px;
   padding: 8px 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface);
-  color: var(--text); font: inherit; text-align: left; cursor: pointer;
+  color: var(--text); font: inherit; text-align: start; cursor: pointer;
 }
 .chg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .chg .ic {
@@ -239,7 +242,7 @@
 .gset .gfield input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .gset .gopt {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 6px 4px;
-  border: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer;
+  border: 0; background: transparent; color: var(--text); font: inherit; text-align: start; cursor: pointer;
 }
 .gset .gopt + .gopt { border-top: 1px solid var(--border); }
 .gset .gopt .chk.radio { border-radius: 50%; }

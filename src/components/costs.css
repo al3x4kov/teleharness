@@ -14,7 +14,13 @@
 .cost-small { font-size: 12.5px; }
 .cost-num { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 .cost-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; vertical-align: middle; border: none; background: none; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
-.cost-banner { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); font-size: 14px; overflow-wrap: anywhere; }
+.cost-banner { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.cost-banner.has-action { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.cost-banner-text { flex: 1 1 auto; min-width: 0; }
+.cost-banner .cost-link { min-height: auto; padding: 2px 4px; vertical-align: baseline; flex: 0 0 auto; }
+@media (pointer: coarse) {
+  .cost-banner .cost-link { min-height: 44px; }
+}
 .cost-banner.is-warn { border-color: var(--warning); }
 .cost-banner.is-error { border-color: var(--error); color: var(--text); }
 .cost-banner.is-offline { border-style: dashed; }

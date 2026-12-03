@@ -94,11 +94,29 @@ export function suggestErrorView(err) {
   return { text: gitErrorText(err, tr("git.view.suggestFailed")), detail: null };
 }
 
-// Any other git error → one line (the server's text when it has one).
+// Any other git error → one line (mapping raw English/404/invalid-directory API
+// errors to clean localized copy, BUG-483).
 export function gitErrorText(err, what) {
   const own = typeof err?.body?.error === "string" && err.body.error.trim() ? err.body.error.trim() : null;
   if (err?.status === 403) return tr("git.err.forbidden", { what });
   if (!err?.status) return tr("git.err.offline", { what });
+  const low = own ? own.toLowerCase() : "";
+  if (low === "session not found" || low === "bad sid" || err?.body?.code === "session_not_found") {
+    return tr("api.policy.sessionNotFound");
+  }
+  if (err?.status === 404) return tr("api.err.notFound", { what });
+  if (low === "outside your scope") return tr("git.err.forbidden", { what });
+  if (low === "admin only") return tr("api.err.policy", { what, reason: tr("api.policy.adminOnly") });
+  if (
+    low === "directory required" ||
+    low === "sid or directory required" ||
+    /invalid directory|not a directory|no such file or directory|enoent|enotdir/i.test(low)
+  ) {
+    return `${what}: ${tr("term.cwdNotFound")}`;
+  }
+  if (err?.status >= 500 && own && serverLang() && !/[а-яё]/i.test(own)) {
+    return tr("api.err.server", { what, status: err.status });
+  }
   return own ? `${what}: ${own}` : tr("git.err.code", { what, status: err.status });
 }
 

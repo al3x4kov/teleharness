@@ -10,36 +10,55 @@ import { unsupportedReasons } from "./readiness.js";
 import { runHref } from "./RunsList.jsx";
 
 export default function StartRun({ definitionId, capabilities, initialVersion = Number(hashQuery().get("v")) || null }) {
-  const [pipes, setPipes] = useState(null), [record, setRecord] = useState(null), [error, setError] = useState(null);
+  const [pipes, setPipes] = useState(null), [record, setRecord] = useState(null);
+  const [pipesError, setPipesError] = useState(null), [pickError, setPickError] = useState(null);
   const [commands, setCommands] = useState(null);
   const [pick, setPick] = useState(definitionId ?? ""), [version, setVersion] = useState(initialVersion);
   const [busy, setBusy] = useState(false), [startError, setStartError] = useState(""), [done, setDone] = useState(null);
   const [values, setValues] = useState({}), [tried, setTried] = useState(false); // FEAT-19.16: run inputs
   const requestId = useRef(crypto.randomUUID());
+  const prevDefId = useRef(definitionId);
   useEffect(() => {
-    api.temporalDefinitions().then(setPipes, setError);
+    if (prevDefId.current !== definitionId) {
+      prevDefId.current = definitionId;
+      setPick(definitionId ?? "");
+      setPickError(null);
+      setVersion(initialVersion);
+    }
+  }, [definitionId]);
+  useEffect(() => {
+    api.temporalDefinitions().then(setPipes, setPipesError);
     api.temporalCommands?.().then((r) => setCommands(r?.items ?? []), () => setCommands(null));
   }, []);
   useEffect(() => {
-    if (!pick) { setRecord(null); return undefined; }
+    if (!pick) { setRecord(null); setPickError(null); return undefined; }
     let alive = true;
     setRecord(null);
+    setPickError(null);
     api.temporalDefinition(pick).then(
       (r) => {
         if (!alive) return;
         setRecord(r);
+        setPickError(null);
         setVersion((v) => (r.versions.some((x) => x.version === v) ? v : r.versions.at(-1)?.version ?? null));
       },
-      (e) => { if (alive) setError(e); },
+      (e) => { if (alive) setPickError(e); },
     );
     return () => { alive = false; };
   }, [pick]);
   useEffect(() => { requestId.current = crypto.randomUUID(); setStartError(""); }, [pick, version]);
 
-  if (error) return <Empty icon="⚠" title={t("temporal.pipes.loadError")} actions={<a class="t-btn" href="#/temporal/pipes">{t("temporal.view.toPipes")}</a>}><p>{errorText(error)}</p></Empty>;
+  if (pipesError) return <Empty icon="⚠" title={t("temporal.pipes.loadError")} actions={<a class="t-btn" href="#/temporal/pipes">{t("temporal.view.toPipes")}</a>}><p>{errorText(pipesError)}</p></Empty>;
   if (!pipes) return <Skeleton rows={2} />;
   const published = pipes.filter((p) => p.latestVersion || p.versions?.length);
+  const isPickNotFound = Boolean(pickError && [403, 404].includes(pickError.status));
+  const notFoundTitle = t("temporal.start.pipeNotFound");
+  const notFoundText = t("temporal.start.pipeNotFoundText");
   if (!published.length) {
+    if (isPickNotFound) {
+      return <Empty icon="🔍" title={notFoundTitle} actions={<a class="t-btn t-primary" href="#/temporal/pipes">{t("temporal.view.toPipes")}</a>}>
+        <p>{t("temporal.view.pipeGoneText")}</p></Empty>;
+    }
     return <Empty icon="▶" title={t("temporal.start.nothing")} actions={<a class="t-btn t-primary" href="#/temporal/pipes">{t("temporal.view.toPipes")}</a>}>
       <p>{t("temporal.start.nothingText")}</p></Empty>;
   }
@@ -48,6 +67,7 @@ export default function StartRun({ definitionId, capabilities, initialVersion = 
       <a class="t-btn t-primary" href={runHref(done.workflowId)}>{t("temporal.start.openRun")}</a><a class="t-btn" href="#/temporal">{t("temporal.start.toList")}</a></>}>
       <p>{t("temporal.start.acceptedText", { name: record?.draft?.name ?? record?.versions?.at(-1)?.definition?.name, version: done.version })}</p></Empty>;
   }
+  const selectValue = published.some((p) => p.id === pick) ? pick : "";
   const v = record?.versions.find((x) => x.version === version);
   const reasons = v ? unsupportedReasons(v.definition, capabilities?.subscriptionModels, {
     ledger: capabilities?.ledger,
@@ -79,10 +99,15 @@ export default function StartRun({ definitionId, capabilities, initialVersion = 
     <>
       <div class="t-head"><div><h1>{t("temporal.start.title")}</h1><p class="t-lead">{t("temporal.start.lead")}</p></div></div>
       <div class="t-card t-form">
+        {pickError && (
+          <Banner tone={isPickNotFound ? "warn" : "err"} icon="⚠" title={isPickNotFound ? notFoundTitle : t("temporal.view.pipeError")}>
+            {isPickNotFound ? notFoundText : errorText(pickError)}
+          </Banner>
+        )}
         <label class="t-field"><span>{t("temporal.field.pipe")}</span>
-          <select class="t-input" aria-label={t("temporal.field.pipe")} value={pick} onChange={(e) => setPick(e.currentTarget.value)}>
+          <select class="t-input" aria-label={t("temporal.field.pipe")} value={selectValue} onChange={(e) => { setPick(e.currentTarget.value); setPickError(null); setVersion(null); }}>
             <option value="" disabled>{t("temporal.field.choosePipe")}</option>
-            {published.map((p) => <option key={p.id} value={p.id} selected={p.id === pick}>{p.name}</option>)}
+            {published.map((p) => <option key={p.id} value={p.id} selected={p.id === selectValue}>{p.name}</option>)}
           </select></label>
         {record && <label class="t-field"><span>{t("temporal.field.version")}</span>
           <select class="t-input" aria-label={t("temporal.field.version")} value={version ?? ""} onChange={(e) => setVersion(Number(e.currentTarget.value))}>

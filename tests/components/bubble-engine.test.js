@@ -66,7 +66,9 @@ test("BUG-264 п.2: после Relay на Claude старая ошибка z.ai 
   ]);
   ui.store.me.value = { id: "admin", name: "admin", role: "admin" };
   ui.store.sessions.value = [s];
-  await ui.store.loadProviders?.();
+  // BUG-474 (a19-06): метода loadProviders у стора нет — ?. молча превращал
+  // вызов в no-op. Реальная загрузка каталога провайдеров — refreshProvider().
+  await ui.store.refreshProvider();
   const { root } = t$.mount(ui.ChatView, { id: SID });
   const mark = await t$.waitFor(() => $$(root, ".msg-turn-error")[0]);
   assert.match(mark.textContent, /Исчерпан лимит z\.ai/);

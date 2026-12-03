@@ -6,7 +6,7 @@
 //   DELETE /teleharness/api/workspaces/pins?directory=    — открепить папку (scope: user)
 //   GET    /teleharness/api/workspaces/browse[?path=]     — браузер директорий сервера (scope: admin)
 import path from "node:path";
-import { browseDirectory } from "../lib/workspace-registry.js";
+import { browseDirectory, expandHomeDir, workspaceDirAllowed } from "../lib/workspace-registry.js";
 
 export function workspaceRoutes(deps) {
   const {
@@ -82,21 +82,29 @@ export function workspaceRoutes(deps) {
       method: "POST",
       path: "/teleharness/api/workspaces/pins",
       scope: "user",
-      handler: async ({ req, res, user }) => {
+      handler: async ({ req, res, user, admin }) => {
         let body;
         try {
           body = await readJsonBody(req, 16 * 1024);
         } catch (err) {
           return sendJson(res, err?.status || 400, { error: err?.message || "Некорректный JSON" });
         }
-        const dir = String(body?.directory ?? "").trim();
+        const rawDir = String(body?.directory ?? "").trim();
+        if (!rawDir) {
+          return sendJson(res, 400, { error: "Нужен абсолютный путь к папке." });
+        }
+        if (/(^|[\\/])\.\.([\\/]|$)/.test(rawDir)) {
+          return sendJson(res, 400, { error: "Путь не должен содержать «..»." });
+        }
+        const isAdminUser = Boolean(admin ?? (user?.role === "admin"));
+        const dir = isAdminUser ? expandHomeDir(rawDir) : rawDir;
         if (!dir || !path.isAbsolute(dir)) {
           return sendJson(res, 400, { error: "Нужен абсолютный путь к папке." });
         }
-        if (!dirAllowed(user, dir)) {
+        if (!workspaceDirAllowed(user, dir, { admin: isAdminUser, dirAllowed, dirProblem })) {
           return sendJson(res, 403, { error: "Папка вне вашей области доступа." });
         }
-        const r = registry.addPin(user.id, dir);
+        const r = registry.addPin(user.id, dir, { expandTilde: isAdminUser });
         if (!r.ok) return sendJson(res, r.status || 400, { error: r.error });
         sendJson(res, 200, r);
       },

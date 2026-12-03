@@ -210,8 +210,15 @@ test("LogsTab: показывает диагностику systemd-journal пр�
       reply: () => ({ id: "ses_diag_1", title: "Разбор" }),
     },
     {
+      // BUG-474 (a19-05): api.prompt шлёт POST /prompt (не /prompt_async), а
+      // openSession — GET /message. Прежний мёртвый мок пропускал 404 в afterEach.
+      method: "GET",
+      path: "/teleharness/api/session/ses_diag_1/message",
+      reply: () => [],
+    },
+    {
       method: "POST",
-      path: "/teleharness/api/session/ses_diag_1/prompt_async",
+      path: "/teleharness/api/session/ses_diag_1/prompt",
       reply: () => ({ ok: true }),
     },
   ]);
@@ -221,5 +228,10 @@ test("LogsTab: показывает диагностику systemd-journal пр�
   const askBtn = byText(h2.root, "button", "Разобрать с агентом");
   assert.ok(askBtn && !askBtn.disabled);
   t$.click(askBtn);
-  await t$.waitFor(() => fetchCalls.some((c) => c.path === "/teleharness/api/session" && c.method === "POST"));
+  // BUG-474 (a19-05): дожидаемся фактической отправки промпта и проверяем, что
+  // уходит очищенный хвост с [REDACTED] — раньше тест завершался раньше запроса.
+  const promptCall = await t$.waitFor(() => fetchCalls.find((c) => c.method === "POST" && c.path === "/teleharness/api/session/ses_diag_1/prompt"));
+  const promptText = JSON.stringify(promptCall.body);
+  assert.ok(promptText.includes("[REDACTED]"), "в промпт уходит [REDACTED]-хвост логов");
+  assert.ok(promptText.includes("teleharness-web.service"), "в промпте назван юнит");
 });

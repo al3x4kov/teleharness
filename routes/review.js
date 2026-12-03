@@ -14,7 +14,7 @@
 //   POST   /teleharness/api/plan/:id/(approve|revise|reject) {key, text?, comment?}
 // Пункты лежат в хранилище владельца: чужой и несуществующий id — один и тот же
 // 404 «Ревью недоступно» (без названия чата); admin пунктов тенантов не видит.
-import { ReviewError, isPlanId, isReviewId } from "../lib/review.js";
+import { OPEN, ReviewError, isPlanId, isReviewId } from "../lib/review.js";
 import { GitError } from "../lib/git.js";
 import { VERIFY_LIMITS, listProjectOpenSpecChanges, loadOpenSpecCriteria } from "../lib/verify.js";
 import { ENGINE_FAMILIES } from "../shared/verify-common.js";
@@ -44,6 +44,31 @@ export function reviewRoutes(deps) {
   };
   const body = async (req) => {
     const b = await deps.readJsonBody(req, 256 * 1024);
+    return b && typeof b === "object" && !Array.isArray(b) ? b : null;
+  };
+  // BUG-430: empty body is allowed ({}), but non-empty malformed/non-object JSON must return 400.
+  const optionalBody = async (req) => {
+    if (req && typeof req[Symbol.asyncIterator] === "function") {
+      const chunks = [];
+      let total = 0;
+      const limit = 256 * 1024;
+      for await (const ch of req) {
+        const buf = Buffer.isBuffer(ch) ? ch : Buffer.from(ch);
+        total += buf.length;
+        if (total > limit) return null;
+        chunks.push(buf);
+      }
+      const raw = Buffer.concat(chunks).toString("utf8").trim();
+      if (!raw) return {};
+      try {
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+      } catch {
+        return null;
+      }
+    }
+    const b = await deps.readJsonBody(req, 256 * 1024);
+    if (b === undefined) return {};
     return b && typeof b === "object" && !Array.isArray(b) ? b : null;
   };
   const untrustedOf = (user, admin, id) => deps.untrusted(admin, reviews.store.item(user.id, id)?.dir ?? null);
@@ -128,8 +153,12 @@ export function reviewRoutes(deps) {
     // FEAT-22.1: запуск независимой кросс-модельной верификации текущей ревизии
     idRoute("/verify", "POST", async ({ req, res, user, admin }, id) => {
       if (!deps.verifier) return sendJson(res, 503, { error: "Верификатор не настроен на сервере", code: "verifier-unavailable" });
-      const b = (await body(req)) ?? {};
+      const b = await optionalBody(req);
+      if (!b) return sendJson(res, 400, { error: "bad json body" });
       const it = reviews.store.item(user.id, id);
+      if (!OPEN.has(it.state)) {
+        return sendJson(res, 409, { error: "Ревью уже закрыто", code: "closed", state: it.state });
+      }
       if (b.revision != null && Number(b.revision) !== it.revision) {
         return sendJson(res, 409, { error: "Файлы изменились — обновите ревью перед проверкой", code: "stale-revision", revision: it.revision });
       }
@@ -187,14 +216,16 @@ export function reviewRoutes(deps) {
     }),
     // FEAT-22.1: идемпотентный перенос находок верификатора в черновики комментариев ревью
     idRoute("/verify/drafts", "POST", async ({ req, res, user }, id) => {
-      const b = (await body(req)) ?? {};
+      const b = await optionalBody(req);
+      if (!b) return sendJson(res, 400, { error: "bad json body" });
       const verificationId = typeof b.verificationId === "string" && b.verificationId.trim() ? b.verificationId.trim() : null;
       const findingIds = Array.isArray(b.findingIds) ? b.findingIds.filter((x) => typeof x === "string").slice(0, 50) : null;
       const severities = Array.isArray(b.severities) ? b.severities.filter((x) => ["blocker", "warning", "info"].includes(x)) : ["blocker", "warning"];
       return sendJson(res, 200, await reviews.importVerificationDrafts(user.id, id, { verificationId, findingIds, severities }));
     }),
     idRoute("/preview", "POST", async ({ req, res, user }, id) => {
-      const b = (await body(req)) ?? {};
+      const b = await optionalBody(req);
+      if (!b) return sendJson(res, 400, { error: "bad json body" });
       const m = reviews.message(user.id, id, { general: typeof b.general === "string" ? b.general.slice(0, 4000) : "", lang: b.lang });
       return sendJson(res, 200, m);
     }),

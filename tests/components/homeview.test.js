@@ -135,10 +135,19 @@ test("HomeView: поиск без совпадений → «Ничего не �
   const { root } = t$.mount(ui.HomeView);
   await t$.waitFor(() => $$(root, ".swipe").length >= 2);
   t$.typeInto($(root, ".home-search"), "new session");
+  // BUG-481: во время debounce (~160 мс) и запроса честно показывается «Ищем…»,
+  // ложного мгновенного «Ничего не найдено» больше нет; честный пустой статус
+  // приходит только после ответа /session/search — ждём его по-настоящему.
+  await t$.waitFor(() => root.textContent.includes("Ищем…"));
+  await new Promise((r) => setTimeout(r, 300));
+  t$.act(() => {});
   const emptyNs = await t$.waitFor(() => [...root.querySelectorAll("*")].find((el) => /^Ничего не найдено по «new session»/.test(el.textContent.trim()) && el.children.length <= 2));
   assert.equal(!!emptyNs, true, "поиск по сырому 'new session' не находит чаты без названия");
   assert.equal($$(root, ".swipe").length, 0);
   t$.typeInto($(root, ".home-search"), "zzz-нет-такого");
+  await t$.waitFor(() => root.textContent.includes("Ищем…"));
+  await new Promise((r) => setTimeout(r, 300));
+  t$.act(() => {});
   const empty = await t$.waitFor(() => [...root.querySelectorAll("*")].find((el) => /^Ничего не найдено по «zzz-нет-такого»/.test(el.textContent.trim()) && el.children.length <= 2));
   assert.equal(!!empty, true);
   assert.equal($$(root, ".swipe").length, 0);

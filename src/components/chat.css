@@ -385,6 +385,7 @@ div.load-more {
 .msg-files {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: 6px;
   margin-top: 6px;
 }
@@ -1917,6 +1918,15 @@ button.attach.is-link::after {
 .file-head-btn.is-busy,
 .file-bin-dl.is-busy {
   opacity: 0.65;
+  pointer-events: none;
+}
+
+.file-head-btn.is-disabled,
+.file-head-btn[aria-disabled="true"],
+.file-bin-dl.is-disabled,
+.file-bin-dl[aria-disabled="true"] {
+  opacity: 0.38;
+  cursor: default;
   pointer-events: none;
 }
 

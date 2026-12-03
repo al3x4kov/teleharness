@@ -172,3 +172,18 @@ test("BUG-313 + BUG-316 + BUG-320: форк по head_repository.full_name, agen
   assert.equal(passesFilters({ kind: "issue_labeled", repo: "Octo/Hello", labels: ["agent"] }, trigger).ok, true);
 });
 
+test("BUG-411: распознаёт реальный трейлер <agents@teleharness.local> и ветки refs/heads/teleharness/", () => {
+  const pushWith = (ref, message) => normalizeEvent(headers("push", "d-bug411"), {
+    ref,
+    after: "a".repeat(40),
+    repository: { full_name: "octo/hello" },
+    pusher: { name: "owner" },
+    head_commit: { id: "a".repeat(40), message },
+    commits: [{ id: "a".repeat(40), message }],
+  });
+
+  assert.equal(pushWith("refs/heads/feature/ci-fix", "Fix CI\n\nCo-Authored-By: claude <agents@teleharness.local>").agentPush, true);
+  assert.equal(pushWith("refs/heads/teleharness/issue-42", "Automated PR").agentPush, true);
+  assert.equal(pushWith("refs/heads/feature/ci-fix", "Human commit").agentPush, false);
+});
+

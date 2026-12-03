@@ -17,6 +17,16 @@ const LOCALES_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 
 let win = null;
 
+// BUG-412 (a19-01): пин локали должен существовать ДО статических импортов
+// src/lib/* в самих тестах. Импорты тест-файла вычисляются до его тела, но ПОСЛЕ
+// своих собственных импортов: tests/components/*.test.js подключают
+// ./helpers/dom.mjs (или load.mjs -> dom.mjs) раньше src/lib/turn.js и т.п.,
+// поэтому топ-уровневый пин dom.mjs успевает встать до инициализации i18n.js —
+// тестовый экземпляр i18n и esbuild-бандл компонента больше не расходятся (en/ru).
+// Кто хочет тестировать другую локаль — задаёт __TELEHARNESS_LANG__ до импорта
+// харнесса (или передаёт setupDom({ lang }) до loadUI): значение не перетирается.
+if (globalThis.__TELEHARNESS_LANG__ === undefined) globalThis.__TELEHARNESS_LANG__ = "ru";
+
 // Конструкторы, которые оставляем node-овыми: сетевой стек (Response нужен
 // фейковому fetch), URL (createObjectURL), AbortController/AbortSignal
 // (store.replySignal → AbortSignal.timeout), а также всё, что happy-dom
@@ -56,7 +66,7 @@ function define(key, value) {
   Object.defineProperty(globalThis, key, { value, writable: true, configurable: true, enumerable: true });
 }
 
-export function setupDom({ url = "https://teleharness.test/teleharness/" } = {}) {
+export function setupDom({ url = "https://teleharness.test/teleharness/", lang } = {}) {
   if (win) return win;
   win = new Window({ url, width: 1280, height: 900 });
 
@@ -136,6 +146,11 @@ export function setupDom({ url = "https://teleharness.test/teleharness/" } = {})
 
   // FEAT-03.30: load lazy locale JSONs directly from src/lib/i18n/locales/ in happy-dom tests.
   define("__TELEHARNESS_LOAD_DICT__", (id) => JSON.parse(readFileSync(path.join(LOCALES_DIR, `${id}.json`), "utf8")));
+  // Legacy component tests assert Russian strings; runtime defaults to English ("en").
+  // BUG-474 (a19-09): локаль конфигурируема — setupDom({ lang: "en" | "ar" | ... })
+  // выставляет пин явно; без опции действует топ-уровневый/дефолтный "ru".
+  if (lang !== undefined) define("__TELEHARNESS_LANG__", lang);
+  else if (globalThis.__TELEHARNESS_LANG__ === undefined) define("__TELEHARNESS_LANG__", "ru");
 
   installFetch();
 
@@ -165,8 +180,15 @@ export function setupDom({ url = "https://teleharness.test/teleharness/" } = {})
       }
       send(body) {
         const size = typeof body?.size === "number" ? body.size : 0;
+        // BUG-474 (a19-09): FormData/File/Blob не теряются молча — фейковый
+        // fetch сохраняет их в fetchCalls[..].body как есть, тесты загрузок
+        // могут проверить payload; строки по-прежнему парсятся как JSON.
+        const passthrough =
+          typeof body === "string" ||
+          (typeof FormData === "function" && body instanceof FormData) ||
+          (typeof Blob === "function" && body instanceof Blob);
         globalThis
-          .fetch(this.url, { method: this.method, headers: this.headers, body: typeof body === "string" ? body : undefined })
+          .fetch(this.url, { method: this.method, headers: this.headers, body: passthrough ? body : undefined })
           .then(async (res) => {
             if (this.aborted) return;
             this.upload.onprogress?.({ lengthComputable: size > 0, loaded: size, total: size });
@@ -212,7 +234,9 @@ export function installFetch(extra = []) {
   routes = [...extra, ...BASE_ROUTES];
   fetchCalls.length = 0;
   define("fetch", async (input, init = {}) => {
-    const u = new URL(String(input), "https://teleharness.test");
+    // BUG-474 (a19-09): относительные URL резолвим против location.href теста
+    // (setupDom по умолчанию https://teleharness.test/teleharness/).
+    const u = new URL(String(input), globalThis.location?.href || "https://teleharness.test/teleharness/");
     const method = (init.method ?? "GET").toUpperCase();
     let body = init.body;
     if (typeof body === "string") {

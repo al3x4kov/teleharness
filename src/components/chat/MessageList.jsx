@@ -124,8 +124,8 @@ export default function MessageList({ sessionId, messages, streamingId, busy = f
   const jumpDoneRef = useRef(null);
   const jumpPagesRef = useRef(0);
 
-  useEffect(() => {
-    // new session: drop local history window, snap to bottom
+  useLayoutEffect(() => {
+    // new session: drop local history window, snap to bottom before paint
     setWindowSize(PAGE);
     revealRef.current = null;
     setExhausted(false);
@@ -309,14 +309,16 @@ export default function MessageList({ sessionId, messages, streamingId, busy = f
     const targetEl = findByMid(el, matchedId);
     if (!el || !targetEl) return undefined;
     jumpDoneRef.current = key;
-    pinnedRef.current = false;
-    setPinned(false);
     const head = parseFloat(getComputedStyle(el).getPropertyValue("--chat-head-h")) || 57;
     const rect = targetEl.getBoundingClientRect();
     const wrapRect = el.getBoundingClientRect();
     const relTop = el.scrollTop + (rect.top - wrapRect.top);
     const centerOff = Math.max(head + 16, (el.clientHeight - rect.height) / 3);
-    el.scrollTop = Math.max(0, relTop - centerOff);
+    const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+    el.scrollTop = Math.min(maxScroll, Math.max(0, relTop - centerOff));
+    const pin = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    pinnedRef.current = pin;
+    setPinned(pin);
     setHighlightMid(matchedId);
     const t = setTimeout(() => setHighlightMid((cur) => (cur === matchedId ? null : cur)), 3200);
     return () => clearTimeout(t);

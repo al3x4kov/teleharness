@@ -2,6 +2,7 @@
 // fixture mock (TELEHARNESS_MOCK=1) or by the real opencode proxy + SSE hub.
 // Zero runtime dependencies - node stdlib only.
 import http from "node:http";
+import zlib from "node:zlib";
 import {createHash} from "node:crypto";
 import { tenantJailFor, tenantKit } from "./lib/claude-tenant.js";
 import { chatFolderFor, ensureChatFolder, existingChatFolder } from "./lib/chat-folder.js";
@@ -59,6 +60,7 @@ import { PendingRemovals, findOwnerlessTenantDirs, planGc, runEmptyChatGc, sweep
 import { TurnUndo, isInside, physicalDir } from "./lib/turn-undo.js";
 import { AutoTitler, TitleStore, makeClaudeTitler } from "./lib/title.js";
 import { markEmptyTail } from "./lib/empty-turn.js";
+import { compactMessages } from "./lib/message-compact.js"; // FEAT-09.32: ?compact=1 history mode
 import { buildSnapshot as buildKbSnapshot, zoneForUser as kbZoneForUser } from "./lib/kb-cache.js";
 import { storeKbTrace } from "./lib/kb-trace.js";
 import { dispatchRoute, validateTable } from "./routes/router.js";
@@ -430,6 +432,21 @@ async function readJsonBody(req, limit) {
     return JSON.parse(raw.toString("utf8"));
   } catch {
     return null;
+  }
+}
+
+// BUG-479: readJsonBody молчит и на пустое тело, и на битом JSON (null в обоих
+// случаях) — маршруты, обязанные отклонять невалидное тело с 400, различают
+// эти случаи явно. Пустое тело → { ok: true, body: {} } (прежнее поведение);
+// переполнение лимита → { tooLarge: true } (413); непустой битый JSON → 400.
+async function readStrictJsonBody(req, limit) {
+  const raw = await readBody(req, limit);
+  if (raw === null) return { ok: false, tooLarge: true };
+  if (raw.length === 0) return { ok: true, body: {} };
+  try {
+    return { ok: true, body: JSON.parse(raw.toString("utf8")) };
+  } catch {
+    return { ok: false, tooLarge: false };
   }
 }
 
@@ -1767,15 +1784,179 @@ function sendJson(res, status, obj) {
   res.end(JSON.stringify(obj));
 }
 
+// ---- BUG-493: HTTP-сжатие крупных JSON/CSV ответов API (gzip/br) -------------
+// Обёртка res ставится на маршрутах таблицы (см. dispatchRoute ниже). Решение —
+// по content-type при writeHead: сжимаются только application/json и text/csv;
+// SSE (text/event-stream), аудио/картинки и прочие бинарные типы идут как есть.
+// Порог — 1024 Б; сжимаем только когда клиент прислал Accept-Encoding: gzip/br.
+const COMPRESS_MIN_BYTES = 1024;
+const COMPRESSIBLE_RE = /^application\/json\b|^text\/csv\b/;
+
+function acceptedCompression(req) {
+  const h = String(req.headers["accept-encoding"] ?? "");
+  if (/\bbr\b/i.test(h)) return "br";
+  if (/\bgzip\b/i.test(h)) return "gzip";
+  return null;
+}
+
+// Первые COMPRESS_MIN_BYTES буферизуются (выбор «сжать/отдать как есть»), дальше
+// крупный ответ течёт через zlib-трансформ без буферизации целиком. Малые ответы
+// (< порога) уходят без изменений — заголовки и содержимое байт в байт. Перехват
+// ставится на сам res (writeHead/write/end), остальные члены остаются нативными.
+function attachCompression(req, res) {
+  if (req.method !== "GET") return res;
+  const enc = acceptedCompression(req);
+  if (!enc) return res;
+  let state = "collect"; // collect → zip (решение принято) | passthrough
+  let status = 200;
+  let headers = null;
+  let zip = null;
+  let size = 0;
+  let done = false;
+  const pending = [];
+  const toBuf = (chunk, rest) => {
+    if (Buffer.isBuffer(chunk)) return chunk;
+    const encArg = typeof rest?.[0] === "string" ? rest[0] : "utf8";
+    return Buffer.from(String(chunk), encArg);
+  };
+  const headerVal = (obj, lower) => {
+    for (const [k, v] of Object.entries(obj)) if (k.toLowerCase() === lower) return v;
+    return undefined;
+  };
+  const flushPlain = (finish, chunk) => {
+    if (headers) origWriteHead(status, headers);
+    else res.statusCode = status;
+    for (const c of pending) origWrite(c);
+    pending.length = 0;
+    if (!finish) return;
+    if (chunk !== undefined) origEnd(chunk);
+    else origEnd();
+  };
+  const startZip = () => {
+    const out = {};
+    let varyKey = "vary";
+    let varyVal = "";
+    for (const [k, v] of Object.entries(headers ?? {})) {
+      const kl = k.toLowerCase();
+      if (kl === "content-length") continue; // сжатый размер неизвестен заранее → chunked
+      if (kl === "vary") {
+        varyKey = k;
+        varyVal = String(v ?? "");
+      }
+      out[k] = v;
+    }
+    out["content-encoding"] = enc;
+    if (!/\baccept-encoding\b/i.test(varyVal)) {
+      out[varyKey] = varyVal ? `${varyVal}, Accept-Encoding` : "Accept-Encoding";
+    }
+    origWriteHead(status, out);
+    zip = enc === "br"
+      ? zlib.createBrotliCompress({ params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } })
+      : zlib.createGzip();
+    let socketPaused = false;
+    let pendingDrain = false;
+    const emitDrain = () => {
+      if (done || res.destroyed) return;
+      if (socketPaused) {
+        pendingDrain = true;
+        return;
+      }
+      pendingDrain = false;
+      res.emit("drain");
+    };
+    zip.on("data", (c) => {
+      if (!origWrite(c) && !socketPaused && zip && !zip.destroyed) {
+        socketPaused = true;
+        zip.pause();
+        const onSockDrain = () => {
+          socketPaused = false;
+          if (zip && !zip.destroyed) zip.resume();
+          if (pendingDrain) emitDrain();
+        };
+        if (res.socket) res.socket.once("drain", onSockDrain);
+        else res.once("drain", onSockDrain);
+      }
+    });
+    zip.on("drain", emitDrain);
+    zip.on("end", () => { done = true; origEnd(); });
+    zip.on("error", () => res.destroy());
+    res.once("close", () => {
+      if (zip && !zip.writableEnded) zip.destroy();
+    });
+    let ok = true;
+    for (const c of pending) ok = zip.write(c);
+    pending.length = 0;
+    return ok;
+  };
+  const origWriteHead = res.writeHead.bind(res);
+  const origWrite = res.write.bind(res);
+  const origEnd = res.end.bind(res);
+  res.writeHead = (...args) => {
+    if (done) return origWriteHead(...args);
+    const h = args[1];
+    if (args.length === 2 && h && typeof h === "object" && !Array.isArray(h)) {
+      status = Number(args[0]) || res.statusCode;
+      headers = { ...h };
+      const ct = String(headerVal(h, "content-type") ?? "");
+      const alreadyEncoded = headerVal(h, "content-encoding") !== undefined;
+      if (!alreadyEncoded && COMPRESSIBLE_RE.test(ct)) {
+        state = "zip"; // заголовки уйдут при первой отдаче данных (с или без content-encoding)
+        return res;
+      }
+      state = "passthrough";
+      return origWriteHead(status, headers);
+    }
+    state = "passthrough"; // writeHead(статус) / (статус, reason, headers) — как есть
+    return origWriteHead(...args);
+  };
+  res.write = (chunk, ...rest) => {
+    if (done) return origWrite(chunk, ...rest);
+    if (state === "passthrough") return origWrite(chunk, ...rest);
+    const buf = toBuf(chunk, rest);
+    if (state === "zip" && zip) return zip.write(buf);
+    pending.push(buf);
+    size += buf.length;
+    if (state === "zip" && size >= COMPRESS_MIN_BYTES) return startZip();
+    return true;
+  };
+  res.end = (chunk, ...rest) => {
+    if (done) return origEnd(chunk, ...rest);
+    if (state === "passthrough") {
+      done = true;
+      return chunk === undefined ? origEnd() : origEnd(chunk, ...rest);
+    }
+    done = true;
+    const hasTail = chunk !== undefined && chunk !== null && typeof chunk !== "function";
+    const tail = hasTail ? toBuf(chunk, rest) : null;
+    if (state === "zip" && zip) {
+      if (tail) zip.end(tail);
+      else zip.end();
+      return res;
+    }
+    if (tail) {
+      pending.push(tail);
+      size += tail.length;
+    }
+    if (state === "zip" && size >= COMPRESS_MIN_BYTES) {
+      startZip();
+      zip.end();
+    } else {
+      flushPlain(true, undefined);
+    }
+    return res;
+  };
+  return res;
+}
+
 // A message list answered whole (pp == null) or as one page with the
 // x-teleharness-has-more / x-teleharness-next-before headers (BUG-08.8, lib/proxy.js).
-function sendPaged(res, list, pp) {
-  if (!pp) return sendJson(res, 200, list);
+function sendPaged(res, list, pp, mapPage = null) {
+  if (!pp) return sendJson(res, 200, mapPage ? mapPage(list) : list);
   const r = paginateMessages(list, pp);
   if (r.error) return sendJson(res, r.error === "unknown before cursor" ? 400 : 502, { error: r.error });
   res.setHeader("x-teleharness-has-more", r.hasMore ? "1" : "0");
   if (r.nextBefore) res.setHeader("x-teleharness-next-before", r.nextBefore);
-  return sendJson(res, 200, r.page);
+  return sendJson(res, 200, mapPage ? mapPage(r.page) : r.page);
 }
 
 function withQuery(pathname, search) {
@@ -2660,7 +2841,8 @@ async function handleApi(req, res, url, user) {
   }
 
   // TASK-12.18: routes migrated to the table (gate → handler).
-  if (await dispatchRoute(API_ROUTES, { req, res, url, user, admin }, { sendJson, dirAllowed })) return;
+  // BUG-493: крупные JSON/CSV ответы таблицы сжимаются gzip/br (см. attachCompression)
+  if (await dispatchRoute(API_ROUTES, { req, res: attachCompression(req, res), url, user, admin }, { sendJson, dirAllowed })) return;
 
 
   // /session/:id/binding, /session/:id/(message|prompt|abort), /session/:id
@@ -2927,7 +3109,16 @@ async function sessionActionRoute({ req, res, url, user, admin, match }) {
   if (action === "message" && req.method === "GET") {
     // BUG-08.8: history pages (?limit=&before=) — opencode 1.19.5 answers
     // 400 on `before`, so the slice is cut here (lib/proxy.js contract).
-    const pp = pageParams(`/x${q}`);
+    // FEAT-09.32: opt-in ?compact=1 trims completed tool inputs/outputs on the returned page.
+    const wantCompact = url.searchParams.get("compact") === "1" || url.searchParams.get("compact") === "true";
+    const maybeCompact = wantCompact ? compactMessages : null;
+    const stripCompact = (qs) => {
+      if (!qs || !qs.includes("compact=")) return qs;
+      const u = new URL(`/x${qs}`, "http://x");
+      u.searchParams.delete("compact");
+      return u.search;
+    };
+    const pp = pageParams(`/x${stripCompact(q)}`);
     if (pp?.error) return sendJson(res, 400, { error: pp.error });
     if (relays.has(id)) {
       // FEAT-11.18: чат с передачами — истории обоих движков одной лентой
@@ -2937,7 +3128,7 @@ async function sessionActionRoute({ req, res, url, user, admin, match }) {
         if (!dirAllowed(user, rdir)) return sendJson(res, 403, { error: "outside your scope" });
       }
       const merged = await wholeChatMessages(id, rdir);
-      return sendPaged(res, admin ? merged : redactMessages(merged), pp);
+      return sendPaged(res, admin ? merged : redactMessages(merged), pp, maybeCompact);
     }
     if (claude.has(id)) {
       const cdir = claude.dirOf(id);
@@ -2946,7 +3137,7 @@ async function sessionActionRoute({ req, res, url, user, admin, match }) {
         if (!dirAllowed(user, cdir)) return sendJson(res, 403, { error: "outside your scope" });
       }
       const merged = await claude.mergedMessages(id, cdir ?? HOME_DIR, UPSTREAM);
-      return sendPaged(res, admin ? merged : redactMessages(merged), pp);
+      return sendPaged(res, admin ? merged : redactMessages(merged), pp, maybeCompact);
     }
     if (OC.api === "v2") {
       // История через адаптер: нарезка limit/below — в listMessages (та же
@@ -2954,22 +3145,30 @@ async function sessionActionRoute({ req, res, url, user, admin, match }) {
       try {
         const dirHint = admin ? (url.searchParams.get("directory") ?? null) : tenantDir;
         instanceReaper.touch(sessionIndex.recById.get(id)?.directory ?? dirHint); // BUG-195: чтение истории поднимает экземпляр папки
+        const shape = (list) => {
+          const base = admin ? markEmptyTail(list) : markEmptyTail(redactMessages(list));
+          return wantCompact ? compactMessages(base) : base;
+        };
         if (pp) {
           const out = await OC.listMessages(id, { directory: dirHint, limit: pp.limit ?? null, before: pp.before ?? null, timeoutMs: PROMPT_OPTS.timeoutMs });
-          return sendOcPage(res, out, admin ? markEmptyTail : (list) => markEmptyTail(redactMessages(list)));
+          return sendOcPage(res, out, shape);
         }
         const whole = await ocWholeMessages(id, dirHint); // без limit/before — вся история, как раньше
         if (!whole) return sendJson(res, 502, { error: "upstream error" });
-        return sendPaged(res, admin ? markEmptyTail(whole) : markEmptyTail(redactMessages(whole)), null);
+        return sendPaged(res, shape(whole), null);
       } catch (err) {
         return ocUpstreamError(res, err, "message");
       }
     }
-    if (admin) return proxyRequest(req, res, withDir(`/session/${id}/message`, q), { ...DEFAULT_OPTS, paginate: true, mapList: markEmptyTail });
+    const cleanQ = stripCompact(q);
+    if (admin) {
+      const mapList = wantCompact ? (list) => compactMessages(markEmptyTail(list)) : markEmptyTail;
+      return proxyRequest(req, res, withDir(`/session/${id}/message`, cleanQ), { ...DEFAULT_OPTS, paginate: true, mapList });
+    }
     // FEAT-12.16: tenants never receive raw commands / server paths. The
     // body is buffered (redaction), so the deadline is generous: a long
     // history over a slow upstream must not be cut at 30 s (CC-28).
-    const full = withDir(`/session/${id}/message`, upQ);
+    const full = withDir(`/session/${id}/message`, stripCompact(upQ));
     const upPath = pp ? pageParams(full).path : full; // limit/before stripped
     try {
       const r = await fetch(`${UPSTREAM}${upPath}`, {
@@ -2977,7 +3176,7 @@ async function sessionActionRoute({ req, res, url, user, admin, match }) {
         signal: AbortSignal.timeout(PROMPT_OPTS.timeoutMs),
       });
       if (!r.ok) return sendJson(res, r.status >= 500 ? 502 : r.status, { error: "upstream error" });
-      return sendPaged(res, markEmptyTail(redactMessages(await r.json())), pp);
+      return sendPaged(res, markEmptyTail(redactMessages(await r.json())), pp, maybeCompact);
     } catch (err) {
       return upstreamError(res, err, "message");
     }
@@ -3252,7 +3451,10 @@ async function sessionActionRoute({ req, res, url, user, admin, match }) {
     if (finish ? claude.finishHungAcp(id) : claude.abort(id)) return sendJson(res, 200, { ok: true });
     if (OC.api === "v2") {
       try {
-        await OC.abort(id, { directory: (admin ? null : tenantDir) ?? null }); // №8: POST /interrupt
+        // №8: POST /interrupt; BUG-400: «Стоп» человека сбрасывает и очередь
+        // досланных follow-up (session.inbox.cancel) — иначе недоставленное
+        // сообщение оставалось «parked» и воскресало при POST /unrevert.
+        await OC.abort(id, { directory: (admin ? null : tenantDir) ?? null, dropQueue: true });
         return sendJson(res, 200, { ok: true });
       } catch (err) {
         return ocUpstreamError(res, err, "abort");
@@ -3652,9 +3854,23 @@ async function sessionPatchDeleteRoute({ req, res, url, user, admin, match }) {
     const raw = await readBody(req, DEFAULT_OPTS.bodyLimit);
     if (raw === null) return sendJson(res, 413, { error: "body too large" });
     let body = null;
+    let bodyBroken = false;
     try {
       body = JSON.parse(raw.toString("utf8"));
-    } catch {}
+    } catch {
+      bodyBroken = raw.length > 0; // BUG-479: непустой битый JSON — 400, пустое тело — прежний no-op
+    }
+    if (bodyBroken || (body !== null && (typeof body !== "object" || Array.isArray(body)))) {
+      return sendJson(res, 400, { error: "bad json body" });
+    }
+    // BUG-479: title — непустая строка после trim, ≤ 200 символов (лимит UI TITLE_MAX).
+    if (body && body.title !== undefined) {
+      const badTitle =
+        typeof body.title !== "string" ||
+        !body.title.trim() ||
+        [...body.title.trim()].length > 200;
+      if (badTitle) return sendJson(res, 400, { error: "title must be a non-empty string of at most 200 characters" });
+    }
     const trimmedTitle = typeof body?.title === "string" && body.title.trim() ? body.title.trim() : null;
     const markRenamed = async () => {
       if (!trimmedTitle) return;
@@ -3792,6 +4008,19 @@ const withClaudeActivity = (list) =>
 const sessionListCache = createListCache({ staleMs: config.TELEHARNESS_LIST_STALE_MS }); // BUG-260
 
 // FEAT-01.60: серверный полнотекстовый поиск по вопросам и ответам доступных пользователю чатов.
+// BUG-417: машинные сессии (дочерние сессии субагентов, шаги пайпов Temporal)
+// исключаются из поиска теми же правилами, что и в списке чатов (HomeView) и на
+// доске (attentionChats): parentID, префикс «⇄ », папка /pipelines/, владелец шага.
+const hiddenMachineSession = (s) => {
+  const ct = typeof s?.id === "string" ? claude.titleInfo?.(s.id)?.title : null;
+  return (
+    s?.parentID != null ||
+    (typeof s?.title === "string" && s.title.startsWith("⇄ ")) ||
+    (typeof ct === "string" && ct.startsWith("⇄ ")) ||
+    PIPE_STEP_DIR_RE.test(String(s?.directory ?? "")) ||
+    Boolean(temporalChatSteps?.owns?.(s?.id))
+  );
+};
 async function sessionSearchRoute({ req, res, url, user, admin }) {
   const q = (url.searchParams.get("q") ?? "").trim();
   const limit = Number(url.searchParams.get("limit")) || 30;
@@ -3816,14 +4045,18 @@ async function sessionSearchRoute({ req, res, url, user, admin }) {
     } catch {
       if (sessionIndex.recById?.size) list = [...sessionIndex.recById.values()];
     }
-    const allowedList = (admin ? list : list.filter((s) => dirAllowed(user, s?.directory))).filter((s) => s?.id && !isTempSessionDir(s?.directory));
+    const overlaid = titler.overlay(list);
+    const listIds = new Set(overlaid.map((s) => s?.id).filter(Boolean));
+    const allowedList = (admin ? overlaid : overlaid.filter((s) => dirAllowed(user, s?.directory))).filter((s) => s?.id && !isTempSessionDir(s?.directory) && !hiddenMachineSession(s));
     const allowedIds = new Set(allowedList.map((s) => s.id));
-    // Локальные чаты раннера (если upstream временно не ответил) тоже проверяются через dirAllowed.
+    // Локальные чаты раннера (если upstream временно не ответил) тоже проверяются через dirAllowed
+    // и не возвращают обратно сессии, уже отклонённые фильтрами выше (BUG-417).
     const claudeSnap = claude.storeSnapshot?.() ?? {};
     for (const [sid, entry] of Object.entries(claudeSnap)) {
-      if (allowedIds.has(sid)) continue;
-      const dir = entry?.directory ?? null;
-      if (isTempSessionDir(dir)) continue;
+      if (allowedIds.has(sid) || listIds.has(sid)) continue;
+      const rec = sessionIndex.recById?.get(sid);
+      const dir = entry?.directory ?? rec?.directory ?? null;
+      if (isTempSessionDir(dir) || hiddenMachineSession({ ...rec, ...entry, id: sid, title: entry?.title ?? rec?.title, parentID: entry?.parentID ?? rec?.parentID })) continue;
       if (admin || (dir && dirAllowed(user, dir))) allowedIds.add(sid);
     }
     await chatSearch.ensureFresh(allowedList, { budget: 15, timeoutMs: 2500 });
@@ -3876,7 +4109,31 @@ async function sessionListRoute({ req, res, url, user, admin, match }) {
     }
     if (!Array.isArray(list)) return sendJson(res, 200, list);
     const out = (admin ? list : list.filter((s) => dirAllowed(user, s?.directory))).filter((s) => !isTempSessionDir(s?.directory));
-    return sendJson(res, 200, withClaudeActivity(titler.overlay(out)).map(withBinding));
+    // FEAT-09.32: strip unused `permissions`/`permission` rulesets (~36% payload)
+    // and emit weak ETag so repeat polls / reloads short-circuit with 304.
+    const payload = withClaudeActivity(titler.overlay(out)).map((s) => {
+      const bound = withBinding(s);
+      if (!bound || typeof bound !== "object" || (!("permissions" in bound) && !("permission" in bound))) return bound;
+      const { permissions: _p1, permission: _p2, ...rest } = bound;
+      return rest;
+    });
+    const body = JSON.stringify(payload);
+    const etag = `W/"${createHash("sha1").update(body).digest("hex").slice(0, 16)}"`;
+    const inm = String(req.headers["if-none-match"] ?? "");
+    if (inm) {
+      const bare = etag.replace(/^W\//, "").replace(/"/g, "");
+      if (inm.split(",").some((tag) => tag.trim().replace(/^W\//, "").replace(/"/g, "") === bare)) {
+        res.writeHead(304, { etag, "cache-control": "no-cache", vary: "Cookie, Accept-Encoding" });
+        return void res.end();
+      }
+    }
+    res.writeHead(200, {
+      "content-type": "application/json",
+      etag,
+      "cache-control": "no-cache",
+      vary: "Cookie, Accept-Encoding",
+    });
+    return void res.end(body);
   } catch (err) {
     return upstreamError(res, err, "session.list");
   }
@@ -3900,7 +4157,13 @@ async function sessionCreateRoute({ req, res, url, user, admin, match }) {
   } else {
     dir = defaultDir(user, CHAT_DIR);
   }
-  const body = await readJsonBody(req, DEFAULT_OPTS.bodyLimit);
+  // BUG-479: непустой битый JSON — 400 (раньше проглатывался и создавалась
+  // сессия); пустое тело / не-JSON-объект — как раньше (создание с дефолтами).
+  const strict = await readStrictJsonBody(req, DEFAULT_OPTS.bodyLimit);
+  if (!strict.ok) {
+    return sendJson(res, strict.tooLarge ? 413 : 400, strict.tooLarge ? { error: "body too large" } : { error: "bad json" });
+  }
+  const body = strict.body;
   const enrollmentProblem=chatRouting.checkCreate();
   if (enrollmentProblem) return sendJson(res,503,enrollmentProblem);
   // BUG-262: папку задаёт только проверенный ?directory= (dirAllowed, абсолютный путь);

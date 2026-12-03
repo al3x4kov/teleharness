@@ -1,5 +1,8 @@
 // FEAT-19.43: unit & integration tests for Temporal pipeline supervisor agent («агент-доводчик»).
 import test from "node:test";
+import { setLang as __pinSetLang } from "../src/lib/i18n.js";
+// BUG-412: пин языка до выполнения тестов — ожидания в этом файле рассчитаны на RU-строки.
+await __pinSetLang("ru", { persist: false, sync: false });
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";

@@ -8,6 +8,7 @@ import "../costs.css";
 import { NO_DATA_TEXT, costApi, costBudgetEvent, costTick, dayTitle, fmtCost, fmtTokens, plural, turnsWord } from "../../lib/costs.js";
 import { navigate } from "../../lib/router.js";
 import { locale, t } from "../../lib/i18n.js";
+import { useModalFocus } from "../Pickers.jsx";
 
 const NB = " ";
 const ENGINE_CLASS = { claude: "is-claude", codex: "is-codex", acp: "is-acp", opencode: "is-teleharness" };
@@ -24,19 +25,21 @@ export function ChatCostSheet({ sid, onClose }) {
   const [err, setErr] = useState(null);
   const tick = costTick.value;
   const ref = useRef(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     costApi.chat(sid).then(setData, setErr);
   }, [sid, tick]);
+  useModalFocus(ref, { inertShell: true });
   useEffect(() => {
-    const back = document.activeElement;
     ref.current?.querySelector("button")?.focus();
-    const key = (e) => { if (e.key === "Escape") onClose(); };
+    const key = (e) => { if (e.key === "Escape") closeRef.current?.(); };
     addEventListener("keydown", key);
-    return () => { removeEventListener("keydown", key); back?.focus?.(); };
+    return () => { removeEventListener("keydown", key); };
   }, []);
   const node = (
-    <div class="sheet-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div class="sheet chat-cost-sheet" role="dialog" aria-modal="true" aria-labelledby="chat-cost-title" ref={ref} data-req="FEAT-20.6">
+    <div class="sheet-backdrop" onMouseDown={(e) => e.target === e.currentTarget && closeRef.current?.()}>
+      <div class="sheet chat-cost-sheet" role="dialog" aria-modal="true" aria-labelledby="chat-cost-title" tabIndex={-1} ref={ref} data-req="FEAT-20.6">
         <div class="sheet-handle" aria-hidden="true" />
         <div class="sheet-head">
           <h2 class="sheet-title" id="chat-cost-title">{t("costs.chat.title")}</h2>
@@ -61,10 +64,11 @@ export function ChatCostBody({ data, onClose }) {
   const total = data.totalMicro;
   const sub = data.billing === "subscription";
   const pv = data.priceVersion;
+  const allNoData = data.turns > 0 && (nd?.count ?? 0) >= data.turns;
   return (
     <>
       <div>
-        <p class="cost-big">{fmtCost(total, { approx: true })}</p>
+        <p class="cost-big">{allNoData ? fmtCost(null) : fmtCost(total, { approx: true })}</p>
         <p class="cost-muted">{t("costs.chat.apiPricesMeta", { turns: turnsWord(data.turns) })}{sub ? t("costs.chat.subNote") : ""}</p>
         {nd.count > 0 && <p class="cost-small cost-warn-text"><span aria-hidden="true">? </span>{t("costs.chat.incomplete")}</p>}
       </div>
@@ -77,14 +81,14 @@ export function ChatCostBody({ data, onClose }) {
         {data.byModel.map((m) => (
           <li key={m.model} class="cost-row">
             <span class="cost-row-main"><span class="cost-row-title" title={m.model}>{m.title}</span><span class="cost-muted cost-small">{t("costs.chat.modelMeta", { turns: turnsWord(m.turns), tokens: fmtTokens(m.tokens) })}{m.noData ? t("costs.chat.noDataCount", { n: m.noData }) : ""}</span></span>
-            <span class="cost-num">{m.noData === m.turns ? <span class="cost-tag is-nodata"><span aria-hidden="true">? </span>{t("costs.noDataShort")}</span> : fmtCost(m.micro)}</span>
+            <span class="cost-num">{m.turns > 0 && m.noData >= m.turns ? <span class="cost-tag is-nodata"><span aria-hidden="true">? </span>{t("costs.noDataShort")}</span> : fmtCost(m.micro)}</span>
           </li>
         ))}
         {data.subagents.count > 0 && (
-          <li class="cost-row"><span>{t("costs.chat.subagents", { n: data.subagents.count })}</span><span class="cost-num">{fmtCost(data.subagents.micro)}</span></li>
+          <li class="cost-row"><span>{t("costs.chat.subagents", { n: data.subagents.count })}</span><span class="cost-num">{(data.subagents.noData ?? 0) >= data.subagents.count ? <span class="cost-tag is-nodata"><span aria-hidden="true">? </span>{t("costs.noDataShort")}</span> : fmtCost(data.subagents.micro)}</span></li>
         )}
         {data.service.count > 0 && (
-          <li class="cost-row"><span>{t("costs.chat.service", { n: data.service.count })}</span><span class="cost-num">{fmtCost(data.service.micro)}</span></li>
+          <li class="cost-row"><span>{t("costs.chat.service", { n: data.service.count })}</span><span class="cost-num">{(data.service.noData ?? 0) >= data.service.count ? <span class="cost-tag is-nodata"><span aria-hidden="true">? </span>{t("costs.noDataShort")}</span> : fmtCost(data.service.micro)}</span></li>
         )}
       </ul>
       <section class="cost-card">

@@ -1,9 +1,9 @@
 // FEAT-20.7: «Рабочие копии» проекта (#/worktrees?directory=…, кр. 15–16;
 // кадры T-15, P-4, D-5): все копии репозитория — чат/запуск, ветка, изменено,
 // размер, состояние, пересечения; «Ветки без чата»; настройки слияния и тестов.
-import { useEffect, useState } from "preact/hooks";
-import { api } from "../../lib/api.js";
-import { navigate } from "../../lib/router.js";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { api, explainApiError } from "../../lib/api.js";
+import { navigate, useRoute } from "../../lib/router.js";
 import { hashDirectory } from "../../lib/git-client.js";
 import { me, setNotice } from "../../lib/store.js";
 import { t } from "../../lib/i18n.js";
@@ -23,37 +23,78 @@ function stateWord(it) {
   return { cls: "", text: t("worktree.state.active") };
 }
 
-export default function WorktreesView() {
-  const dir = hashDirectory();
+export default function WorktreesView({ directory: dirProp = null } = {}) {
+  const route = useRoute();
+  const routeDir = route?.view === "worktrees" && route?.query?.directory ? String(route.query.directory) : null;
+  const dir = dirProp ?? routeDir ?? hashDirectory();
   const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [settings, setSettings] = useState(null);
   const [testCmd, setTestCmd] = useState("");
   const [confirmBranch, setConfirmBranch] = useState(null);
   const [deletingBranch, setDeletingBranch] = useState(false);
   const [wsProjects, setWsProjects] = useState([]);
-  const load = async () => {
+  const mountedRef = useRef(true);
+  const reqIdRef = useRef(0);
+  const prevDirRef = useRef(dir);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      reqIdRef.current += 1;
+    };
+  }, []);
+
+  const load = async (targetDir = dir) => {
+    const reqId = ++reqIdRef.current;
+    if (!targetDir) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError(null);
     try {
-      const r = await wtApi.ofRepo(dir);
+      const r = await wtApi.ofRepo(targetDir);
+      if (!mountedRef.current || reqId !== reqIdRef.current) return;
       setData(r);
       setError(null);
       const withCmd = r.items?.find((x) => x.testCmd !== undefined);
-      if (withCmd && !testCmd) setTestCmd(withCmd.testCmd ?? "");
+      if (withCmd) setTestCmd((prev) => prev || (withCmd.testCmd ?? ""));
     } catch (err) {
-      setError(err?.message ?? t("worktree.view.loadFailed"));
+      if (!mountedRef.current || reqId !== reqIdRef.current) return;
+      setError(explainApiError(err, t("worktree.view.loadFailed")));
+    } finally {
+      if (mountedRef.current && reqId === reqIdRef.current) setLoading(false);
     }
   };
+
   useEffect(() => {
-    if (dir) void load();
-    else {
+    const dirChanged = prevDirRef.current !== dir;
+    prevDirRef.current = dir;
+    if (dirChanged) {
+      reqIdRef.current += 1;
+      setData(null);
+      setError(null);
+      setTestCmd("");
+      setConfirmBranch(null);
+    }
+    if (dir) {
+      void load(dir);
+    } else {
+      reqIdRef.current += 1;
+      setLoading(false);
       api.workspaces().then(
-        (r) => setWsProjects(Array.isArray(r?.projects) ? r.projects : []),
-        () => setWsProjects([]),
+        (r) => mountedRef.current && setWsProjects(Array.isArray(r?.projects) ? r.projects : []),
+        () => mountedRef.current && setWsProjects([]),
       );
     }
-    wtApi.settings().then(setSettings).catch(() => {});
+    wtApi.settings().then((s) => mountedRef.current && setSettings(s)).catch(() => {});
   }, [dir, wtTick.value]);
+
   const name = data?.name ?? (dir ? dir.split(/[\\/]/).filter(Boolean).pop() : "");
+  const isGitRepo = Boolean(data && data.repo !== false);
   const saveSettings = async (patch) => {
     try {
       setSettings(await wtApi.saveSettings(patch));
@@ -82,8 +123,16 @@ export default function WorktreesView() {
         </button>
         <div class="project-heading">
           <h1 class="page-title">{t("worktree.view.title")}</h1>
-          <div class="wt-muted">{name}{data?.items ? t("worktree.view.countOf", { n: data.items.length, max: data.limits?.max ?? 20 }) : ""}</div>
+          <div class="wt-muted">{name}{!error && isGitRepo && data?.items ? t("worktree.view.countOf", { n: data.items.length, max: data.limits?.max ?? 20 }) : ""}</div>
         </div>
+        {dir ? (
+          <button class="icon-btn" type="button" onClick={() => load()} aria-label={t("git.view.refresh")} disabled={loading}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 11a8 8 0 1 0-2.3 5.7" />
+              <path d="M20 4v7h-7" />
+            </svg>
+          </button>
+        ) : null}
       </header>
       <div class="wt-list">
         {!dir ? (
@@ -101,10 +150,17 @@ export default function WorktreesView() {
             </div>
           </div>
         ) : null}
-        {error ? <p class="wt-bad wt-full" role="alert"><span aria-hidden="true">✕</span> {error}</p> : null}
-        {data && data.repo === false ? <p class="wt-muted wt-full">{t("worktree.view.notGit")}</p> : null}
-        {data?.items?.length === 0 ? <p class="wt-muted wt-full">{t("worktree.view.empty")}</p> : null}
-        {(data?.items ?? []).map((it) => {
+        {error ? (
+          <div class="wt-card wt-full" role="alert">
+            <p class="wt-bad"><span aria-hidden="true">✕</span> {error}</p>
+            <div class="wt-card-actions">
+              <button type="button" class="btn" disabled={loading} onClick={() => load()}>{t("common.retry")}</button>
+            </div>
+          </div>
+        ) : null}
+        {!error && data && data.repo === false ? <p class="wt-muted wt-full">{t("worktree.view.notGit")}</p> : null}
+        {!error && isGitRepo && data.items?.length === 0 ? <p class="wt-muted wt-full">{t("worktree.view.empty")}</p> : null}
+        {!error && isGitRepo ? (data.items ?? []).map((it) => {
           const s = stateWord(it);
           return (
             <div class="wt-card" key={it.id}>
@@ -121,8 +177,8 @@ export default function WorktreesView() {
               </div>
             </div>
           );
-        })}
-        {data?.branches?.length ? (
+        }) : null}
+        {!error && isGitRepo && data.branches?.length ? (
           <div class="wt-full">
             <h2 class="wt-section-title">{t("worktree.view.orphanBranches")}</h2>
             {data.branches.map((b) => (
@@ -136,7 +192,7 @@ export default function WorktreesView() {
             ))}
           </div>
         ) : null}
-        {data?.repo !== false && dir ? (
+        {!error && isGitRepo && dir ? (
           <div class="wt-full">
             <h2 class="wt-section-title">{t("worktree.view.settings")}</h2>
             <div class="wt-settings">

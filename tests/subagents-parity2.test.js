@@ -1,6 +1,9 @@
 // TASK-01.81: доводка карточек субагентов до макета (design/mockups-v2/subagents.html).
 // Run: node --test tests/subagents-parity2.test.js
 import { test } from "node:test";
+import { setLang as __pinSetLang } from "../src/lib/i18n.js";
+// BUG-412: пин языка до выполнения тестов — ожидания в этом файле рассчитаны на RU-строки.
+await __pinSetLang("ru", { persist: false, sync: false });
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { agentRun, needsTokenRefresh, showBgBar, stepLabel } from "../src/lib/subagents.js";

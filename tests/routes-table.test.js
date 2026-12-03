@@ -6,7 +6,9 @@ import assert from "node:assert/strict";
 import { SCOPES, dispatchRoute, matchRoute, validateTable } from "../routes/router.js";
 import { fileRoutes } from "../routes/files.js";
 import { catalogRoutes } from "../routes/catalog.js";
-import { isUnderAny } from "../lib/paths.js";
+// BUG-468: реальный dirAllowed/defaultDir из lib/auth.js (их же передаёт боевой
+// server.js в fileRoutes), а не локальный мок через isUnderAny.
+import { dirAllowed, defaultDir } from "../lib/auth.js";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -22,13 +24,15 @@ const sendJson = (res, status, body) => {
   res.status = status;
   res.body = body;
 };
-const dirAllowed = (user, dir) => user.role === "admin" || isUnderAny(String(dir ?? ""), [OWN]);
 const spy = (name, ret = undefined) => (...a) => {
   calls.push([name, ...a]);
   return ret;
 };
 const deps = {
-  sendJson, homeDir: HOME, dirAllowed,
+  sendJson, homeDir: HOME,
+  // BUG-468: прод-семантика (server.js:2675-2677) — dirAllowed из lib/auth.js,
+  // defaultDir + chatDir дают тенанту его первую папку вместо homeDir.
+  dirAllowed, defaultDir, chatDir: HOME,
   fileRoots: (u) => (u.role === "admin" ? undefined : []),
   serveWorkspaceFile: (req, res) => sendJson(res, 200, { served: true }),
   workspaceFileExists: () => true,
@@ -49,7 +53,9 @@ const deps = {
 };
 const TABLE = validateTable([...fileRoutes(deps), ...catalogRoutes(deps)]);
 const ADMIN = { id: "a", role: "admin" };
-const ALICE = { id: "alice", role: "user" };
+// BUG-468: реальный dirAllowed сверяет путь с user.directories (точное
+// нормализованное совпадение) — у ALICE зарегистрирована её собственная папка.
+const ALICE = { id: "alice", role: "user", directories: [OWN] };
 
 async function call(user, method, pathAndQuery) {
   const url = new URL(pathAndQuery, "http://x");
@@ -70,8 +76,12 @@ test("role × route → status (same answers as the former if-chain)", async () 
   const cases = [
     [ADMIN, "GET", "/teleharness/api/usage", 200],
     [ALICE, "GET", "/teleharness/api/usage", 403],
-    [ADMIN, "GET", "/teleharness/api/file?path=a.png", 200], // default HOME for admin
-    [ALICE, "GET", "/teleharness/api/file?path=a.png", 403], // default HOME is outside a tenant's scope
+    [ADMIN, "GET", "/teleharness/api/file?path=a.png", 200], // defaultDir для админа — HOME
+    // BUG-468: с прод-контрактом defaultDir (server.js + lib/auth.js) путь без
+    // ?directory= у тенанта резолвится в его первую папку (OWN), а не в HOME →
+    // не 403 "outside your scope", а ответ обработчика (200 на стабе; на Проме
+    // 404 "not found" для несуществующего файла — уже за пределами гейта).
+    [ALICE, "GET", "/teleharness/api/file?path=a.png", 200],
     [ALICE, "HEAD", `/teleharness/api/file?directory=${q(OWN)}&path=a.png`, 200],
     [ALICE, "GET", `/teleharness/api/file/exists?directory=${q(OWN)}&path=a.png`, 200],
     [ALICE, "GET", `/teleharness/api/file/exists?directory=${q(OWN)}`, 400],
@@ -165,11 +175,14 @@ test("unmatched method or path falls through to the legacy chain", async () => {
   assert.equal((await call(ADMIN, "GET", "/teleharness/api/session")).handled, false);
 });
 
-test("TASK-14.21 dirAllowed: граница сегмента и регистрочувствительность на Linux", async () => {
+test("TASK-14.21 dirAllowed (реальная семантика lib/auth.js): точное совпадение с user.directories", async () => {
   const q = (d) => encodeURIComponent(d);
   // /t/alice2 — не внутри /t/alice (граница сегмента)
   assert.equal((await call(ALICE, "GET", `/teleharness/api/dircheck?directory=${q(OWN + "2")}`)).status, 403);
-  assert.equal((await call(ALICE, "GET", `/teleharness/api/dircheck?directory=${q(path.join(OWN, "sub"))}`)).status, 200);
+  // BUG-468: реальный dirAllowed — точное нормализованное совпадение с
+  // user.directories, БЕЗ поддеревьев: /t/alice/sub не зарегистрирован → 403
+  // {"error":"outside your scope"} (как на живом Проме).
+  assert.equal((await call(ALICE, "GET", `/teleharness/api/dircheck?directory=${q(path.join(OWN, "sub"))}`)).status, 403);
   // На POSIX регистр значим (/t/Alice ≠ /t/alice)
   if (process.platform !== "win32") {
     const upper = OWN.replace("alice", "Alice");

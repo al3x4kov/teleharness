@@ -13,6 +13,10 @@
   <meta name="theme-color" content="#262624" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
+  <!-- BUG-496: iOS Safari PWA — растровая иконка «На экран Домой» (PNG 180×180,
+       SVG iOS для этого игнорирует) и прозрачная строка статуса в standalone-режиме. -->
+  <link rel="apple-touch-icon" sizes="180x180" href="/teleharness/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <script>
@@ -45,6 +49,15 @@
         document.documentElement.style.colorScheme = light ? "light" : "dark";
         setThemeColor(light);
       }
+      var lang = localStorage.getItem("teleharness.lang");
+      if (lang && lang !== "en" && /^[a-z]{2}(?:-[A-Z]{2})?$/.test(lang)) {
+        var pl = document.createElement("link");
+        pl.rel = "preload";
+        pl.as = "fetch";
+        pl.crossOrigin = "anonymous";
+        pl.href = "locales/" + lang + ".json";
+        document.head.appendChild(pl);
+      }
     } catch (e) {
       var light = matchMedia("(prefers-color-scheme: light)").matches;
       document.documentElement.style.colorScheme = light ? "light" : "dark";
@@ -56,7 +69,7 @@
 </head>
 <body>
   <div id="root"></div>
-  <noscript>Teleharness needs JavaScript to run.</noscript>
-  <script src="app.js"></script>
+  <noscript>Teleharness requires JavaScript to run.</noscript>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

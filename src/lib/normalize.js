@@ -405,7 +405,7 @@ const UPLOAD_PATH_RE = new RegExp(`(?:^|[\\s("'‘“\`])((?:\\.{1,2}[\\\\\\/])?
 // [имя](/home/u/a.pdf), [имя](file:///D:/dir/a.png). Такой файл становится карточкой
 // из исходного места (сервер сам проверяет, доступен ли он учётной записи).
 // Голый путь в тексте показом НЕ считается — упомянутые исходники и логи не карточки.
-const PRESENTED_RE = /!?\[([^\]\n]*)\]\(\s*(?:<([^>\n]+)>|([^)\n]+?))\s*\)/g;
+const PRESENTED_RE = /!?\[([^\]\n]*)\]\(\s*(?:<([^>\n]+)>|((?:[^()\n]|\([^()\n]*\))+?))\s*\)/g;
 const CARD_CAP = 40; // владелец 2026-11-11: лимит 8 снят; потолок — от злоупотребления
 
 function localTarget(raw) {
@@ -442,7 +442,7 @@ export function extractPresentedFiles(text) {
   return out;
 }
 
-const STANDALONE_PRESENTED_RE = /^\s*(?:[-*+]\s+|\d+[.)]\s+)?!?\[[^\]\n]*\]\(\s*(?:<([^>\n]+)>|([^)\n]+?))\s*\)[\s.,;]*$/;
+const STANDALONE_PRESENTED_RE = /^\s*(?:[-*+]\s+|\d+[.)]\s+)?!?\[[^\]\n]*\]\(\s*(?:<([^>\n]+)>|((?:[^()\n]|\([^()\n]*\))+?))\s*\)[\s.,;]*$/;
 
 // Splits assistant markdown into prose segments and inline file-card blocks
 // right where standalone [name](absolute path) links appear, never splitting fenced code blocks.

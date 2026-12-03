@@ -2,6 +2,9 @@
 // провайдер openai-codex, id моделей Codex, движки раннера (claude + codex).
 // Run: node --test tests/engine-codex.test.js
 import { test } from "node:test";
+import { setLang as __pinSetLang } from "../src/lib/i18n.js";
+// BUG-412: пин языка до выполнения тестов — ожидания в этом файле рассчитаны на RU-строки.
+await __pinSetLang("ru", { persist: false, sync: false });
 import assert from "node:assert/strict";
 import { CODEX_PROVIDER, engineOf, isCodexModelId, isRunnerEngine, normalizeCodexCatalog, runnerEngineOfModel } from "../shared/engine.js";
 import { ENGINE_LABEL, ENGINE_SHORT, bindingOf, queuedLabel } from "../src/lib/engine.js";

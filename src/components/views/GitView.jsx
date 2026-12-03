@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../../lib/api.js";
 import { me, refreshSessions, sessions } from "../../lib/store.js";
-import { navigate } from "../../lib/router.js";
+import { navigate, useRoute } from "../../lib/router.js";
 import { t } from "../../lib/i18n.js";
 import { dirBasename, projectDisplayName } from "../../lib/normalize.js";
 import { agoLabel, gitErrorText, gitHash, hashDirectory, preselected, pushErrorView, remoteOf, rootInfo, setGitRepo, suggestErrorView, takeReviewSelection } from "../../lib/git-client.js";
@@ -65,14 +65,16 @@ function RefreshIcon() {
 }
 
 export default function GitView({ id = null, directory: dirProp = null, client = api }) {
+  const route = useRoute();
   const sid = id || null;
-  const directory = sid ? null : dirProp ?? hashDirectory();
+  const routeDir = route?.view === "git" && route?.query?.directory ? String(route.query.directory) : null;
+  const directory = sid ? null : (dirProp ?? routeDir ?? hashDirectory());
   const noTarget = !sid && !directory;
   const where = sid ? { sid } : { directory };
   const isAdmin = me.value?.role === "admin";
   const session = sid ? sessions.value.find((s) => s.id === sid) : null;
 
-  const [st, setSt] = useState({ phase: noTarget ? "empty" : "loading", data: null, error: null });
+  const [st, setSt] = useState({ phase: noTarget ? "empty" : "loading", data: null, error: null, errorStatus: null });
   const [wsProjects, setWsProjects] = useState([]);
   const [branches, setBranches] = useState(null);
   const [branchSearch, setBranchSearch] = useState("");
@@ -91,35 +93,63 @@ export default function GitView({ id = null, directory: dirProp = null, client =
   const seeded = useRef(false);
   const knownPaths = useRef(new Set());
   const toastTimer = useRef(0);
+  const mountedRef = useRef(true);
+  const statusReqId = useRef(0);
+  const branchesReqId = useRef(0);
+  const settingsReqId = useRef(0);
 
-  const loadBranches = async () => {
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const loadBranches = async (targetWhere = where) => {
     if (typeof client?.gitBranches !== "function") return;
+    const reqId = ++branchesReqId.current;
     try {
-      const b = await client.gitBranches(where);
+      const b = await client.gitBranches(targetWhere);
+      if (!mountedRef.current || reqId !== branchesReqId.current) return;
       setBranches(b && b.repo ? b : null);
     } catch {
       // non-fatal: status card still works even if branches endpoint is unavailable
     }
   };
 
-  const load = async ({ reseed = false } = {}) => {
+  const load = async ({ reseed = false, reset = false } = {}) => {
+    const reqId = ++statusReqId.current;
+    branchesReqId.current += 1;
     if (noTarget) {
-      setSt({ phase: "empty", data: null, error: null });
+      setSt({ phase: "empty", data: null, error: null, errorStatus: null });
       return;
     }
-    setSt((s) => ({ ...s, phase: s.data ? "refreshing" : "loading", error: null }));
+    const targetWhere = where;
+    const targetSid = sid;
+    setSt((s) =>
+      reset
+        ? { phase: "loading", data: null, error: null, errorStatus: null }
+        : { ...s, phase: s.data ? "refreshing" : "loading", error: null, errorStatus: null },
+    );
     try {
-      const r = await client.gitStatus(where);
-      if (sid) setGitRepo(sid, r?.repo === true, rootInfo(r));
+      const r = await client.gitStatus(targetWhere);
+      if (!mountedRef.current || reqId !== statusReqId.current) return;
+      if (targetSid) setGitRepo(targetSid, r?.repo === true, rootInfo(r));
       if (reseed) {
         seeded.current = false;
         knownPaths.current = new Set();
       }
-      setSt({ phase: "ready", data: r ?? { repo: false }, error: null });
-      if (r?.repo) loadBranches();
+      setSt({ phase: "ready", data: r ?? { repo: false }, error: null, errorStatus: null });
+      if (r?.repo) loadBranches(targetWhere);
       else setBranches(null);
     } catch (err) {
-      setSt((s) => ({ ...s, phase: "error", error: gitErrorText(err, t("git.view.loadFailed")) }));
+      if (!mountedRef.current || reqId !== statusReqId.current) return;
+      setSt((s) => ({
+        ...s,
+        phase: "error",
+        error: gitErrorText(err, t("git.view.loadFailed")),
+        errorStatus: err?.status ?? null,
+      }));
     }
   };
 
@@ -132,23 +162,42 @@ export default function GitView({ id = null, directory: dirProp = null, client =
     setNewBranchName("");
     setNewBranchFrom("");
     setBranchSearch("");
+    setDiffAt(null);
+    setMsg("");
+    setSuggest({ busy: false, error: null });
+    setCommit({ busy: false, error: null });
+    setPush({ busy: false, error: null });
     if (noTarget) {
-      setSt({ phase: "empty", data: null, error: null });
+      statusReqId.current += 1;
+      branchesReqId.current += 1;
+      setSt({ phase: "empty", data: null, error: null, errorStatus: null });
       api.workspaces().then(
-        (r) => setWsProjects(Array.isArray(r?.projects) ? r.projects : []),
-        () => setWsProjects([]),
+        (r) => mountedRef.current && setWsProjects(Array.isArray(r?.projects) ? r.projects : []),
+        () => mountedRef.current && setWsProjects([]),
       );
       return () => clearTimeout(toastTimer.current);
     }
-    load();
+    load({ reset: true });
+    const sReqId = ++settingsReqId.current;
     client.getGitSettings().then(
-      (r) => setPreselect(r?.preselect === "none" ? "none" : "modified"),
-      () => setPreselect("modified"),
+      (r) => {
+        if (mountedRef.current && sReqId === settingsReqId.current) {
+          setPreselect(r?.preselect === "none" ? "none" : "modified");
+        }
+      },
+      () => {
+        if (mountedRef.current && sReqId === settingsReqId.current) setPreselect("modified");
+      },
     );
     // a deep link (#/git/<sid>) before any list was loaded: the chat's title
     // for the subtitle comes from the session list (D10)
     if (sid && !sessions.value.some((s) => s.id === sid)) refreshSessions();
-    return () => clearTimeout(toastTimer.current);
+    return () => {
+      statusReqId.current += 1;
+      branchesReqId.current += 1;
+      settingsReqId.current += 1;
+      clearTimeout(toastTimer.current);
+    };
   }, [sid, directory]);
 
   // Ticks: preselect once both answers are in; after a refresh keep what the
@@ -323,12 +372,24 @@ export default function GitView({ id = null, directory: dirProp = null, client =
       </div>
     );
   } else if (!data && st.phase === "error") {
+    const isNotFound = st.errorStatus === 404;
     body = (
       <div class="set">
         <div class="gcard warn" role="alert">
-          <b><i aria-hidden="true">!</i>{t("git.view.notLoaded")}</b>
+          <b>
+            <i aria-hidden="true">!</i>
+            {isNotFound ? (sid ? t("chat.notFound.title") : t("specs.dirMissing.title")) : t("git.view.notLoaded")}
+          </b>
           <div class="muted">{st.error}</div>
-          <div class="btns"><button type="button" class="gbtn" onClick={() => load()}>{t("common.retry")}</button></div>
+          <div class="btns">
+            {isNotFound ? (
+              <button type="button" class="gbtn" onClick={() => navigate(sid ? "/" : "/projects")}>
+                {sid ? t("chat.notFound.back") : t("common.projects")}
+              </button>
+            ) : (
+              <button type="button" class="gbtn" onClick={() => load()}>{t("common.retry")}</button>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -495,7 +556,7 @@ export default function GitView({ id = null, directory: dirProp = null, client =
                         {b.behind > 0 && <em class="git-br-tag">↓{b.behind}</em>}
                         {b.checkedOutElsewhere && <em class="git-br-tag is-wt">{t("git.branches.inOtherWorktree")}</em>}
                       </div>
-                      {b.subject && <div class="git-br-sub">{b.subject}</div>}
+                      {b.subject && <div class="git-br-sub" title={b.subject}>{b.subject}</div>}
                     </div>
                     {canSwitch && !b.current && (
                       <div class="git-br-acts">
@@ -537,7 +598,7 @@ export default function GitView({ id = null, directory: dirProp = null, client =
                           <div class="git-br-name">
                             <BranchIcon /> <span>{b.name}</span>
                           </div>
-                          {b.subject && <div class="git-br-sub">{b.subject}</div>}
+                          {b.subject && <div class="git-br-sub" title={b.subject}>{b.subject}</div>}
                         </div>
                         {canSwitch && (
                           <div class="git-br-acts">
@@ -572,7 +633,7 @@ export default function GitView({ id = null, directory: dirProp = null, client =
                             {w.isCurrent && <em class="git-br-tag is-on">{t("project.worktreeCurrent")}</em>}
                             {w.isMain && <em class="git-br-tag">{t("project.worktreeMain")}</em>}
                           </div>
-                          {isAdmin && w.path && <div class="git-br-sub git-br-path">{w.path}</div>}
+                          {isAdmin && w.path && <div class="git-br-sub git-br-path" title={w.path}>{w.path}</div>}
                         </div>
                         {isAdmin && w.path && !w.isCurrent && (
                           <div class="git-br-acts">

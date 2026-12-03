@@ -82,6 +82,8 @@ export function createHarness(ui) {
       act(() => render(null, root));
       root.remove();
     }
+    ui.store?.clearChatCache?.();
+    ui.store?.clearSessionsCache?.();
     document.body.innerHTML = ""; // порталы (PickerSheet) живут в body
   }
 

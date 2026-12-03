@@ -577,7 +577,7 @@
   border: none;
   border-radius: var(--r-md);
   background: none;
-  text-align: left;
+  text-align: start;
   transition: background var(--t);
 }
 
@@ -639,7 +639,7 @@
   border: none;
   border-radius: 0;
   background: none;
-  text-align: left;
+  text-align: start;
   font: inherit;
   color: inherit;
   transition: background var(--t);
@@ -738,7 +738,7 @@
   padding: 14px 16px;
   border: none;
   background: none;
-  text-align: left;
+  text-align: start;
   font: inherit;
   color: inherit;
 }
@@ -1767,8 +1767,11 @@
     background: var(--accent-press);
   }
 
-  .btn-danger:hover {
-    opacity: 0.85;
+  .btn-danger:hover:not(:disabled),
+  .btn.btn-danger:hover:not(:disabled) {
+    background: var(--danger-hover, #9e2a26);
+    color: #fff;
+    opacity: 1;
   }
 
   .swipe-action:hover {
@@ -1838,9 +1841,8 @@
   flex-wrap: wrap;
   padding: 0 2px 8px;
 }
-/* BUG-105: пилюли модели и агента — одна строка без переноса; не влезают
-   (402 px, длинное имя агента) — пилюля сжимается, имя режется многоточием.
-   Подсказка «закрепятся…» — следующей строкой .model-bar. */
+/* BUG-105: пилюли модели и агента — одна строка без переноса на широком экране;
+   подсказка «закрепятся…» — следующей строкой .model-bar. */
 .model-pills {
   display: flex;
   align-items: center;
@@ -1881,13 +1883,21 @@
 .model-pill.is-static:hover { border-color: var(--border); }
 .pill-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pill-chev { color: var(--text-3); flex-shrink: 0; transform: rotate(90deg); }
+/* BUG-461: allow pills to wrap on narrow mobile (320-480px) and on 1024-1279px when
+   the right panel narrows the center column, so model/agent names stay readable. */
 @media (max-width: 480px) {
-  .model-pills { flex-wrap: nowrap; gap: 5px; }
+  .model-pills { flex-wrap: wrap; gap: 5px; }
   .model-pill,
-  .perm-pill { padding: 0 8px; gap: 5px; font-size: 12px; }
-  .model-pill.is-agent { flex: 1 1 92px; min-width: 82px; }
-  .model-pill.is-model { flex: 1 2 100px; min-width: 84px; }
-  .perm-pill { flex: 0 1 auto; max-width: 118px; }
+  .perm-pill { padding: 0 10px; gap: 5px; font-size: 13px; }
+  .model-pill.is-agent { flex: 0 1 auto; min-width: 112px; max-width: 100%; }
+  .model-pill.is-model { flex: 0 1 auto; min-width: 120px; max-width: 100%; }
+  .perm-pill { flex: 0 0 auto; max-width: 100%; }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .shell.has-right-panel .model-pills { flex-wrap: wrap; gap: 5px; }
+  .shell.has-right-panel .model-pill.is-agent { flex: 0 1 auto; min-width: 112px; max-width: 100%; }
+  .shell.has-right-panel .model-pill.is-model { flex: 0 1 auto; min-width: 120px; max-width: 100%; }
+  .shell.has-right-panel .perm-pill { flex: 0 0 auto; max-width: 100%; }
 }
 .engine-dot {
   width: 7px;
@@ -1927,7 +1937,7 @@
 .set-hint {
   font-size: 12px;
   line-height: 1.4;
-  color: var(--text-3);
+  color: var(--text-2); /* BUG-456: WCAG AA >= 4.5:1 on 12px helper hints */
   margin-top: 5px;
 }
 
@@ -2207,7 +2217,7 @@
   color: inherit;
   font: inherit;
   font-size: 16px;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -2537,17 +2547,36 @@
   text-align: center;
 }
 
-@media (min-width: 1024px) {
+.host-label[dir="ltr"] {
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: left;
+}
+
+html[dir="rtl"] .host-label[dir="ltr"] {
+  text-align: right;
+}
+
+/* BUG-457: start 2-column Settings split at 1180px (matching board.css) so tablet
+   landscape 1024px (with 280px pinned drawer) gets full ~744px single-column width
+   instead of crushing .settings-pane to 244px.
+   BUG-443: independent vertical scrolling on .settings-root and .settings-pane prevents
+   picking a bottom menu item from opening a blank off-screen right pane and keeps the
+   navigation column visible while scrolling tall sections. */
+@media (min-width: 1180px) {
   .page.settings-page {
     max-width: none;
-    padding-left: 0;
-    padding-right: 0;
+    height: 100%;
+    padding: 0;
+    overflow: hidden;
   }
 
   .settings-cols {
     display: grid;
-    grid-template-columns: minmax(360px, 420px) minmax(0, 1fr);
-    min-height: calc(var(--vvh, 100dvh) - 16px);
+    grid-template-columns: minmax(320px, 380px) minmax(0, 1fr);
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
   }
 
   .has-section .settings-root,
@@ -2556,17 +2585,21 @@
   }
 
   .settings-root {
-    padding: 0 20px 24px;
-    border-right: 1px solid var(--border);
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: calc(8px + env(safe-area-inset-top)) 20px 24px;
+    border-inline-end: 1px solid var(--border);
   }
 
   .settings-head {
     display: block;
   }
 
-  .settings-head h1,
-  .settings-head .settings-root-h {
-    text-align: left;
+  .page-header.settings-head h1,
+  .page-header.settings-head .settings-root-h {
+    text-align: start;
     font-size: 22px;
   }
 
@@ -2577,7 +2610,15 @@
 
   .settings-pane {
     min-width: 0;
-    padding: 0 40px 24px;
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: calc(8px + env(safe-area-inset-top)) 32px 24px;
+  }
+
+  .settings-pane .mcpc-cli-toggle {
+    overflow: hidden;
   }
 
   .settings-section,
@@ -2606,6 +2647,7 @@
 
   .set-crumb {
     display: inline-flex;
+    align-items: center;
     gap: 6px;
   }
 
@@ -2620,7 +2662,7 @@
   }
 
   .settings-section-title-h {
-    text-align: left;
+    text-align: start;
     font-size: 20px;
   }
 
@@ -2636,6 +2678,26 @@
 
   .set-hist-btn:disabled {
     opacity: 0.35;
+  }
+}
+
+@media (min-width: 1180px) and (max-width: 1359px) {
+  .settings-pane .mcpc-cli-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .settings-pane .cost-tabs {
+    flex-wrap: wrap;
+  }
+}
+
+@media (min-width: 1360px) {
+  .settings-cols {
+    grid-template-columns: minmax(360px, 420px) minmax(0, 1fr);
+  }
+
+  .settings-pane {
+    padding-inline: 40px;
   }
 }
 
@@ -2853,3 +2915,13 @@
 .is-push-dimmed .pk-summary { opacity: 0.65; }
 .pk-master-off { color: var(--warning); font-weight: 500; margin-top: 4px; }
 
+/* FEAT-09.32: windowed HomeView incremental load control */
+.home-more-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 12px 0 24px;
+}
+.home-more-btn {
+  min-height: 44px;
+  min-width: 180px;
+}

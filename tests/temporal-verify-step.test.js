@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -9,7 +10,8 @@ import { projectPlan } from "../lib/temporal/prepare-bridge.js";
 import { buildResumePlan, sanitizeSeed } from "../lib/temporal/resume-plan.js";
 import { pipelineArtifacts } from "../lib/temporal/artifacts.js";
 import { createVerifyRunner } from "../lib/verify-runner.js";
-import { createVerifyStepRunner, readVerifyDetails } from "../lib/temporal/verify-step.js";
+import { VERIFY_LIMITS } from "../lib/verify.js";
+import { collectRunDiff, createVerifyStepRunner, readVerifyDetails } from "../lib/temporal/verify-step.js";
 import { modelBridge } from "../lib/temporal/model-bridge.js";
 import { temporalRoutes } from "../routes/temporal.js";
 import { DefinitionStore, slugOf } from "../lib/temporal/definitions.js";
@@ -402,4 +404,47 @@ test("verify-step: maps provider rate limit to quota_wait and blocks forbidden e
   });
   assert.equal(rForbidden.state, "failed");
   assert.equal(rForbidden.nonRetryable, true);
+});
+
+test("BUG-469: collectRunDiff includes untracked files (respecting .gitignore) and truncates >2MB diffs cleanly without maxBuffer failure", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "verify-diff-469-"));
+  const git = (...args) => execFileSync("git", args, {
+    cwd: dir,
+    env: { ...process.env, GIT_AUTHOR_NAME: "Test", GIT_AUTHOR_EMAIL: "t@e.local", GIT_COMMITTER_NAME: "Test", GIT_COMMITTER_EMAIL: "t@e.local" },
+    encoding: "utf8",
+  });
+  try {
+    git("init", "-b", "main");
+    writeFileSync(path.join(dir, ".gitignore"), "ignored.log\n", "utf8");
+    writeFileSync(path.join(dir, "tracked.txt"), "hello\n", "utf8");
+    git("add", ".gitignore", "tracked.txt");
+    git("commit", "-m", "initial");
+
+    // 1. Untracked non-ignored file + ignored file (with base=null and base="main")
+    writeFileSync(path.join(dir, "brand-new.js"), "export const answer = 42;\n", "utf8");
+    writeFileSync(path.join(dir, "ignored.log"), "secret\n", "utf8");
+
+    const rHead = await collectRunDiff({ dir, base: null, untrusted: true });
+    assert.ok(rHead.files.includes("brand-new.js"), "untracked file must appear in files");
+    assert.equal(rHead.files.includes("ignored.log"), false, "gitignored file must be excluded");
+    assert.ok(rHead.diff.includes("diff --git a/brand-new.js b/brand-new.js"), "untracked file header in diff");
+    assert.ok(rHead.diff.includes("+export const answer = 42;"), "untracked file contents in diff");
+    assert.equal(rHead.truncated, false);
+
+    const rBase = await collectRunDiff({ dir, base: "main", untrusted: true });
+    assert.ok(rBase.files.includes("brand-new.js"), "untracked file must appear with base branch too");
+    assert.ok(rBase.diff.includes("+export const answer = 42;"));
+
+    // 2. Tracked diff > 2.2 MiB (exceeds default execFile 2 MiB maxBuffer) -> must NOT return empty diff!
+    const hugeLine = "x".repeat(1000) + "\n";
+    writeFileSync(path.join(dir, "tracked.txt"), hugeLine.repeat(2300), "utf8"); // ~2.3 MB
+
+    const rHuge = await collectRunDiff({ dir, base: "main", untrusted: true });
+    assert.equal(rHuge.truncated, true, "diff > diffMax must set truncated=true");
+    assert.equal(rHuge.diff.length, VERIFY_LIMITS.diffMax, "diff must be cleanly capped at diffMax");
+    assert.ok(rHuge.files.includes("tracked.txt"), "files list must still include tracked.txt");
+    assert.ok(rHuge.files.includes("brand-new.js"), "files list must still include brand-new.js");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

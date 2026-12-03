@@ -192,3 +192,62 @@ test("BUG-302: тенанту backfill всегда []; битый %-код (%zz
     assert.deepEqual(await r.json(), { error: "bad_id" }, `${method} ${p}`);
   }
 });
+
+test("BUG-493 / BUG-451: потоковый export.csv (>100 КБ) не зависает при Accept-Encoding: gzip и br", async () => {
+  const http = await import("node:http");
+  const zlib = await import("node:zlib");
+  const path = await import("node:path");
+  const { CostLedger } = await import("../lib/cost/ledger.js");
+
+  // Засеваем 1 200 строк (>200 КБ CSV, 5 батчей streamCsv → гарантированный backpressure zip.write)
+  const seed = new CostLedger({ file: path.join(tmp.data, "usage-ledger.sqlite"), log: () => {} });
+  try {
+    const day = new Date(now).toISOString().slice(0, 10);
+    const month = day.slice(0, 7);
+    const ins = seed.db.prepare(`
+      INSERT OR IGNORE INTO usage_turns(
+        engine, answer_id, user_id, user_name, sid, title, project, directory,
+        provider_id, model_id, billing, completed_at, day, month, status,
+        t_in, t_out, cost_micro, price_source, price_version, source
+      ) VALUES ('opencode', ?, 'admin', 'admin', 'ses_adm', 'Большой чат для потокового CSV', 'home', ?,
+        'zai-coding-plan', 'glm-5.3', 'subscription', ?, ?, ?, 'ok',
+        1000, 500, 1400, 'table', 1, 'live')
+    `);
+    seed.db.exec("BEGIN");
+    for (let i = 0; i < 1200; i++) {
+      ins.run(`bulk_csv_${i}`, tmp.home, now - 1000 - i, day, month);
+    }
+    seed.db.exec("COMMIT");
+  } finally {
+    seed.close();
+  }
+
+  const fetchRaw = (enc) => new Promise((resolve, reject) => {
+    const req = http.request(`${srv.base}/teleharness/api/costs/export.csv`, {
+      method: "GET",
+      headers: { authorization: `Bearer ${ADMIN}`, "accept-encoding": enc },
+      timeout: 8000,
+    }, (res) => {
+      const chunks = [];
+      res.on("data", (c) => chunks.push(c));
+      res.on("end", () => resolve({ status: res.statusCode, headers: res.headers, raw: Buffer.concat(chunks) }));
+      res.on("error", reject);
+    });
+    req.on("timeout", () => req.destroy(new Error(`CSV ${enc} deadlock timeout`)));
+    req.on("error", reject);
+    req.end();
+  });
+
+  for (const [enc, decompress] of [
+    ["gzip", zlib.gunzipSync],
+    ["br", zlib.brotliDecompressSync],
+  ]) {
+    const r = await fetchRaw(enc);
+    assert.equal(r.status, 200, `${enc}: status=${r.status}`);
+    assert.equal(r.headers["content-encoding"], enc, `${enc}: content-encoding`);
+    const plain = decompress(r.raw).toString("utf8");
+    const lines = plain.trim().split("\r\n");
+    assert.ok(lines.length >= 1201, `${enc}: ожидалось >=1201 строк CSV, получили ${lines.length}`);
+    assert.ok(r.raw.length < plain.length / 4, `${enc}: сжатый CSV (${r.raw.length}) должен быть заметно меньше исходного (${plain.length})`);
+  }
+});

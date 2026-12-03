@@ -22,13 +22,14 @@
 // server.js, CLI-фикстуры — остались бы сиротами), код возврата 1.
 //
 // Классификация файла (QA-05): server, если файл спавнит процесс (spawn(
-// / spawnPortal( / spawnEdge( / spawnSync() или поднимает свой http-сервер,
-// или импортирует хаб. Метка в первых 5 строках решает явно:
+// / spawnPortal( / spawnEdge( / spawnSync( / execFileSync( / execFile( /
+// execSync( / fork() или поднимает свой http-сервер, или импортирует хаб.
+// Метка в первых 5 строках решает явно:
 // `// @suite: server` — server; `// @suite: unit` — исключение для файла,
 // который spawnSync-ит быстрый чистый скрипт. Классификатор экспортируется
 // для tests/run-tests-runner.test.js; при импорте модуль ничего не запускает.
 import { spawn, spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -42,7 +43,10 @@ export function classifySuite(source) {
     const m = /@suite:\s*(server|unit)/.exec(line);
     if (m) return m[1];
   }
-  if (/\bspawn(Portal|Edge|Sync)?\(|http\.createServer\(|from "\.\.?\/(lib\/)?hub\.js"|\/lib\/hub\.js/.test(source)) return "server";
+  // BUG-476: execFileSync/execFile/execSync/fork — такие же примитивы
+  // child_process, как spawn: процессные файлы не должны бежать параллельно
+  // в unit вопреки openspec/specs/qa-process/spec.md («Раннер тестов»).
+  if (/\bspawn(Portal|Edge|Sync)?\(|\bexecFileSync\(|\bexecFile\(|\bexecSync\(|\bfork\(|http\.createServer\(|from "\.\.?\/(lib\/)?hub\.js"|\/lib\/hub\.js/.test(source)) return "server";
   return "unit";
 }
 
@@ -114,10 +118,66 @@ async function runBatched(files, opts, label, BATCH = 0) {
   return worst;
 }
 
+// BUG-470: юнит-тесты python-воркера Temporal и соседних скриптов раньше были
+// осиротевшими — npm test их никогда не запускал (~60+ проверок: taint,
+// verify/rework, supervisor, resume, контракт портала, ru-нормализация).
+// Каждый файл — самостоятельный скрипт: код 0 = все проверки зелёные.
+// (pipeline_command_unit.py / pipeline_command_replay.py уже покрыты
+// tests/temporal-pipeline-command.test.js — здесь их не дублируем.)
+const PY_UNIT_TESTS = [
+  "tests/temporal-worker/pipeline_resume_unit.py",
+  "tests/temporal-worker/pipeline_supervisor_unit.py",
+  "tests/temporal-worker/pipeline_taint_unit.py",
+  "tests/temporal-worker/pipeline_verify_unit.py",
+  "ops/voice/test_ru_normalize.py",
+];
+
+function findPythonBin() {
+  for (const bin of [process.env.TELEHARNESS_TEMPORAL_PYTHON, "python3", "python"].filter(Boolean)) {
+    const probe = spawnSync(bin, ["--version"], { stdio: "ignore", windowsHide: true });
+    if (!probe.error && probe.status === 0) return bin;
+  }
+  return null;
+}
+
+function runPythonUnitTests(files, timeoutMs) {
+  const pyBin = findPythonBin();
+  if (!pyBin) {
+    console.log("[run-tests] python3/python не найден — python-юниты пропущены");
+    return 0;
+  }
+  let worst = 0;
+  const pyEnv = { ...process.env, PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8" };
+  for (const f of files) {
+    if (!existsSync(path.join(ROOT, f))) {
+      console.error(`[run-tests] python: файл пропал из репозитория — ${f}`);
+      worst = 1;
+      continue;
+    }
+    console.log(`[run-tests] python — ${f}`);
+    const r = spawnSync(pyBin, [f], { cwd: ROOT, encoding: "utf8", timeout: timeoutMs, windowsHide: true, env: pyEnv });
+    if (r.error || r.status !== 0) {
+      worst = 1;
+      const tail = ((r.stderr ?? "") + (r.stdout ?? "")).trim().slice(-800);
+      console.error(`[run-tests] python FAIL (${f}, status ${r.status ?? "?"}): ${r.error?.message ?? (tail || "нет вывода")}`);
+    }
+  }
+  return worst;
+}
+
 async function main() {
   const mode = process.argv[2] ?? "all";
   const batchArg = process.argv.find((a) => a.startsWith("--batch="));
-  const BATCH = batchArg ? Math.max(1, Number(batchArg.slice(8))) : 0;
+  // BUG-476: --batch=abc раньше давал Number("abc") → NaN и тихо сбрасывал батчинг.
+  let BATCH = 0;
+  if (batchArg) {
+    const n = Number(batchArg.slice("--batch=".length));
+    if (!Number.isInteger(n) || n < 1) {
+      console.error(`[run-tests] --batch: нужно целое ≥ 1, получено «${batchArg.slice("--batch=".length)}»`);
+      process.exit(2);
+    }
+    BATCH = n;
+  }
   const UNIT_MS = envMs("TELEHARNESS_TEST_TIMEOUT_UNIT_MS", 600_000);
   const SERVER_MS = envMs("TELEHARNESS_TEST_TIMEOUT_SERVER_MS", 300_000);
 
@@ -125,6 +185,12 @@ async function main() {
     readdirSync(path.join(TESTS, dir))
       .filter((f) => f.endsWith(".test.js"))
       .map((f) => path.join("tests", dir, f));
+
+  // BUG-470: тесты Temporal-воркера (tests/temporal-worker/*.test.mjs) раньше
+  // были осиротевшими — плоский list() их не видел, npm test не запускал.
+  const workerJsTests = readdirSync(path.join(TESTS, "temporal-worker"))
+    .filter((f) => f.endsWith(".test.mjs"))
+    .map((f) => path.join("tests", "temporal-worker", f));
 
   // TASK-16.7: тесты плагина v2, песочницы и конфигов opencode (ops/opencode/tests/*.test.mjs)
   // раньше в npm test не входили — регрессии плагина ловились только живьём (BUG-193/194).
@@ -134,7 +200,7 @@ async function main() {
     // on Windows and Linux; macOS has no tenant sandbox (its temp paths are symlinked) — skipped there
     .filter((f) => process.platform !== "darwin" || !SANDBOX_OPS_TESTS.has(f))
     .map((f) => path.join("ops", "opencode", "tests", f));
-  const all = [...list(""), ...list("components"), ...opsTests];
+  const all = [...list(""), ...list("components"), ...workerJsTests, ...opsTests];
   const isServer = (f) => classifySuite(readFileSync(path.join(ROOT, f), "utf8")) === "server";
   const server = all.filter(isServer);
   const unit = all.filter((f) => !server.includes(f));
@@ -154,6 +220,8 @@ async function main() {
   if (mode === "unit" || mode === "all") {
     console.log(`[run-tests] unit/components: ${unit.length} файлов (дедлайн партии ${UNIT_MS} мс)`);
     code = (await runBatched(unit, { serial: false, timeoutMs: UNIT_MS }, "unit", BATCH)) || code;
+    // BUG-470: python-юниты Temporal-воркера — часть unit/all-прогона, дедлайн на файл.
+    code = runPythonUnitTests(PY_UNIT_TESTS, envMs("TELEHARNESS_TEST_TIMEOUT_PY_MS", 120_000)) || code;
   }
   if (mode === "server" || mode === "all") {
     console.log(`[run-tests] server-e2e: ${server.length} файлов (последовательно, дедлайн ${SERVER_MS} мс)`);

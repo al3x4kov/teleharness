@@ -85,13 +85,20 @@ export default function TelegramSection({ client = api } = {}) {
     setNotice(null);
     try {
       const payload = {
-        proxyUrl: proxyInput.trim(),
         portalUrl: portalInput.trim(),
         ...patch,
       };
+      const trimmedProxy = proxyInput.trim();
+      const unchangedRedactedProxy =
+        trimmedProxy === (st?.proxyUrl || "") &&
+        trimmedProxy.includes("[REDACTED]");
+      if (!("proxyUrl" in patch) && !unchangedRedactedProxy) {
+        payload.proxyUrl = trimmedProxy;
+      }
       if (tokenInput.trim()) payload.botToken = tokenInput.trim();
       const next = await client.telegramUpdateConfig(payload);
       setSt(next);
+      setProxyInput(next.proxyUrl || "");
       setTokenInput("");
       setNotice({ ok: true, text: next.botUsername ? t("tg.savedBot", { bot: next.botUsername }) : t("tg.saved") });
     } catch (err) {

@@ -126,7 +126,8 @@ test("/ ISSUE-003 (TemporalView): ровно один <h1> на каждой в�
     { path: "/teleharness/api/temporal/schedules", reply: () => [] },
     { path: "/teleharness/api/temporal/triggers", reply: () => [] },
     { path: "/teleharness/api/admin/temporal-commands", reply: () => ({ items: [], allowedRoots: [] }) },
-    { path: "/teleharness/api/admin/temporal/workflows", reply: () => ({ address: "127.0.0.1:7233", namespace: "default", items: [] }) },
+    // BUG-474 (a19-05): реальный путь с дефисом (как на L37), не /admin/temporal/workflows.
+    { path: "/teleharness/api/admin/temporal-workflows", reply: () => ({ address: "127.0.0.1:7233", namespace: "default", items: [] }) },
   ]);
 
   for (const section of ["runs", "pipes", "schedules", "triggers", "commands", "external"]) {
@@ -134,6 +135,11 @@ test("/ ISSUE-003 (TemporalView): ровно один <h1> на каждой в�
     await t$.waitFor(() => !$(h.root, ".t-skel") && ($(h.root, ".t-head h1, .t-wrap h1") || $(h.root, ".t-empty")));
     const h1s = $$(h.root, "h1");
     assert.equal(h1s.length, 1, `section=${section}: должен быть ровно один <h1>, найдено ${h1s.length} (${h1s.map((x) => x.textContent).join(", ")})`);
+    // BUG-474 (a19-05): external должен показать данные смока, а не экран ошибки.
+    if (section === "external") {
+      await t$.waitFor(() => h.root.textContent.includes("default @ 127.0.0.1:7233"));
+      assert.equal($(h.root, ".t-err"), null, "нет экрана ошибки на вкладке external");
+    }
     h.unmount();
   }
 

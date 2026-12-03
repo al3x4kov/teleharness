@@ -3,6 +3,9 @@
 // wraps hand-written OOXML parts, so the test needs no binary files.
 // Run: node --test tests/office.test.js
 import { test } from "node:test";
+import { setLang as __pinSetLang } from "../src/lib/i18n.js";
+// BUG-412: пин языка до выполнения тестов — ожидания в этом файле рассчитаны на RU-строки.
+await __pinSetLang("ru", { persist: false, sync: false });
 import assert from "node:assert/strict";
 import { deflateRawSync, crc32 } from "node:zlib";
 import {

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import { t, locale } from "../../lib/i18n.js";
 import { CI_ATTEMPTS_MAX } from "../../../shared/temporal-templates.js"; // FEAT-20.3
+import { useModalFocus } from "../Pickers.jsx";
 
 export const KINDS = {
   wait: { cls: "t-wait", icon: "◆", get text() { return t("temporal.kind.wait"); } },
@@ -67,21 +68,24 @@ export function Skeleton({ rows = 4 }) {
 }
 
 // Confirmation sheet (phone: bottom sheet, desktop: dialog). Escape and the
-// scrim close it; focus moves into the sheet and returns on close.
+// scrim close it; focus is trapped inside, .shell is inert, and focus returns on close.
 export function Sheet({ title, onClose, children }) {
   const ref = useRef(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  useModalFocus(ref, { inertShell: true });
   useEffect(() => {
-    const back = document.activeElement;
-    ref.current?.querySelector("textarea,input,button")?.focus();
+    const first = ref.current?.querySelector(
+      'textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), button:not([disabled]), a[href]',
+    );
+    (first ?? ref.current)?.focus?.();
     const key = (e) => { if (e.key === "Escape") closeRef.current?.(); };
     addEventListener("keydown", key);
-    return () => { removeEventListener("keydown", key); back?.focus?.(); };
+    return () => { removeEventListener("keydown", key); };
   }, []);
   const node = (
     <div class="t-scrim" onClick={(e) => { if (e.target === e.currentTarget) closeRef.current?.(); }}>
-      <div class="t-sheet" role="dialog" aria-modal="true" aria-label={title} ref={ref}>
+      <div class="t-sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}>
         <div class="t-grab" aria-hidden="true" />
         <h2>{title}</h2>
         {children}
@@ -188,12 +192,22 @@ export const SUPERVISOR_STATUS_UI = {
   stopped: { get label() { return t("temporal.sup.status.stopped"); }, icon: "⏹", cls: "t-off" },
 };
 
+function localizeEventRef(ref) {
+  if (ref == null) return t("temporal.gh.event");
+  const s = String(ref);
+  if (s === "событие") return t("temporal.gh.event");
+  return s
+    .replace(/ · метка /g, ` · ${t("temporal.gh.labelWord")} `)
+    .replace(/ · новый PR(?=$| ·)/g, ` · ${t("temporal.gh.newPr")}`)
+    .replace(/ · новая задача(?=$| ·)/g, ` · ${t("temporal.gh.newIssue")}`);
+}
+
 export function sourceText(run) {
   if (run.source === "github") {
     const attempt = Number.isSafeInteger(run.attempt) && run.attempt > 0
       ? t("temporal.gh.attempt", { n: run.attempt, max: CI_ATTEMPTS_MAX })
       : "";
-    return `GitHub · ${run.eventRef ?? t("temporal.gh.event")}${attempt}`;
+    return `GitHub · ${localizeEventRef(run.eventRef)}${attempt}`;
   }
   if (run.source === "supervisor") {
     return Number.isSafeInteger(run.attempt) && run.attempt > 0

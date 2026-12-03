@@ -274,7 +274,7 @@ const S = (id, over = {}) => ({ id, key: `review:${id}`, source: "chat", title: 
 test("T-10, кр. 11, P-10: «Ждёт ревью» — самые давние первыми, фильтры «Все / Чаты / Пайпы / Агент правит», «Ещё 30»", async () => {
   const list = [S("rv_b", { since: 2000 }), S("rv_a", { since: 1000, drafts: 3 }), S("rv_p", { source: "run", since: 3000 }), S("rv_r", { status: "returned", needsYou: false, since: 500 })];
   const { root } = t$.mount(ui.ReviewQueue, { reviews: list, now: 10_000 });
-  assert.deepEqual($$(root, ".rq-item").map((a) => a.getAttribute("href")), ["#/review/rv_r", "#/review/rv_a", "#/review/rv_b", "#/review/rv_p"]);
+  assert.deepEqual($$(root, ".rq-item").map((a) => a.getAttribute("href")), ["#/review/rv_a", "#/review/rv_b", "#/review/rv_p", "#/review/rv_r"]);
   assert.deepEqual($$(root, ".rq-filters button").map((b) => b.textContent), ["Все · 4", "Чаты · 3", "Пайпы · 1", "Агент правит · 1"]);
   assert.match($(root, '[data-key="review:rv_a"]').textContent, /3 комментария в черновике/);
   assert.match($(root, '[data-key="review:rv_r"] .rv-chip').textContent, /Агент правит/);

@@ -1,6 +1,9 @@
 // FEAT-11.18 (шаг В): клиентские помощники передачи.
 // Run: node --test tests/relay-client.test.js
 import { test } from "node:test";
+import { setLang as __pinSetLang } from "../src/lib/i18n.js";
+// BUG-412: пин языка до выполнения тестов — ожидания в этом файле рассчитаны на RU-строки.
+await __pinSetLang("ru", { persist: false, sync: false });
 import assert from "node:assert/strict";
 import { lowQuota, placeRelayMarks, suggestRelay, windowWords } from "../src/lib/relay.js";
 

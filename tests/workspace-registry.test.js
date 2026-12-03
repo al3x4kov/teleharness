@@ -15,6 +15,7 @@ import {
 import { workspaceRoutes } from "../routes/workspaces.js";
 import { temporalRoutes } from "../routes/temporal.js";
 import { DefinitionStore } from "../lib/temporal/definitions.js";
+import { dirAllowed } from "../lib/auth.js";
 import { dirProblem, isUnderAny } from "../lib/paths.js";
 
 const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "th-ws-reg-"));
@@ -140,7 +141,6 @@ describe("FEAT-23.1 WorkspaceRegistry + routes RBAC & Temporal integration", () 
 
   const adminUser = { id: "admin", role: "admin", directories: [] };
   const tenantUser = { id: "u1", role: "user", directories: [path.join(tmpRoot, "tenant-home")] };
-  const dirAllowed = (u, d) => u.role === "admin" || isUnderAny(d, u.directories ?? []);
 
   const routes = workspaceRoutes({
     sendJson: (res, status, data) => { res.status = status; res.data = data; },

@@ -89,8 +89,10 @@ test("кр. 18: элемент ревью — key review:<id>, status waiting, n
   assert.equal(s.source, "chat");
 });
 
-test("BUG-277: название пункта — текущее название чата (на конце первого хода чат ещё «Чат»)", async () => {
-  assert.equal(summaryOf(item({ title: null })).title, "Чат");
+test("BUG-277: название пункта — текущее название чата; BUG-462: без локализованного «Чат» (untitled-флаг)", async () => {
+  const untitled = summaryOf(item({ title: null }));
+  assert.equal(untitled.title, "");
+  assert.equal(untitled.untitled, true, "untitled flag must be exposed for client-side localization");
   assert.equal(summaryOf(item({ title: null }), { chatTitle: "Функция скидки в orders.js" }).title, "Функция скидки в orders.js");
   const { ReviewService, ReviewStore } = await import("../lib/review.js");
   const svc = new ReviewService({ store: new ReviewStore({ dir: "/nonexistent-teleharness-test", log: () => {} }), objectsRoot: "/x", tmpDir: "/x", titleOf: (it) => (it.source.sid === "ses_1" ? "  Новое имя  " : null) });

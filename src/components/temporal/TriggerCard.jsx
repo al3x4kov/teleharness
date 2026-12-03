@@ -385,14 +385,14 @@ export default function TriggerCard({ id, capabilities = null } = {}) {
             <>
               <p class="t-lead">
                 {t("temporal.tr.rotateConfirmLead")}
-                {trig.hookId ? " " + t("temporal.tr.rotateConfirmHook") : ""}
+                {(trig.hookConfigured ?? trig.hookId) ? " " + t("temporal.tr.rotateConfirmHook") : ""}
               </p>
               <div class="t-row">
                 <button class="t-btn t-primary" type="button" data-action="confirm-rotate" disabled={busy} onClick={async () => {
                   setBusy(true); setNote("");
                   try {
                     const res = await api.temporalTriggerRotate(id);
-                    setTrig(res);
+                    setTrig((prev) => ({ ...(prev || {}), ...res }));
                     setRotateSheet({ secret: res.secret, note: res.note, githubUpdated: res.githubUpdated });
                   } catch (e) { setNote(errorText(e)); setRotateSheet(null); }
                   finally { setBusy(false); }
@@ -420,7 +420,7 @@ export default function TriggerCard({ id, capabilities = null } = {}) {
         <Sheet title={t("temporal.tr.deleteTitle", { repo: trig.repo })} onClose={() => setDeleteSheet(false)}>
           <ul class="t-consequences">
             <li>{t("temporal.tr.deleteItem1")}</li>
-            {trig.hookId && <li>{t("temporal.tr.deleteItemHook")}</li>}
+            {Boolean(trig.hookConfigured ?? trig.hookId) && <li>{t("temporal.tr.deleteItemHook")}</li>}
             <li>{t("temporal.tr.deleteItemHistory")}</li>
           </ul>
           <div class="t-row">

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import "../costs.css";
 import { me, connection } from "../../lib/store.js";
 import { navigate } from "../../lib/router.js";
-import { NO_DATA_TEXT, clip, costApi, costFilterHint, costTick, dayTitle, fmtCost, fmtTokens, monthTitle, paybackText, plural, projectName, rangeTitle, turnsWord } from "../../lib/costs.js";
+import { NO_DATA_TEXT, clip, costApi, costFilterHint, costTick, dayTitle, fmtCost, fmtDecimal, fmtTokens, monthTitle, paybackText, plural, projectName, rangeTitle, turnsWord } from "../../lib/costs.js";
 import { Modal } from "./HomeView.jsx";
 import { lang, locale, t as tr } from "../../lib/i18n.js";
 
@@ -15,6 +15,8 @@ const offline = () => connection.value?.state === "offline" || (typeof navigator
 const hhmm = (ms) => new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
 const CACHE_KEY = (uid) => `teleharness.costs.summary.${uid}`;
 const ENGINE_CLASS = { claude: "is-claude", codex: "is-codex", acp: "is-acp", opencode: "is-teleharness" };
+const isAllNoData = (turns, noData) => turns > 0 && (noData ?? 0) >= turns;
+const priceAuthor = (by) => (!by || by === "builtin" ? tr("costs.prices.builtin") : by);
 
 function Tabs({ tab, setTab, admin }) {
   if (!admin) return null;
@@ -122,6 +124,7 @@ function Overview({ admin, filter, setFilter, goPrices, goSubs }) {
   const pv = data.priceVersion;
   const tenant = !admin;
   const bf = (data.backfill ?? []).filter((b) => !b.done || b.error);
+  const allNoData = isAllNoData(t.turns, data.noData?.count);
   return (
     <div class="cost-overview">
       <PeriodBar filter={filter} setFilter={setFilter} data={data} />
@@ -133,11 +136,11 @@ function Overview({ admin, filter, setFilter, goPrices, goSubs }) {
       {stale && <div class="cost-banner is-offline" role="status">{tr("costs.overview.stale", { time: hhmm(at) })}</div>}
       {data.ledger && !data.ledger.ok && <LedgerDown admin={admin} inline detail={data.ledger.error} />}
       {bf.map((b) => (
-        <div key={b.source} class={"cost-banner" + (b.error ? " is-warn" : "")} role="status">
+        <div key={b.source} class={"cost-banner" + (b.error ? " is-warn" + (admin ? " has-action" : "") : "")} role="status">
           {b.error ? (
             <>
-              <span aria-hidden="true">! </span>{tr("costs.overview.backfillErr", { source: b.source === "opencode" ? "opencode" : "Claude & Codex", error: b.error })}
-              {admin && <button type="button" class="cost-link" onClick={() => costApi.backfill()}>{tr("costs.overview.backfillRetry")}</button>}
+              <span class="cost-banner-text"><span aria-hidden="true">! </span>{tr("costs.overview.backfillErr", { source: b.source === "opencode" ? "opencode" : "Claude & Codex", error: b.error })}</span>
+              {admin && <>{" "}<button type="button" class="cost-link" onClick={() => costApi.backfill()}>{tr("costs.overview.backfillRetry")}</button></>}
             </>
           ) : (
             <>{tr("costs.overview.backfillRun", { progress: b.progress ?? 0, total: tr(b.source === "opencode" ? "costs.backfillChats" : "costs.backfillTurns", { count: b.total }) })}</>
@@ -145,9 +148,9 @@ function Overview({ admin, filter, setFilter, goPrices, goSubs }) {
         </div>
       ))}
       {admin && data.noPriceModels > 0 && (
-        <div class="cost-banner is-warn" role="status">
-          <span aria-hidden="true">! </span>{tr("costs.overview.noPriceBanner", { models: tr("costs.modelsGen", { count: data.noPriceModels }) })}
-          <button type="button" class="cost-link" onClick={goPrices}>{tr("costs.overview.addPrice")}</button>
+        <div class="cost-banner is-warn has-action" role="status">
+          <span class="cost-banner-text"><span aria-hidden="true">! </span>{tr("costs.overview.noPriceBanner", { models: tr("costs.modelsGen", { count: data.noPriceModels }) })}</span>
+          {" "}<button type="button" class="cost-link" onClick={goPrices}>{tr("costs.overview.addPrice")}</button>
         </div>
       )}
       {data.budget && data.budget.pct >= 80 && (
@@ -157,7 +160,7 @@ function Overview({ admin, filter, setFilter, goPrices, goSubs }) {
       <div class="cost-tiles">
         <section class="cost-tile is-main">
           <h3>{tr(tenant ? "costs.overview.tileMainTenant" : "costs.overview.tileMainAdmin")}</h3>
-          <p class="cost-big">{fmtCost(t.subscriptionMicro, { total: true, approx: true })}</p>
+          <p class="cost-big">{fmtCost(allNoData ? null : t.subscriptionMicro, { total: true, approx: true })}</p>
           <p class="cost-muted">
             {turnsWord(t.subscriptionTurns)}
             {data.noData.count > 0 && <> · <button type="button" class="cost-link" onClick={() => setNoDataOpen(!noDataOpen)} aria-expanded={noDataOpen}>{tr("costs.overview.moreNoData", { n: data.noData.count })}</button></>}
@@ -207,11 +210,11 @@ function Overview({ admin, filter, setFilter, goPrices, goSubs }) {
       {admin && subs?.configured && (
         <CostList title={tr("costs.overview.bySubs")} rows={subs.items.map((s) => ({ key: s.id, title: s.title, sub: tr("costs.overview.subPeriodPayback", { cost: fmtCost(s.costMicro), payback: paybackText(s.payback) }), micro: s.apiMicro }))} />
       )}
-      <CostList title={tr("costs.overview.models")} rows={data.byModel.map((m) => ({ key: m.model + m.billing, title: m.title, full: m.model, sub: `${turnsWord(m.turns)}${m.billing === "api" ? tr("costs.overview.providerApi") : m.billing === "free" ? tr("costs.overview.freeTag") : ""}${m.noData ? tr("costs.chat.noDataCount", { n: m.noData }) : ""}`, micro: m.micro, tag: m.noPrice ? tr("costs.overview.noPriceTag") : null }))} />
-      <CostList title={tr("costs.overview.projects")} rows={data.byProject.map((p) => ({ key: p.project ?? "-", title: projectName(p.project), full: p.project, sub: `${turnsWord(p.turns)}${p.runs ? ` · ${tr("costs.runs", { count: p.runs })}` : ""}`, micro: p.micro, onClick: p.project ? () => setFilter({ ...filter, project: p.project }) : null }))} />
-      <CostList title={tr("costs.overview.topChats")} rows={data.topChats.map((c) => ({ key: c.sid, title: c.deleted ? tr("costs.overview.deletedChat") : c.title || tr("costs.overview.untitledChat"), full: c.title, sub: `${turnsWord(c.turns)}${c.step ? tr("costs.overview.pipeStep") : ""}${c.noData ? tr("costs.chat.noDataCount", { n: c.noData }) : ""}`, micro: c.micro, onClick: c.deleted ? null : () => navigate(`/chat/${encodeURIComponent(c.sid)}`) }))} />
-      {data.runs.length > 0 && <CostList title={tr("costs.overview.pipeRuns")} rows={data.runs.map((r) => ({ key: r.runId, title: clip(r.runId, 36), full: r.runId, sub: `${turnsWord(r.turns)}${r.maxAttempt > 1 ? tr("costs.overview.hadRetries") : ""}`, micro: r.micro, onClick: () => navigate(`/temporal/run/${encodeURIComponent(r.runId)}`) }))} />}
-      <CostList title={tr("costs.overview.byEngine")} rows={data.byEngine.map((e) => ({ key: e.engine, title: e.title, sub: turnsWord(e.turns), micro: e.micro, cls: ENGINE_CLASS[e.engine] }))} />
+      <CostList title={tr("costs.overview.models")} rows={data.byModel.map((m) => ({ key: m.model + m.billing, title: m.title, full: m.model, sub: `${turnsWord(m.turns)}${m.billing === "api" ? tr("costs.overview.providerApi") : m.billing === "free" ? tr("costs.overview.freeTag") : ""}${m.noData ? tr("costs.chat.noDataCount", { n: m.noData }) : ""}`, micro: m.micro, allNoData: isAllNoData(m.turns, m.noData), tag: m.noPrice ? tr("costs.overview.noPriceTag") : null }))} />
+      <CostList title={tr("costs.overview.projects")} rows={data.byProject.map((p) => ({ key: p.project ?? "-", title: projectName(p.project), full: p.project, sub: `${turnsWord(p.turns)}${p.runs ? ` · ${tr("costs.runs", { count: p.runs })}` : ""}${p.noData ? tr("costs.chat.noDataCount", { n: p.noData }) : ""}`, micro: p.micro, allNoData: isAllNoData(p.turns, p.noData), onClick: p.project ? () => setFilter({ ...filter, project: p.project }) : null }))} />
+      <CostList title={tr("costs.overview.topChats")} rows={data.topChats.map((c) => ({ key: c.sid, title: c.deleted ? tr("costs.overview.deletedChat") : c.title || tr("costs.overview.untitledChat"), full: c.title, sub: `${turnsWord(c.turns)}${c.step ? tr("costs.overview.pipeStep") : ""}${c.noData ? tr("costs.chat.noDataCount", { n: c.noData }) : ""}`, micro: c.micro, allNoData: isAllNoData(c.turns, c.noData), onClick: c.deleted ? null : () => navigate(`/chat/${encodeURIComponent(c.sid)}`) }))} />
+      {data.runs.length > 0 && <CostList title={tr("costs.overview.pipeRuns")} rows={data.runs.map((r) => ({ key: r.runId, title: clip(r.runId, 36), full: r.runId, sub: `${turnsWord(r.turns)}${r.maxAttempt > 1 ? tr("costs.overview.hadRetries") : ""}${r.noData ? tr("costs.chat.noDataCount", { n: r.noData }) : ""}`, micro: r.micro, allNoData: isAllNoData(r.turns, r.noData), onClick: () => navigate(`/temporal/run/${encodeURIComponent(r.runId)}`) }))} />}
+      <CostList title={tr("costs.overview.byEngine")} rows={data.byEngine.map((e) => ({ key: e.engine, title: e.title, sub: `${turnsWord(e.turns)}${e.noData ? tr("costs.chat.noDataCount", { n: e.noData }) : ""}`, micro: e.micro, allNoData: isAllNoData(e.turns, e.noData), cls: ENGINE_CLASS[e.engine] }))} />
 
       <div class="cost-actions">
         <button type="button" class="btn" onClick={() => setExporting(true)} disabled={stale}>{tr("costs.overview.exportCsv")}</button>
@@ -263,9 +266,9 @@ function CostList({ title, rows }) {
               <span class="cost-row-main">
                 <span class="cost-row-title" title={r.full ?? r.title}>{r.title}{r.tag && <span class="cost-tag is-warn"><span aria-hidden="true">! </span>{r.tag}</span>}</span>
                 {r.sub && <span class="cost-muted cost-small">{r.sub}</span>}
-                <span class={"cost-bar " + (r.cls ?? "")} aria-hidden="true"><span style={`width:${Math.max(1, Math.round(((r.micro ?? 0) / max) * 100))}%`} /></span>
+                <span class={"cost-bar " + (r.cls ?? "")} aria-hidden="true"><span style={`width:${r.allNoData ? 0 : Math.max(1, Math.round(((r.micro ?? 0) / max) * 100))}%`} /></span>
               </span>
-              <span class="cost-num">{fmtCost(r.micro)}</span>
+              <span class="cost-num">{r.allNoData ? <span class="cost-tag is-nodata"><span aria-hidden="true">? </span>{tr("costs.noDataShort")}</span> : fmtCost(r.micro)}</span>
             </>
           );
           return <li key={r.key}>{r.onClick ? <button type="button" class="cost-row is-link" onClick={r.onClick}>{inner}</button> : <div class="cost-row">{inner}</div>}</li>;
@@ -283,22 +286,24 @@ function DayChart({ days, period, table, setTable }) {
   }
   const max = Math.max(1, ...list.map((x) => x.micro));
   const total = list.reduce((a, b) => a + b.micro, 0);
+  const hasTurns = list.some((x) => x.turns > 0);
+  const allNoData = hasTurns && list.every((x) => !x.turns || isAllNoData(x.turns, x.noData));
   const active = list.filter((x) => x.turns > 0).length || 1;
   const W = 100 / Math.max(1, list.length);
   return (
     <section class="cost-card">
       <div class="cost-chart-head">
         <h3>{tr("costs.chart.title")}</h3>
-        {list.some((x) => x.turns > 0) && <span class="cost-muted cost-small">{tr("costs.chart.avg", { cost: fmtCost(Math.round(total / active)) })}</span>}
+        {hasTurns && !allNoData && <span class="cost-muted cost-small">{tr("costs.chart.avg", { cost: fmtCost(Math.round(total / active)) })}</span>}
       </div>
       {/* BUG-277: без ходов — строка вместо пустого графика высотой 140 px */}
-      {!list.some((x) => x.turns > 0) ? (
+      {!hasTurns ? (
         <p class="cost-muted cost-chart-empty">{tr("costs.chart.empty")}</p>
       ) : !table ? (
-        <svg class="cost-chart" viewBox="0 0 100 44" preserveAspectRatio="none" role="img" aria-label={tr("costs.chart.aria", { days: list.length, total: fmtCost(total) })}>
+        <svg class="cost-chart" viewBox="0 0 100 44" preserveAspectRatio="none" role="img" aria-label={tr("costs.chart.aria", { days: list.length, total: fmtCost(allNoData ? null : total) })}>
           {list.map((x, i) => (
             <g key={x.day}>
-              <rect class="cost-chart-bar" x={i * W + W * 0.15} width={W * 0.7} y={38 - (x.micro / max) * 36} height={(x.micro / max) * 36}><title>{`${dayTitle(x.day)}: ${fmtCost(x.micro)}`}</title></rect>
+              <rect class="cost-chart-bar" x={i * W + W * 0.15} width={W * 0.7} y={38 - (x.micro / max) * 36} height={(x.micro / max) * 36}><title>{`${dayTitle(x.day)}: ${fmtCost(isAllNoData(x.turns, x.noData) ? null : x.micro)}`}</title></rect>
               {x.noData > 0 && <rect class="cost-chart-nodata" x={i * W + W * 0.15} width={W * 0.7} y="40" height="3"><title>{`${dayTitle(x.day)}: ${x.noData} ${tr("costs.noDataShort")}`}</title></rect>}
             </g>
           ))}
@@ -307,11 +312,11 @@ function DayChart({ days, period, table, setTable }) {
         <div class="cost-table-wrap">
           <table class="cost-table">
             <thead><tr><th scope="col">{tr("costs.chart.colDay")}</th><th scope="col">{tr("costs.chart.colApi")}</th><th scope="col">{tr("costs.chart.colTurns")}</th><th scope="col">{tr("costs.chart.colNoData")}</th></tr></thead>
-            <tbody>{list.filter((x) => x.turns > 0).map((x) => <tr key={x.day}><td>{dayTitle(x.day)}</td><td class="cost-num">{fmtCost(x.micro)}</td><td class="cost-num">{x.turns}</td><td class="cost-num">{x.noData || "—"}</td></tr>)}</tbody>
+            <tbody>{list.filter((x) => x.turns > 0).map((x) => <tr key={x.day}><td>{dayTitle(x.day)}</td><td class="cost-num">{isAllNoData(x.turns, x.noData) ? <span class="cost-tag is-nodata"><span aria-hidden="true">? </span>{tr("costs.noDataShort")}</span> : fmtCost(x.micro)}</td><td class="cost-num">{x.turns}</td><td class="cost-num">{x.noData || "—"}</td></tr>)}</tbody>
           </table>
         </div>
       )}
-      {list.some((x) => x.turns > 0) && <p class="cost-legend cost-small">
+      {hasTurns && <p class="cost-legend cost-small">
         <span class="cost-legend-item"><span class="cost-key is-money" aria-hidden="true" />{tr("costs.chart.legendApi")}</span>
         <span class="cost-legend-item"><span class="cost-key is-nodata" aria-hidden="true" />{tr("costs.chart.legendNoData")}</span>
         <button type="button" class="cost-link" onClick={() => setTable(!table)} aria-pressed={table}>{tr(table ? "costs.chart.asChart" : "costs.chart.asTable")}</button>
@@ -409,14 +414,20 @@ function People({ filter, open }) {
         {data.users.map((u) => (
           <li key={u.userId ?? "-"}>
             {u.deleted ? (
-              <div class="cost-row is-deleted"><span class="cost-row-main"><span class="cost-row-title">{tr("costs.people.deleted", { name: u.name })}</span><span class="cost-muted cost-small">{turnsWord(u.turns)} · {u.share}{NB}%</span></span><span class="cost-num">{fmtCost(u.micro)}</span></div>
+              <div class="cost-row is-deleted">
+                <span class="cost-row-main">
+                  <span class="cost-row-title">{tr("costs.people.deleted", { name: u.name })}</span>
+                  <span class="cost-muted cost-small">{turnsWord(u.turns)} · {fmtDecimal(u.share)}{NB}%{u.noData ? tr("costs.chat.noDataCount", { n: u.noData }) : ""}</span>
+                </span>
+                <span class="cost-num">{isAllNoData(u.turns, u.noData) ? <span class="cost-tag is-nodata"><span aria-hidden="true">? </span>{tr("costs.noDataShort")}</span> : fmtCost(u.micro)}</span>
+              </div>
             ) : (
               <button type="button" class="cost-row is-link" onClick={() => open(u)}>
                 <span class="cost-row-main">
                   <span class="cost-row-title">{u.name}</span>
-                  <span class="cost-muted cost-small">{turnsWord(u.turns)} · {u.share}{NB}%{u.noData ? tr("costs.chat.noDataCount", { n: u.noData }) : ""}{u.budget ? tr("costs.people.budget", { limit: fmtCost(u.budget.usdMonthMicro, { total: true }), pct: u.budget.pct }) : ""}</span>
+                  <span class="cost-muted cost-small">{turnsWord(u.turns)} · {fmtDecimal(u.share)}{NB}%{u.noData ? tr("costs.chat.noDataCount", { n: u.noData }) : ""}{u.budget ? tr("costs.people.budget", { limit: fmtCost(u.budget.usdMonthMicro, { total: true }), pct: u.budget.pct }) : ""}</span>
                 </span>
-                <span class="cost-num">{fmtCost(u.micro)}</span>
+                <span class="cost-num">{isAllNoData(u.turns, u.noData) ? <span class="cost-tag is-nodata"><span aria-hidden="true">? </span>{tr("costs.noDataShort")}</span> : fmtCost(u.micro)}</span>
               </button>
             )}
           </li>
@@ -455,11 +466,11 @@ function Prices() {
   const w = data.warnings;
   return (
     <div class="cost-prices">
-      <p class="cost-caption">{tr("costs.prices.caption", { v: data.version, date: dayTitle(new Date(data.createdAt).toISOString().slice(0, 10)), by: data.createdBy ?? tr("costs.prices.builtin") })}</p>
+      <p class="cost-caption">{tr("costs.prices.caption", { v: data.version, date: dayTitle(new Date(data.createdAt).toISOString().slice(0, 10)), by: priceAuthor(data.createdBy) })}</p>
       {w.noPrice.length > 0 && (
-        <div class="cost-banner is-warn" role="status">
-          <span aria-hidden="true">! </span>{tr("costs.prices.noPriceList", { models: tr("costs.modelsGen", { count: w.noPrice.length }), list: w.noPrice.map((m) => `${m.model} (${turnsWord(m.turns)})`).join(", ") })}
-          <button type="button" class="cost-link" onClick={() => setEdit({ id: w.noPrice[0].model, isNew: true })}>{tr("costs.overview.addPrice")}</button>
+        <div class="cost-banner is-warn has-action" role="status">
+          <span class="cost-banner-text"><span aria-hidden="true">! </span>{tr("costs.prices.noPriceList", { models: tr("costs.modelsGen", { count: w.noPrice.length }), list: w.noPrice.map((m) => `${m.model} (${turnsWord(m.turns)})`).join(", ") })}</span>
+          {" "}<button type="button" class="cost-link" onClick={() => setEdit({ id: w.noPrice[0].model, isNew: true })}>{tr("costs.overview.addPrice")}</button>
         </div>
       )}
       {w.mismatch.map((m) => (
@@ -481,7 +492,7 @@ function Prices() {
                 <button type="button" class="cost-row is-link" onClick={() => setEdit(m)}>
                   <span class="cost-row-main">
                     <span class="cost-row-title" title={m.id}>{m.title ?? m.id}{m.free && <span class="cost-tag">{tr("costs.prices.freeChip")}</span>}</span>
-                    <span class="cost-muted cost-small">{m.free ? tr("costs.prices.freeLine") : `${tr("costs.prices.rateLine", { in: m.usdPerMTok.input, out: m.usdPerMTok.output })}${m.usdPerMTok.cacheRead != null ? tr("costs.prices.cachePart", { c: m.usdPerMTok.cacheRead }) : ""}${m.longContext ? tr("costs.prices.longCtxPart", { n: fmtTokens(m.longContext.aboveInputTokens) }) : ""}`}</span>
+                    <span class="cost-muted cost-small">{m.free ? tr("costs.prices.freeLine") : `${tr("costs.prices.rateLine", { in: fmtDecimal(m.usdPerMTok.input), out: fmtDecimal(m.usdPerMTok.output) })}${m.usdPerMTok.cacheRead != null ? tr("costs.prices.cachePart", { c: fmtDecimal(m.usdPerMTok.cacheRead) }) : ""}${m.longContext ? tr("costs.prices.longCtxPart", { n: fmtTokens(m.longContext.aboveInputTokens) }) : ""}`}</span>
                     <span class={"cost-small " + (stale ? "cost-warn-text" : "cost-muted")}>{m.checkedAt ? `${tr("costs.prices.checkedAt", { date: dayTitle(m.checkedAt) })}${stale ? tr("costs.prices.checkedAge", { days: tr("costs.days", { count: stale.days }) }) : ""}` : tr("costs.prices.unchecked")}</span>
                   </span>
                 </button>
@@ -492,7 +503,7 @@ function Prices() {
       </section>
       <section class="cost-card">
         <h3>{tr("costs.prices.history")}</h3>
-        <ul class="cost-rows">{data.versions.map((v) => <li key={v.version} class="cost-row"><span>v{v.version} · {dayTitle(new Date(v.createdAt).toISOString().slice(0, 10))} · {v.createdBy ?? "—"}</span><span class="cost-muted cost-small">{v.note ?? ""}</span></li>)}</ul>
+        <ul class="cost-rows">{data.versions.map((v) => <li key={v.version} class="cost-row"><span>v{v.version} · {dayTitle(new Date(v.createdAt).toISOString().slice(0, 10))} · {v.createdBy === "builtin" ? tr("costs.prices.builtin") : (v.createdBy ?? "—")}</span><span class="cost-muted cost-small">{v.createdBy === "builtin" ? "" : (v.note ?? "")}</span></li>)}</ul>
       </section>
       {edit && <PriceEditor model={edit} data={data} onClose={() => setEdit(null)} onSaved={(d) => { setData(d); setEdit(null); costTick.value += 1; }} reload={load} />}
       {importing && <ImportDialog data={data} onClose={() => setImporting(false)} onSaved={(d) => { setData(d); setImporting(false); costTick.value += 1; }} />}
@@ -522,10 +533,23 @@ function PriceEditor({ model, data, onClose, onSaved, reload }) {
   const save = async () => {
     if (high && !confirmHigh) return setConfirmHigh("ask");
     const m = { id: v.id.trim(), title: v.title.trim() || v.id.trim(), provider: model.provider ?? null, source: v.source.trim() || null, checkedAt: v.checkedAt || null };
+    if (Array.isArray(model.aliases) && model.aliases.length) m.aliases = model.aliases;
     if (v.free) Object.assign(m, { free: true, usdPerMTok: {} });
     else {
       m.usdPerMTok = Object.fromEntries(FIELDS.map(([f]) => [f, numOrUndef(v[f])]).filter(([, x]) => x !== undefined));
-      if (String(v.lcAbove).trim()) m.longContext = { aboveInputTokens: Number(v.lcAbove), usdPerMTok: { input: numOrUndef(v.lcInput), output: numOrUndef(v.lcOutput) } };
+      if (String(v.lcAbove).trim()) {
+        const prevLc = model.longContext?.usdPerMTok ?? {};
+        m.longContext = {
+          aboveInputTokens: Number(v.lcAbove),
+          usdPerMTok: {
+            ...(prevLc.cacheRead !== undefined ? { cacheRead: prevLc.cacheRead } : {}),
+            ...(prevLc.cacheWrite5m !== undefined ? { cacheWrite5m: prevLc.cacheWrite5m } : {}),
+            ...(prevLc.cacheWrite1h !== undefined ? { cacheWrite1h: prevLc.cacheWrite1h } : {}),
+            input: numOrUndef(v.lcInput),
+            output: numOrUndef(v.lcOutput),
+          },
+        };
+      }
       if (String(v.fastInput).trim()) m.fast = { input: numOrUndef(v.fastInput), output: numOrUndef(v.fastOutput) };
     }
     const models = model.isNew ? [...data.models, m] : data.models.map((x) => (x.id === model.id ? m : x));
@@ -617,7 +641,7 @@ function ImportDialog({ data, onClose, onSaved }) {
           <p class="modal-text">{tr("costs.import.summary", { changed: preview.changed, added: preview.added, same: preview.same })}</p>
           <ul class="cost-rows">
             {preview.rows.slice(0, 30).map((r) => (
-              <li key={r.id} class="cost-row"><span>{r.id}</span><span class="cost-small">{r.kind === "added" ? tr("costs.import.added") : tr("costs.import.diff", { bi: r.before?.usdPerMTok?.input ?? "—", bo: r.before?.usdPerMTok?.output ?? "—", ai: r.after?.usdPerMTok?.input ?? "—", ao: r.after?.usdPerMTok?.output ?? "—" })}</span></li>
+              <li key={r.id} class="cost-row"><span>{r.id}</span><span class="cost-small">{r.kind === "added" ? tr("costs.import.added") : tr("costs.import.diff", { bi: r.before?.usdPerMTok?.input != null ? fmtDecimal(r.before.usdPerMTok.input, { max: 4 }) : "—", bo: r.before?.usdPerMTok?.output != null ? fmtDecimal(r.before.usdPerMTok.output, { max: 4 }) : "—", ai: r.after?.usdPerMTok?.input != null ? fmtDecimal(r.after.usdPerMTok.input, { max: 4 }) : "—", ao: r.after?.usdPerMTok?.output != null ? fmtDecimal(r.after.usdPerMTok.output, { max: 4 }) : "—" })}</span></li>
             ))}
           </ul>
         </>
@@ -680,12 +704,14 @@ function RecalcDialog({ version, onClose }) {
 
 const PROVIDERS = [["anthropic", "Claude (Anthropic)"], ["openai-codex", "ChatGPT / Codex"], ["zai-coding-plan", "z.ai Coding Plan"], ["acp-antigravity", "Google Antigravity (Gemini · ACP)"], ["acp-github-copilot-cli", "GitHub Copilot CLI (ACP)"]];
 
-// «1990 ₽» / «abc» → текст ошибки; число в долларах → null.
+// «1990 ₽» / «abc» → текст ошибки; «-3» → nonNeg; число в долларах → null.
 export function usdFieldError(raw) {
   const s = String(raw ?? "").trim();
   if (!s) return tr("costs.val.required");
-  if (/[^\d.,\s$]/.test(s)) return tr("costs.val.usdOnly");
-  const n = Number(s.replace(/[$\s]/g, "").replace(",", "."));
+  if (/[^\d.,\s$-]/.test(s)) return tr("costs.val.usdOnly");
+  const cleaned = s.replace(/[$\s]/g, "").replace(",", ".");
+  if (!cleaned) return tr("costs.val.required");
+  const n = Number(cleaned);
   if (!Number.isFinite(n) || n < 0) return tr("costs.val.nonNeg");
   return null;
 }

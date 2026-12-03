@@ -16,6 +16,7 @@ import {
   firstTexts,
   init,
   agents,
+  needsSessionsRefresh,
   pins,
   PINNED_FOLD,
   splitPinned,
@@ -31,6 +32,8 @@ import { bindingOf } from "../../lib/engine.js";
 import { locale, t } from "../../lib/i18n.js";
 import { board } from "../../lib/attention.js"; // FEAT-20.2
 import { api } from "../../lib/api.js"; // FEAT-01.60: серверный поиск по сообщениям
+
+export const HOME_PAGE = 40;
 
 export function BoardStrip({ counts = board.value?.counts }) {
   const needs = Number(counts?.needs) || 0;
@@ -70,6 +73,7 @@ export function useSessionList() {
   };
   useEffect(() => {
     if (sessions.value.length === 0) load();
+    else if (needsSessionsRefresh()) void init();
   }, []);
   return [state, load];
 }
@@ -161,13 +165,18 @@ export function rowState(id) {
   return null;
 }
 
-// FEAT-01.60: безопасное разбиение сниппета на обычные и подсвеченные части (без raw HTML).
+// FEAT-01.60 / BUG-418: безопасное разбиение сниппета на обычные и подсвеченные части (без raw HTML).
 export function highlightParts(text, query) {
   const src = String(text ?? "");
   const words = [...new Set(String(query ?? "").trim().toLowerCase().split(/\s+/).filter(Boolean))].sort((a, b) => b.length - a.length);
   if (!src || words.length === 0) return [{ text: src, hit: false }];
-  const esc = words.map((w) => w.replace(/[.*+?^$()|[\]\\]/g, "\\$&"));
-  const re = new RegExp(`(${esc.join("|")})`, "gi");
+  const esc = words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  let re;
+  try {
+    re = new RegExp(`(${esc.join("|")})`, "gi");
+  } catch {
+    return [{ text: src, hit: false }];
+  }
   const out = [];
   let last = 0;
   for (const m of src.matchAll(re)) {
@@ -559,12 +568,37 @@ export default function HomeView() {
   const filtered = q
     ? base.filter((s) => chatTitle(s).toLowerCase().includes(q) || hitsById.has(s.id))
     : base;
+  // BUG-481: пока идёт debounce (160 мс) или запрос GET /api/session/search, не показываем ложное «Ничего не найдено».
+  const searchPending = Boolean(q) && (searchRes.loading || searchRes.query !== q);
   // FEAT-01.69: «Закреплённые» — над датами, в порядке закрепления; в датах
   // их уже нет. Н14: больше PINNED_FOLD — «Ещё N».
   const { pinned, rest } = splitPinned(filtered, pins.value);
   const [pinsOpen, setPinsOpen] = useState(false);
   const pinnedShown = pinsOpen || pinned.length <= PINNED_FOLD + 1 ? pinned : pinned.slice(0, PINNED_FOLD);
-  const groups = groupSessionsByDate(rest);
+  // FEAT-09.32: windowed rendering of non-pinned sessions (HOME_PAGE = 40) to keep
+  // initial DOM lightweight; search & waitingOnly bypass windowing so all matches render.
+  const [visibleLimit, setVisibleLimit] = useState(HOME_PAGE);
+  const moreRef = useRef(null);
+  const windowed = !q && !waitingOnly;
+  const restShown = windowed && rest.length > visibleLimit ? rest.slice(0, visibleLimit) : rest;
+  const restHidden = rest.length - restShown.length;
+  useEffect(() => {
+    setVisibleLimit(HOME_PAGE);
+  }, [waitingOnly]);
+  useEffect(() => {
+    if (restHidden <= 0 || typeof IntersectionObserver !== "function" || !moreRef.current) return undefined;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisibleLimit((n) => n + HOME_PAGE);
+        }
+      },
+      { rootMargin: "240px 0px" },
+    );
+    io.observe(moreRef.current);
+    return () => io.disconnect();
+  }, [restHidden, visibleLimit]);
+  const groups = groupSessionsByDate(restShown);
   const isEmpty = ready && visible.length === 0;
 
   return (
@@ -631,6 +665,10 @@ export default function HomeView() {
                 {t("home.waitingNone")}{" "}
                 <button class="link-btn" type="button" onClick={() => setWaitingOnly(false)}>{t("home.showAll")}</button>
               </p>
+            ) : searchPending ? (
+              <p class="hint" role="status" aria-busy="true">
+                {t("temporal.cmd.schedLoading")}
+              </p>
             ) : (
               <p class="hint" role="status">
                 {t("pickers.nothingFound", { query: query.trim() })}{" "}
@@ -672,6 +710,17 @@ export default function HomeView() {
                 ))}
               </section>
             ))}
+            {restHidden > 0 && (
+              <div class="home-more-wrap" ref={moreRef} data-req="FEAT-09.32">
+                <button
+                  class="btn home-more-btn"
+                  type="button"
+                  onClick={() => setVisibleLimit((n) => n + HOME_PAGE)}
+                >
+                  {t("home.more", { count: restHidden })}
+                </button>
+              </div>
+            )}
             </>
           )}
         </>

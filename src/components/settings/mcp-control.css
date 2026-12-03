@@ -414,6 +414,13 @@
   }
 }
 
+.mcpc-modal-close {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  flex-shrink: 0;
+}
+
 .mcpc-field {
   display: flex;
   flex-direction: column;

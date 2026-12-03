@@ -151,11 +151,12 @@ export default function DevServicesCard({
 
       {items.length > 0 && (
         <div class="dsv-list" role="list">
-          {items.map((it) => {
+          {items.map((it, idx) => {
             const isRun = it.status === "running";
             const isDbg = it.kind === "debugger" || it.debuggable;
+            const bindsTitle = Array.isArray(it.binds) && it.binds.length > 1 ? it.binds.join(", ") : it.bind || undefined;
             return (
-              <div class={"dsv-row" + (isRun ? " is-running" : " is-stopped")} role="listitem" key={it.id}>
+              <div class={"dsv-row" + (isRun ? " is-running" : " is-stopped")} role="listitem" key={it.id ? `${it.id}:${it.bind ?? ""}:${idx}` : `dsv-${idx}`}>
                 <div class="dsv-main">
                   <div class="dsv-line">
                     <span class={"dsv-state" + (isRun ? " is-run" : " is-stop")}>
@@ -163,9 +164,9 @@ export default function DevServicesCard({
                       {isRun ? t("devServices.running") : t("devServices.stopped")}
                     </span>
                     <b class="dsv-name">{it.name}</b>
-                    <code class="dsv-port">:{it.port}</code>
+                    <code class="dsv-port" title={bindsTitle}>:{it.port}</code>
                     {it.label && <span class={"dsv-badge" + (it.kind === "debugger" ? " is-dbg" : it.stack === "rust" ? " is-rust" : "")}>{it.label}</span>}
-                    {!directory && it.projectLabel && <span class="dsv-proj">{it.projectLabel}</span>}
+                    {!directory && (it.projectHome || it.projectLabel) && <span class="dsv-proj">{it.projectHome ? t("project.home") : it.projectLabel}</span>}
                   </div>
                   {(it.description || it.cmdline) && (
                     <div class="dsv-sub" title={it.cmdline || it.description}>

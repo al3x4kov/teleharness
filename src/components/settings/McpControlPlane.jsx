@@ -1,12 +1,80 @@
 // FEAT-21.2: Cross-CLI MCP Control Plane (admin-only UI в Настройки → MCP).
 // FEAT-22.2: Встроенная вкладка «Firewall» (#/settings/mcp?tab=firewall), статус-бейджи на серверах
 // и блокировка рискованного синка с явным override.
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { createPortal } from "preact/compat";
 import { api } from "../../lib/api.js";
 import { t } from "../../lib/i18n.js";
 import { navigate, parseQuery } from "../../lib/router.js";
+import { useModalFocus } from "../Pickers.jsx";
 import FirewallPanel, { integrityMeta, riskMeta } from "./FirewallPanel.jsx";
 import "./mcp-control.css";
+
+function apiErrorText(err, fallback) {
+  return err?.body?.error || err?.message || fallback;
+}
+
+function McpModal({ title, ariaLabel, onClose, closeDisabled = false, children }) {
+  const modalRef = useRef(null);
+  const startedInside = useRef(false);
+  useModalFocus(modalRef, { inertShell: true });
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "Escape" && !closeDisabled) {
+        e.preventDefault();
+        onClose?.();
+      }
+    };
+    addEventListener("keydown", onKey);
+    const body = document.body;
+    const prevOverflow = body.style.overflow;
+    body.style.overflow = "hidden";
+    modalRef.current?.focus?.({ preventScroll: true });
+    return () => {
+      removeEventListener("keydown", onKey);
+      body.style.overflow = prevOverflow;
+    };
+  }, [closeDisabled, onClose]);
+
+  return createPortal(
+    <div
+      class="mcpc-modal-backdrop"
+      onMouseDown={(e) => {
+        startedInside.current = e.target !== e.currentTarget;
+      }}
+      onClick={(e) => {
+        const wasInside = startedInside.current;
+        startedInside.current = false;
+        if (!wasInside && e.target === e.currentTarget && !closeDisabled) onClose?.();
+      }}
+    >
+      <div
+        class="mcpc-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={ariaLabel || title}
+        tabIndex={-1}
+        ref={modalRef}
+      >
+        <div class="mcpc-head">
+          <h3 class="mcpc-title">{title}</h3>
+          <button
+            class="mcpc-btn mcpc-modal-close"
+            type="button"
+            aria-label={t("mcpCtrl.close")}
+            disabled={closeDisabled}
+            onClick={() => !closeDisabled && onClose?.()}
+          >
+            <span aria-hidden="true">✕</span>
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>,
+    document.body,
+  );
+}
 
 const CLI_SHORT = {
   claude: "Claude",
@@ -149,7 +217,7 @@ export default function McpControlPlane() {
       setState(data);
       if (data?.firewall?.counts) setFwSummary(data.firewall.counts);
     } catch (err) {
-      setError(err?.message || t("mcpCtrl.errLoad"));
+      setError(apiErrorText(err, t("mcpCtrl.errLoad")));
     } finally {
       setLoading(false);
     }
@@ -175,7 +243,7 @@ export default function McpControlPlane() {
         firewallError: null,
       });
     } catch (err) {
-      setNotice({ tone: "danger", text: err?.message || t("mcpCtrl.errPlan") });
+      setNotice({ tone: "danger", text: apiErrorText(err, t("mcpCtrl.errPlan")) });
     }
   };
 
@@ -207,7 +275,7 @@ export default function McpControlPlane() {
       });
     } catch (err) {
       if (err?.status === 409) {
-        setSyncDraft((d) => (d ? { ...d, applying: false, conflict: err?.message || t("mcpCtrl.conflictDisk") } : d));
+        setSyncDraft((d) => (d ? { ...d, applying: false, conflict: apiErrorText(err, t("mcpCtrl.conflictDisk")) } : d));
       } else if (err?.status === 422 && err?.body?.code === "firewall_blocked") {
         setSyncDraft((d) =>
           d
@@ -223,7 +291,7 @@ export default function McpControlPlane() {
         setSyncDraft(null);
         setNotice({
           tone: "danger",
-          text: err?.message || t("mcpCtrl.syncCancelled"),
+          text: apiErrorText(err, t("mcpCtrl.syncCancelled")),
         });
         await loadState();
       }
@@ -251,7 +319,7 @@ export default function McpControlPlane() {
     } catch (err) {
       setNotice({
         tone: "danger",
-        text: t("mcpCtrl.probeFailed", { name: serverName, msg: err?.message || t("mcpCtrl.probeFailure") }),
+        text: t("mcpCtrl.probeFailed", { name: serverName, msg: apiErrorText(err, t("mcpCtrl.probeFailure")) }),
       });
     } finally {
       setProbing((p) => ({ ...p, [serverName]: false }));
@@ -300,10 +368,10 @@ export default function McpControlPlane() {
     if (!editor) return;
     setEditor((e) => (e ? { ...e, probing: true, err: null, probeRes: null } : e));
     try {
-      const res = await api.probeMcpServer({ server: buildEditorServerPayload(editor) });
+      const res = await api.probeMcpServer({ server: buildEditorServerPayload(editor), draft: true });
       setEditor((e) => (e ? { ...e, probing: false, probeRes: res } : e));
     } catch (err) {
-      setEditor((e) => (e ? { ...e, probing: false, err: err?.message || t("mcpCtrl.probeErr") } : e));
+      setEditor((e) => (e ? { ...e, probing: false, err: apiErrorText(err, t("mcpCtrl.probeErr")) } : e));
     }
   };
 
@@ -328,9 +396,11 @@ export default function McpControlPlane() {
     setBackupsModal({ list: [], loading: true, restoringId: null, error: null });
     try {
       const data = await api.getMcpBackups();
-      setBackupsModal({ list: data.backups || [], loading: false, restoringId: null, error: null });
+      setBackupsModal((cur) => (cur ? { list: data.backups || [], loading: false, restoringId: null, error: null } : null));
     } catch (err) {
-      setBackupsModal({ list: [], loading: false, restoringId: null, error: err?.message || t("mcpCtrl.errLoadBackups") });
+      setBackupsModal((cur) =>
+        cur ? { list: [], loading: false, restoringId: null, error: apiErrorText(err, t("mcpCtrl.errLoadBackups")) } : null,
+      );
     }
   };
 
@@ -343,7 +413,7 @@ export default function McpControlPlane() {
       setBackupsModal(null);
       setNotice({ tone: "ok", text: t("mcpCtrl.restoredOk", { id, list: (res.restored || []).join(", ") }) });
     } catch (err) {
-      setBackupsModal((m) => (m ? { ...m, restoringId: null, error: err?.message || t("mcpCtrl.errRestore") } : m));
+      setBackupsModal((m) => (m ? { ...m, restoringId: null, error: apiErrorText(err, t("mcpCtrl.errRestore")) } : m));
     }
   };
 
@@ -728,12 +798,12 @@ export default function McpControlPlane() {
 
       {/* Модалка превью diff и применения синка */}
       {syncDraft && (
-        <div class="mcpc-modal-backdrop" role="dialog" aria-modal="true" aria-label={t("mcpCtrl.planAria")}>
-          <div class="mcpc-modal">
-            <div class="mcpc-head">
-              <h3 class="mcpc-title">{syncDraft.title}</h3>
-              <button class="mcpc-btn is-sm" type="button" onClick={() => setSyncDraft(null)}>✕</button>
-            </div>
+        <McpModal
+          title={syncDraft.title}
+          ariaLabel={t("mcpCtrl.planAria")}
+          closeDisabled={Boolean(syncDraft.applying)}
+          onClose={() => setSyncDraft(null)}
+        >
 
             {syncDraft.conflict && (
               <div class="mcpc-banner is-danger" role="alert">
@@ -853,18 +923,16 @@ export default function McpControlPlane() {
                 );
               })()}
             </div>
-          </div>
-        </div>
+        </McpModal>
       )}
 
       {/* Модалка добавления / редактирования MCP с write-only секретами */}
       {editor && (
-        <div class="mcpc-modal-backdrop" role="dialog" aria-modal="true" aria-label={editor.isNew ? t("mcpCtrl.addAria") : t("mcpCtrl.editAria")}>
-          <div class="mcpc-modal">
-            <div class="mcpc-head">
-              <h3 class="mcpc-title">{editor.isNew ? t("mcpCtrl.addServerTitle") : t("mcpCtrl.editServerTitle", { name: editor.name })}</h3>
-              <button class="mcpc-btn is-sm" type="button" onClick={() => setEditor(null)}>✕</button>
-            </div>
+        <McpModal
+          title={editor.isNew ? t("mcpCtrl.addServerTitle") : t("mcpCtrl.editServerTitle", { name: editor.name })}
+          ariaLabel={editor.isNew ? t("mcpCtrl.addAria") : t("mcpCtrl.editAria")}
+          onClose={() => setEditor(null)}
+        >
 
             {editor.err && <div class="mcpc-banner is-danger" role="alert">✕ {editor.err}</div>}
 
@@ -1045,18 +1113,17 @@ export default function McpControlPlane() {
                 </button>
               </div>
             </div>
-          </div>
-        </div>
+        </McpModal>
       )}
 
       {/* Модалка снимков и отката */}
       {backupsModal && (
-        <div class="mcpc-modal-backdrop" role="dialog" aria-modal="true" aria-label={t("mcpCtrl.backupsAria")}>
-          <div class="mcpc-modal">
-            <div class="mcpc-head">
-              <h3 class="mcpc-title">{t("mcpCtrl.backupsTitle")}</h3>
-              <button class="mcpc-btn is-sm" type="button" onClick={() => setBackupsModal(null)}>✕</button>
-            </div>
+        <McpModal
+          title={t("mcpCtrl.backupsTitle")}
+          ariaLabel={t("mcpCtrl.backupsAria")}
+          closeDisabled={Boolean(backupsModal.restoringId)}
+          onClose={() => setBackupsModal(null)}
+        >
             {backupsModal.error && <div class="mcpc-banner is-danger" role="alert">✕ {backupsModal.error}</div>}
             {backupsModal.loading ? (
               <div class="mcpc-sub">{t("mcpCtrl.backupsLoading")}</div>
@@ -1086,8 +1153,7 @@ export default function McpControlPlane() {
                 ))}
               </div>
             )}
-          </div>
-        </div>
+        </McpModal>
       )}
     </div>
   );

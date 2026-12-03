@@ -175,6 +175,11 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+html[dir="rtl"] .dsv-sub {
+  text-align: right;
 }
 .dsv-acts {
   display: flex;

@@ -2,7 +2,7 @@
 // проверяют node-тесты), счётчик событий teleharness.cost.updated / teleharness.cost.budget для перечитывания.
 // Деньги приходят целыми микродолларами; округляет только показ (кр. 17).
 import { signal } from "@preact/signals";
-import { lang as i18nLang, t } from "./i18n.js";
+import { lang as i18nLang, locale, t } from "./i18n.js";
 
 const BASE = "/teleharness/api/costs";
 async function call(method, path, body, headers = {}) {
@@ -69,6 +69,33 @@ export function onCostEvent(evt) {
 
 // ---- формат --------------------------------------------------------------------------
 const NB = " ";
+const sepCache = new Map();
+export function numberSeps(lang = i18nLang.value) {
+  const bcp = locale(lang);
+  let hit = sepCache.get(bcp);
+  if (!hit) {
+    try {
+      const parts = new Intl.NumberFormat(bcp).formatToParts(12345.67);
+      hit = {
+        group: parts.find((p) => p.type === "group")?.value ?? ",",
+        decimal: parts.find((p) => p.type === "decimal")?.value ?? ".",
+      };
+    } catch {
+      hit = { group: ",", decimal: "." };
+    }
+    sepCache.set(bcp, hit);
+  }
+  return hit;
+}
+export function fmtDecimal(n, { lang = i18nLang.value, max = 4 } = {}) {
+  if (n == null || !Number.isFinite(Number(n))) return String(n ?? "");
+  try {
+    return new Intl.NumberFormat(locale(lang), { maximumFractionDigits: max, useGrouping: false }).format(Number(n));
+  } catch {
+    const { decimal: ds } = numberSeps(lang);
+    return String(Number(n)).replace(".", ds);
+  }
+}
 function group(intStr, sep) {
   return intStr.replace(/\B(?=(\d{3})+(?!\d))/g, sep);
 }
@@ -76,22 +103,24 @@ function group(intStr, sep) {
 export function fmtCost(micro, { lang = i18nLang.value, total = false, approx = false, noData = null } = {}) {
   if (micro == null || !Number.isFinite(Number(micro))) return noData ?? (lang === "en" ? "no data" : t("costs.noDataShort"));
   const m = Math.round(Number(micro));
-  const pre = approx ? "≈" + (lang === "en" ? "" : NB) : "";
+  const isRu = lang === "ru";
+  const { group: gs, decimal: ds } = numberSeps(lang);
+  const pre = approx ? "≈" + (isRu ? NB : "") : "";
   if (m === 0) return pre + "$0";
-  if (Math.abs(m) < 10_000) return (lang === "en" ? "< $0.01" : `<${NB}$0,01`);
+  if (Math.abs(m) < 10_000) return `<${isRu ? NB : " "}$0${ds}01`;
   const neg = m < 0 ? "−" : "";
   const a = Math.abs(m);
-  const [gs, ds] = lang === "en" ? [",", "."] : [NB, ","];
   if (total && a >= 100_000_000) return pre + neg + "$" + group(String(Math.round(a / 1e6)), gs);
   const cents = Math.round(a / 10_000);
   return pre + neg + "$" + group(String(Math.floor(cents / 100)), gs) + ds + String(cents % 100).padStart(2, "0");
 }
 
-export function fmtTokens(n) {
+export function fmtTokens(n, { lang = i18nLang.value } = {}) {
   const v = Number(n) || 0;
   if (v >= 1e6) {
-    const s = (Math.round(v / 1e5) / 10).toString();
-    return t("costs.tokensM", { n: i18nLang.value === "ru" ? s.replace(".", ",") : s });
+    const { decimal: ds } = numberSeps(lang);
+    const s = (Math.round(v / 1e5) / 10).toString().replace(".", ds);
+    return t("costs.tokensM", { n: s });
   }
   if (v >= 1e3) return t("costs.tokensK", { n: Math.round(v / 1e3) });
   return String(v);
@@ -142,9 +171,10 @@ export function rangeTitle(from, to) {
 }
 
 // Окупаемость: «окупилась в 5,0 раза» / «не окупилась (0,4×)».
-export function paybackText(x) {
+export function paybackText(x, { lang = i18nLang.value } = {}) {
   if (x == null) return "";
-  const v = i18nLang.value === "ru" ? x.toFixed(1).replace(".", ",") : x.toFixed(1);
+  const { decimal: ds } = numberSeps(lang);
+  const v = x.toFixed(1).replace(".", ds);
   return t(x >= 1 ? "costs.payback.yes" : "costs.payback.no", { v });
 }
 

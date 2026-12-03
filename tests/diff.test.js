@@ -1,6 +1,9 @@
 // FEAT-18.8: src/lib/diff.js — «Этот ход» from turn parts of all three engines,
 // parseUnified, lineDiff (Myers, context 3, collapsed runs).
 import { test } from "node:test";
+import { setLang as __pinSetLang } from "../src/lib/i18n.js";
+// BUG-412: пин языка до выполнения тестов — ожидания в этом файле рассчитаны на RU-строки.
+await __pinSetLang("ru", { persist: false, sync: false });
 import assert from "node:assert/strict";
 import {
   bigCount, filesLabel, hunkTitle, limitHunks, lineDiff, parseApplyPatch, parseUnified, plural, relPath, toUnified, totals, turnChanges, unchangedLabel,

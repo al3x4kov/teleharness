@@ -9,7 +9,13 @@ import { assertSafeUrl, cleanEnv, isolatedServerEnv, makeTmpRoot } from "./helpe
 import { patchEdgeSource } from "./helpers/spawn-edge.mjs";
 
 const TESTS = path.dirname(fileURLToPath(import.meta.url));
-const files = readdirSync(TESTS).filter((f) => f.endsWith(".test.js"));
+// BUG-476: сканируем ВСЕ вложенные директории tests/ (components, temporal-worker, …),
+// а не только верхний уровень.
+const walk = (dir) =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() && !e.name.startsWith(".") && e.name !== "node_modules" ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)],
+  );
+const files = walk(TESTS).filter((f) => /\.(test\.[cm]?js)$/.test(f)).map((f) => path.relative(TESTS, f));
 const src = Object.fromEntries(files.map((f) => [f, readFileSync(path.join(TESTS, f), "utf8")]));
 const spawnsServer = (s) => /spawn\([^)]*server\.js/.test(s.replace(/\s+/g, " ")) || /path\.join\(ROOT, "server\.js"\)/.test(s);
 
@@ -22,13 +28,16 @@ test("assertSafeUrl: прод/стенд-порты запрещены, эфем
 
 test("cleanEnv: переменные шелла TELEHARNESS_* не наследуются", () => {
   process.env.TELEHARNESS_UPSTREAM_LEAK_PROBE = "x";
+  process.env.TELEHARNESS_DATA_DIR_LEAK_PROBE = "y";
   try {
     const env = cleanEnv({ A: 1 });
     assert.equal("TELEHARNESS_UPSTREAM_LEAK_PROBE" in env, false);
+    assert.equal("TELEHARNESS_DATA_DIR_LEAK_PROBE" in env, false);
     assert.equal(Object.keys(env).some((k) => k.startsWith("TELEHARNESS_")), false);
     assert.equal(env.A, "1");
   } finally {
     delete process.env.TELEHARNESS_UPSTREAM_LEAK_PROBE;
+    delete process.env.TELEHARNESS_DATA_DIR_LEAK_PROBE;
   }
 });
 
@@ -72,9 +81,11 @@ test("каждый тест, спавнящий server.js, задаёт явны
   assert.deepEqual(bad, []);
 });
 
-// Остаток TASK-14.4: эти файлы (владельцы — Г1–Г5) ещё спавнят server.js с
-// `...process.env` — наследуют TELEHARNESS_* шелла. Перевести на tests/helpers/spawn-server.mjs.
-const inherit = Object.entries(src).filter(([, s]) => spawnsServer(s) && /\.\.\.process\.env/.test(s)).map(([f]) => f);
-test(`спавны без наследования process.env (осталось: ${inherit.join(", ") || "—"})`, { todo: inherit.length ? "перевести на spawnPortal (TASK-14.4)" : false }, () => {
-  assert.deepEqual(inherit, []);
+// TASK-14.4 (BUG-476): проверка больше НЕ отключает себя через динамический
+// { todo }: нарушитель обязан валить тест с ненулевым кодом, а не помечаться
+// todo при первом же нарушении. Владельцы нарушающих файлов переводят их на
+// spawnPortal (tests/helpers/spawn-server.mjs).
+test("спавны server.js не наследуют process.env (TASK-14.4)", () => {
+  const inherit = Object.entries(src).filter(([, s]) => spawnsServer(s) && /\.\.\.process\.env/.test(s)).map(([f]) => f);
+  assert.deepEqual(inherit, [], "тесты, спавнящие server.js с ...process.env (перевести на spawnPortal)");
 });

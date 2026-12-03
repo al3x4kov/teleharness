@@ -387,18 +387,6 @@ test("история с пагинацией x-teleharness-* при служеб
   assert.deepEqual(all.map((m) => m.info?.id), ["msg_u", "msg_a"]);
 });
 
-test("abort → interrupt; удаление чата v2", async () => {
-  const ab = await api("/teleharness/api/session/ses_seed/abort", { method: "POST" });
-  assert.equal(ab.status, 200, `abort: ${ab.status} ${await ab.text()} | srv.log: ${srv.log.slice(-1200)}`);
-  assert.ok(up.requests.some((r) => r.method === "POST" && r.path === "/api/session/ses_seed/interrupt"));
-
-  const del = await api("/teleharness/api/session/ses_seed", { method: "DELETE" });
-  assert.equal(del.status, 200, `delete: ${del.status} ${await del.text()} | srv.log: ${srv.log.slice(-1200)}`);
-  assert.ok(!up.state.sessions.some((s) => s.id === "ses_seed"), "сессия удалена upstream");
-  const again = await api("/teleharness/api/session/ses_seed", { method: "DELETE" });
-  assert.equal(again.status, 404);
-});
-
 test("permissions и формы: reply уходит в v2-маршруты с decision/answer", async () => {
   // BUG-260: вопрос/разрешение v2 живут только внутри идущего хода — сессия занята
   // (как в BUG-195); незанятые папки хаб больше не опрашивает.
@@ -415,6 +403,18 @@ test("permissions и формы: reply уходит в v2-маршруты с de
   assert.ok(formCall, "ответ на форму попал в v2-маршрут");
   assert.deepEqual(formCall.body, { answer: { choice: "a" } }); // Э5: {answer:{...}}, не плоская строка
   delete up.state.active.ses_seed;
+});
+
+test("abort → interrupt; удаление чата v2", async () => {
+  const ab = await api("/teleharness/api/session/ses_seed/abort", { method: "POST" });
+  assert.equal(ab.status, 200, `abort: ${ab.status} ${await ab.text()} | srv.log: ${srv.log.slice(-1200)}`);
+  assert.ok(up.requests.some((r) => r.method === "POST" && r.path === "/api/session/ses_seed/interrupt"));
+
+  const del = await api("/teleharness/api/session/ses_seed", { method: "DELETE" });
+  assert.equal(del.status, 200, `delete: ${del.status} ${await del.text()} | srv.log: ${srv.log.slice(-1200)}`);
+  assert.ok(!up.state.sessions.some((s) => s.id === "ses_seed"), "сессия удалена upstream");
+  const again = await api("/teleharness/api/session/ses_seed", { method: "DELETE" });
+  assert.equal(again.status, 404);
 });
 
 test("BUG-260: ответ на вопрос незанятой/неизвестной хабу сессии находится по ?directory= клиента, без веера по папкам", async () => {

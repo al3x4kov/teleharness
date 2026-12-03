@@ -7,6 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as store from "../src/lib/store.js";
+import { setLang } from "../src/lib/i18n.js";
 import {
   collectArtifactEntries,
   groupSessionsByDate,
@@ -16,6 +17,8 @@ import {
   firstUserText,
   isScratchPath,
 } from "../src/lib/normalize.js";
+
+await setLang("ru", { persist: false, sync: false });
 
 const { active, firstTexts, handleEvent, sessions } = store;
 const S = "D:\\Chats\\s1";

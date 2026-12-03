@@ -15,6 +15,9 @@ import {
   isSubscription,
 } from "../src/lib/context-cost.js";
 import { buildTurns, turnMetaLine } from "../src/lib/normalize.js";
+import { setLang } from "../src/lib/i18n.js";
+
+await setLang("ru", { persist: false, sync: false });
 
 const CFG = {
   models: [

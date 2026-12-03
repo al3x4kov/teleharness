@@ -59,7 +59,7 @@ function FileLetter({ status }) {
 }
 
 // Карточка комментария под строками (черновик — сплошная рамка, отправленный — пунктир + исход).
-function CommentCard({ c, onEdit, onDelete }) {
+function CommentCard({ c, onEdit, onDelete, readOnly = false }) {
   const sent = c.state === "sent";
   return (
     <div class={"rv-comment" + (sent ? " is-sent" : "")} data-cid={c.id}>
@@ -72,7 +72,7 @@ function CommentCard({ c, onEdit, onDelete }) {
         )}
       </div>
       <p class="rv-comment-text">{c.text || <i>{t("review.comment.empty")}</i>}</p>
-      {!sent && (
+      {!sent && !readOnly && (
         <div class="rv-comment-actions">
           <button type="button" class="rv-link" onClick={() => onEdit(c)}>{t("review.comment.edit")}</button>
           <button type="button" class="rv-link is-danger" onClick={() => onDelete(c)}>{t("review.comment.delete")}</button>
@@ -83,14 +83,14 @@ function CommentCard({ c, onEdit, onDelete }) {
 }
 
 // Дифф файла с выбором строк.
-function FileDiff({ d, item, file, comments, onComment, onEdit, onDelete, onFileComment, showAll }) {
+function FileDiff({ d, item, file, comments, closed = false, onComment, onEdit, onDelete, onFileComment, showAll }) {
   const rows = useMemo(() => lineRows(d?.mode === "turns" ? d.hunks : hunksOfPatch(d?.patch)), [d]);
   // BUG-271: выбор и подсказка привязаны к диффу, на котором сделаны: новый дифф —
   // пустой выбор сразу (раньше сброс шёл отложенным useEffect и под нагрузкой
   // срабатывал после первого тапа, стирая выбор)
   const [selBox, setSelBox] = useState({ of: null, sel: null, hint: null });
-  const sel = selBox.of === d ? selBox.sel : null;
-  const hint = selBox.of === d ? selBox.hint : null;
+  const sel = closed ? null : selBox.of === d ? selBox.sel : null;
+  const hint = closed ? null : selBox.of === d ? selBox.hint : null;
   const setSel = (v) => setSelBox((b) => ({ of: d, sel: v, hint: b.of === d ? b.hint : null }));
   const setHint = (v) => setSelBox((b) => ({ of: d, sel: b.of === d ? b.sel : null, hint: v }));
   const byRow = useMemo(() => {
@@ -106,6 +106,7 @@ function FileDiff({ d, item, file, comments, onComment, onEdit, onDelete, onFile
   const orphan = comments.filter((c) => (c.side === "new" || c.side === "old") && anchorRow(rows, c) == null);
   const fileComments = comments.filter((c) => c.side === "file");
   const choose = (i, extend) => {
+    if (closed) return;
     if (sel && (extend || sel.from === sel.to)) {
       if (i === sel.anchor && sel.from === sel.to) return setSel(null), setHint(null);
       const r = selectLines(rows, sel.anchor, i);
@@ -117,7 +118,7 @@ function FileDiff({ d, item, file, comments, onComment, onEdit, onDelete, onFile
     setHint(null);
   };
   const grow = (dir) => {
-    if (!sel) return;
+    if (!sel || closed) return;
     const side = rows.find((r) => r.kind === "line" && r.i === sel.anchor)?.side ?? "new";
     const same = rows.filter((r) => r.kind === "line" && r.side === side);
     const next = dir > 0 ? same.find((l) => l.i > sel.to) : [...same].reverse().find((l) => l.i < sel.from);
@@ -129,14 +130,14 @@ function FileDiff({ d, item, file, comments, onComment, onEdit, onDelete, onFile
   useEffect(() => {
     const k = (e) => {
       if (e.target?.closest?.("textarea, input")) return;
-      if (e.key === "c" && sel) { e.preventDefault(); onComment(selectionComment(rows, sel)); }
+      if (!closed && e.key === "c" && sel) { e.preventDefault(); onComment(selectionComment(rows, sel)); }
       if (e.key === "Escape" && sel) setSel(null);
     };
     document.addEventListener("keydown", k);
     return () => document.removeEventListener("keydown", k);
-  }, [sel, rows]);
+  }, [sel, rows, closed]);
   const selC = sel ? selectionComment(rows, sel) : null;
-  const canSelect = !d?.binary && !d?.huge;
+  const canSelect = !closed && !d?.binary && !d?.huge;
   return (
     <div class="rv-diff-wrap">
       {d?.binary && <div class="rv-note" role="status"><b>{t("review.diff.binary")}</b> — {t("review.diff.binaryHint")}</div>}
@@ -149,10 +150,10 @@ function FileDiff({ d, item, file, comments, onComment, onEdit, onDelete, onFile
       {file.big && <div class="rv-note" role="status">{t("review.diff.bigFile")}</div>}
       {d?.partial && <div class="rv-hint">{t("review.diff.partial")}</div>}
       {canSelect && rows.length > 0 && <p class="rv-hint rv-tap-hint">{t("review.diff.tapHint")}</p>}
-      {canSelect && rows.length === 0 && !d?.binary && <p class="rv-hint">{t("review.diff.noContentChange")}</p>}
+      {!d?.binary && !d?.huge && rows.length === 0 && <p class="rv-hint">{t("review.diff.noContentChange")}</p>}
       <div class="rv-diff" role="list" aria-label={t("review.diff.aria", { path: file.path })}>
         {rows.map((r) => {
-          if (r.kind === "gap") return <div key={r.key} class="rv-gap" role="listitem">▾ {r.hidden != null ? t("review.diff.unchangedLines", { lines: t("review.linesWord", { count: r.hidden }) }) : t("review.diff.unchangedGeneric")} <span class="rv-gap-note">{t("review.diff.expandNote")}</span></div>;
+          if (r.kind === "gap") return <div key={r.key} class="rv-gap" role="listitem">⋯ {r.hidden != null ? t("review.diff.unchangedLines", { lines: t("review.linesWord", { count: r.hidden }) }) : t("review.diff.unchangedGeneric")}</div>;
           if (r.kind === "hunk") return <div key={r.key} class="rv-hunk" role="listitem" aria-hidden="true">{r.newStart != null ? t("review.diff.hunkLine", { n: r.newStart }) : t("review.diff.hunkFragment")}</div>;
           const on = sel && r.i >= sel.from && r.i <= sel.to && (selC?.side === r.side);
           const edge = on && (r.i === sel.from || r.i === sel.to);
@@ -166,7 +167,7 @@ function FileDiff({ d, item, file, comments, onComment, onEdit, onDelete, onFile
                 <span class="rv-sign" aria-hidden="true">{r.t === " " ? "" : r.t === "-" ? "−" : "+"}</span>
                 <span class="rv-code">{r.text === "" ? " " : r.text}</span>
               </button>
-              {(byRow.get(r.i) ?? []).map((c) => <CommentCard key={c.id} c={c} onEdit={onEdit} onDelete={onDelete} />)}
+              {(byRow.get(r.i) ?? []).map((c) => <CommentCard key={c.id} c={c} readOnly={closed} onEdit={onEdit} onDelete={onDelete} />)}
             </div>
           );
         })}
@@ -175,14 +176,16 @@ function FileDiff({ d, item, file, comments, onComment, onEdit, onDelete, onFile
       {orphan.length > 0 && (
         <div class="rv-orphans">
           <h3>{t("review.prevComments")}</h3>
-          {orphan.map((c) => <CommentCard key={c.id} c={c} onEdit={onEdit} onDelete={onDelete} />)}
+          {orphan.map((c) => <CommentCard key={c.id} c={c} readOnly={closed} onEdit={onEdit} onDelete={onDelete} />)}
         </div>
       )}
-      <div class="rv-file-comments">
-        {fileComments.map((c) => <CommentCard key={c.id} c={c} onEdit={onEdit} onDelete={onDelete} />)}
-        <button type="button" class="bd-btn" onClick={onFileComment}>{t("review.addFileComment")}</button>
-      </div>
-      {sel && (
+      {(fileComments.length > 0 || !closed) && (
+        <div class="rv-file-comments">
+          {fileComments.map((c) => <CommentCard key={c.id} c={c} readOnly={closed} onEdit={onEdit} onDelete={onDelete} />)}
+          {!closed && <button type="button" class="bd-btn" onClick={onFileComment}>{t("review.addFileComment")}</button>}
+        </div>
+      )}
+      {!closed && sel && (
         <div class="rv-pill" role="toolbar" aria-label={t("review.selBar.aria")}>
           <button type="button" class="rv-pill-btn" aria-label={t("review.selBar.up")} onClick={() => grow(-1)}>▲</button>
           <span class="rv-pill-label" aria-live="polite">{hint ?? selectionLabel(selC)}</span>
@@ -335,6 +338,7 @@ export default function ReviewView({ id }) {
     saveTimer.current = setTimeout(() => { if (editRef.current?.c.id === next.c.id) saveComment(editRef.current.c); }, SAVE_MS);
   }
   function newComment(base) {
+    if (closed) return;
     const c = { id: newCommentId(), version: 0, revision: d.revision, text: "", ...base };
     setEdit({ c, isNew: true });
   }
@@ -355,6 +359,7 @@ export default function ReviewView({ id }) {
     await saveComment(e.c, { close: true });
   }
   async function del(c) {
+    if (closed) return;
     try {
       await queue.current[c.id]?.catch(() => {});
       await reviewApi.deleteComment(id, c.id, versions.current[c.id] ?? c.version);
@@ -466,7 +471,8 @@ export default function ReviewView({ id }) {
   const viewed = files.filter((f) => f.reviewed).length;
   const cannotAccept = closed ? t("review.cannotAccept.closed") : d.busy ? t("review.cannotAccept.busy") : d.stale ? t("review.cannotAccept.stale", { n: d.stale.revision }) : null;
   // BUG-277: подзаголовок — название чата (макет T-2); ревизия, ходы, файлы и модель — в сводке
-  const sub = d.title;
+  // BUG-462: сервер больше не подставляет «Чат» — пустой заголовок локализуем на клиенте.
+  const sub = d.title || t("common.untitled");
   const facts = `${t("review.rev", { n: d.revision })} · ${turnsWord(d.turns)} · ${filesWord(d.files)}${d.model ? " · " + shortModel(d.model) : ""}`;
   const fileComments = (path) => (d.comments ?? []).filter((c) => c.file === path && c.side !== "general" && c.revision <= d.revision);
 
@@ -474,7 +480,8 @@ export default function ReviewView({ id }) {
     setBusyAct(true);
     try {
       const r = await reviewApi.verifyDrafts(id, payload);
-      if (r.added > 0) flash(t("review.verify.imported", { n: r.added }));
+      const count = Number(r?.created ?? r?.added ?? 0);
+      if (count > 0) flash(t("review.verify.imported", { n: count }));
       else flash(t("review.verify.alreadyImported"));
       await load({ quiet: true });
     } catch (e) {
@@ -484,10 +491,11 @@ export default function ReviewView({ id }) {
     }
   }
 
+  const chipStatus = d.state === "accepted" || d.state === "dismissed" ? d.state : d.status;
   const list = (
     <section class="rv-files" aria-label={t("review.filesAria")}>
       <div class="rv-summary">
-        <StatusChip status={d.status} />
+        <StatusChip status={chipStatus} />
         <span class="rv-facts">{facts}</span>
         <span>{t("review.viewed", { viewed, total: files.length })}</span>
         <span>{commentsWord(drafts.length)}</span>
@@ -536,7 +544,7 @@ export default function ReviewView({ id }) {
         {shown.length === 0 && <li class="rv-hint">{t("review.noChangesSince")}</li>}
       </ul>
       <div class="rv-general">
-        {general ? <CommentCard c={general} onEdit={(c) => setEdit({ c })} onDelete={del} /> : !closed && <button type="button" class="bd-btn" onClick={() => newComment({ side: "general", file: null })}>{t("review.addGeneralComment")}</button>}
+        {general ? <CommentCard c={general} readOnly={closed} onEdit={(c) => !closed && setEdit({ c })} onDelete={del} /> : !closed && <button type="button" class="bd-btn" onClick={() => newComment({ side: "general", file: null })}>{t("review.addGeneralComment")}</button>}
       </div>
       {!closed && <button type="button" class="rv-link is-danger rv-dismiss" onClick={() => setSheet({ kind: "dismiss" })}>{t("review.dismissLink")}</button>}
     </section>
@@ -551,10 +559,10 @@ export default function ReviewView({ id }) {
       </div>
       {!diff ? <div class="bd-skeleton" role="status" aria-label={t("review.loadingDiffAria")}><div class="sk bd-sk-row" /><div class="sk bd-sk-row" /></div>
         : diff.error ? <div class="rv-note" role="alert">{diff.error}</div>
-        : <FileDiff d={diff} item={d} file={cur} comments={fileComments(cur.path)} showAll={() => setFull(true)}
-            onComment={(sc) => newComment({ side: sc.side, file: cur.path, oldPath: cur.oldPath ?? null, from: sc.from, to: sc.to, quote: sc.quote })}
-            onFileComment={() => newComment({ side: "file", file: cur.path, oldPath: cur.oldPath ?? null })}
-            onEdit={(c) => setEdit({ c })} onDelete={del} />}
+        : <FileDiff d={diff} item={d} file={cur} comments={fileComments(cur.path)} closed={closed} showAll={() => setFull(true)}
+            onComment={(sc) => !closed && newComment({ side: sc.side, file: cur.path, oldPath: cur.oldPath ?? null, from: sc.from, to: sc.to, quote: sc.quote })}
+            onFileComment={() => !closed && newComment({ side: "file", file: cur.path, oldPath: cur.oldPath ?? null })}
+            onEdit={(c) => !closed && setEdit({ c })} onDelete={del} />}
       {(() => {
         const listP = shown.map((f) => f.path);
         const i = listP.indexOf(cur.path);
@@ -569,7 +577,7 @@ export default function ReviewView({ id }) {
       {offline && <div class="bd-banner is-offline" role="status"><b>{t("review.offline")}</b> · {t("review.offlineDraftsHint", { hhmm: hhmm(Date.now()) })} <button type="button" class="bd-btn" onClick={() => load()}>{t("review.retry")}</button></div>}
       {d.state === "accepted" && <div class="bd-banner" role="status">{t("review.banner.accepted", { hhmm: hhmm(d.accept?.at), files: filesWord(d.accept?.files?.length ?? 0) })}</div>}
       {d.state === "dismissed" && <div class="bd-banner" role="status">{t("review.banner.dismissed", { hhmm: hhmm(d.dismissed?.at) })}</div>}
-      {d.status === "chat-deleted" && <div class="bd-banner" role="status"><b>{t("review.chatDeletedTitle")}</b>{t("review.chatDeletedDesc")}<button type="button" class="bd-btn" onClick={() => setSheet({ kind: "dismiss" })}>{t("review.chatDeletedDismiss")}</button></div>}
+      {!closed && d.status === "chat-deleted" && <div class="bd-banner" role="status"><b>{t("review.chatDeletedTitle")}</b>{t("review.chatDeletedDesc")}<button type="button" class="bd-btn" onClick={() => setSheet({ kind: "dismiss" })}>{t("review.chatDeletedDismiss")}</button></div>}
       {!closed && d.busy && <div class="bd-banner" role="status"><b>{t("review.banner.busyTitle")}</b> — {t("review.banner.busyHint")}</div>}
       {!closed && d.status === "returned" && !d.busy && <div class="bd-banner" role="status">{t("review.banner.returned")}</div>}
       {!closed && d.stale && (
@@ -745,16 +753,18 @@ function VerificationCard({ v, item, closed, busy, fileSet, onOpenFile, onRerun,
           <ul class="rv-vfind-list">
             {findings.map((f, idx) => {
               const sm = sevMetaOf(f.severity);
-              const loc = f.file ? `${f.file}${f.line ? ":" + f.line : ""}` : "";
-              const clickableFile = Boolean(f.file && fileSet?.has(f.file));
+              const matchedFile = f.file && fileSet
+                ? (fileSet.has(f.file) ? f.file : (f.file.startsWith("/") ? (fileSet.has(f.file.slice(1)) ? f.file.slice(1) : null) : (fileSet.has(`/${f.file}`) ? `/${f.file}` : null)))
+                : null;
+              const loc = f.file ? `${matchedFile ?? f.file}${f.line ? ":" + f.line : ""}` : "";
               return (
                 <li key={f.id ?? idx} class={"rv-vfind " + sm.cls} data-finding-id={f.id ?? idx}>
                   <div class="rv-vfind-top">
                     <span class={"rv-vsev " + sm.cls}><span aria-hidden="true">{sm.icon}</span> {sm.label}</span>
                     <b>{f.title}</b>
                     {loc && (
-                      clickableFile
-                        ? <button type="button" class="rv-link rv-vfile" onClick={() => onOpenFile(f.file)}>{loc}</button>
+                      matchedFile
+                        ? <button type="button" class="rv-link rv-vfile" onClick={() => onOpenFile(matchedFile)}>{loc}</button>
                         : <span class="rv-vfile-plain">{loc}</span>
                     )}
                   </div>

@@ -3,6 +3,9 @@
 // Без сети: globalThis.fetch подменяется на тест (как в store-chat.test.js).
 // Run: node --test tests/store-child-feeds.test.js
 import { test } from "node:test";
+import { setLang as __pinSetLang } from "../src/lib/i18n.js";
+// BUG-412: пин языка до выполнения тестов — ожидания в этом файле рассчитаны на RU-строки.
+await __pinSetLang("ru", { persist: false, sync: false });
 import assert from "node:assert/strict";
 import * as store from "../src/lib/store.js";
 import { summarize } from "../src/lib/subagents.js";

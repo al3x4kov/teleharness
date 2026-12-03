@@ -65,7 +65,15 @@ export function newKey(prefix = "k") {
 export const newCommentId = () => newKey("c");
 
 // ---- слова ------------------------------------------------------------------------
-const stObj = (k, icon) => ({ get word() { return t(`review.status.${k}`); }, icon });
+const stObj = (k, icon, fallbackRu = null, fallbackEn = null) => ({
+  get word() {
+    const key = `review.status.${k}`;
+    const v = t(key);
+    if (v !== key || fallbackRu == null) return v;
+    return lang.value === "ru" ? fallbackRu : (fallbackEn ?? fallbackRu);
+  },
+  icon,
+});
 export const STATUS = {
   waiting: stObj("waiting", "●"),
   decision: stObj("decision", "◆"),
@@ -73,6 +81,8 @@ export const STATUS = {
   interrupted: stObj("interrupted", "■"),
   returned: stObj("returned", "◌"),
   "chat-deleted": stObj("chatDeleted", "×"),
+  accepted: stObj("accepted", "✓", "Принято", "Accepted"),
+  dismissed: stObj("dismissed", "×", "Закрыто", "Closed"),
 };
 export const reviewStatusWord = (s) => STATUS[s]?.word ?? t("review.status.waiting");
 
@@ -259,9 +269,9 @@ export function engineTitle(engine) {
 
 export function verifyBadgeOf(v, itemRevision = null) {
   if (!v || !v.verdict) return null;
-  const stale = v.revision != null && itemRevision != null && Number(v.revision) !== Number(itemRevision);
-  const blockers = Number(v.counts?.blockers ?? 0);
-  const warnings = Number(v.counts?.warnings ?? 0);
+  const stale = v.stale === true || (v.revision != null && itemRevision != null && Number(v.revision) !== Number(itemRevision));
+  const blockers = Number(v.counts?.blockers ?? v.blockers ?? 0);
+  const warnings = Number(v.counts?.warnings ?? v.warnings ?? 0);
   if (stale) {
     return {
       cls: "is-stale",

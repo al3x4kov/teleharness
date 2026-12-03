@@ -344,3 +344,81 @@ test("Routes: GET /temporal/commands + admin CRUD /reload /schedules enforce rol
     f.cleanup();
   }
 });
+
+test("BUG-422 + BUG-423: cancelChild=false сохраняется на create/update; пустой/отсутствующий allow.roles отклоняется с HTTP 400", async () => {
+  const f = setupFixture();
+  try {
+    const cat = new CommandCatalog({ file: f.catalogFile, allowedRoots: [f.allowed] });
+    const sendJson = (res, status, body) => { res.status = status; res.body = body; };
+    const deps = {
+      sendJson,
+      apiError: (res, err) => sendJson(res, err?.status ?? 500, { error: err?.message ?? "err", ...(err?.errors ? { errors: err.errors } : {}) }),
+      readJsonBody: async (req) => req._body ?? null,
+      dirAllowed: () => true,
+      engineAllowed: () => true,
+      commandCatalog: cat,
+    };
+    const table = validateTable([...temporalRoutes(deps), ...adminRoutes(deps)]);
+    const call = async (method, urlStr, bodyObj = null) => {
+      const res = {};
+      await dispatchRoute(
+        table,
+        { req: { method, _body: bodyObj }, res, url: new URL(urlStr, "http://x"), user: ADMIN, admin: true },
+        { sendJson, dirAllowed: () => true },
+      );
+      return { status: res.status, body: res.body };
+    };
+
+    // BUG-422: create temporal-workflow with cancelChild: false -> persisted as false
+    const created = await call("POST", "/teleharness/api/admin/temporal-commands", {
+      id: "wf-no-cancel",
+      name: "No cancel child",
+      kind: "temporal-workflow",
+      temporal: { address: "127.0.0.1:7233", namespace: "default", schedule: "daily-job", cancelChild: false },
+      allow: { roles: ["admin"] },
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.temporal.cancelChild, false);
+
+    // Update true -> false persists as false
+    const toTrue = await call("PUT", "/teleharness/api/admin/temporal-commands/wf-no-cancel", {
+      name: "Cancel child on",
+      kind: "temporal-workflow",
+      temporal: { address: "127.0.0.1:7233", namespace: "default", schedule: "daily-job", cancelChild: true },
+      allow: { roles: ["admin"] },
+    });
+    assert.equal(toTrue.status, 200);
+    assert.equal(toTrue.body.temporal.cancelChild, true);
+
+    const backFalse = await call("PUT", "/teleharness/api/admin/temporal-commands/wf-no-cancel", {
+      name: "Cancel child off",
+      kind: "temporal-workflow",
+      temporal: { address: "127.0.0.1:7233", namespace: "default", schedule: "daily-job", cancelChild: false },
+      allow: { roles: ["admin"] },
+    });
+    assert.equal(backFalse.status, 200);
+    assert.equal(backFalse.body.temporal.cancelChild, false);
+
+    // BUG-423: POST & PUT with empty/missing allow.roles return 400 (never silently substitute ["admin"])
+    for (const badAllow of [{}, { roles: [] }, { roles: [], users: ["alice"] }, { users: ["alice"] }, null]) {
+      const rPost = await call("POST", "/teleharness/api/admin/temporal-commands", {
+        id: "bad-allow-cmd",
+        name: "Bad allow",
+        kind: "exec",
+        exec: { file: f.okScript, argv: [] },
+        allow: badAllow,
+      });
+      assert.equal(rPost.status, 400, `POST with allow=${JSON.stringify(badAllow)} must return 400`);
+
+      const rPut = await call("PUT", "/teleharness/api/admin/temporal-commands/wf-no-cancel", {
+        name: "Bad allow edit",
+        kind: "temporal-workflow",
+        temporal: { address: "127.0.0.1:7233", namespace: "default", schedule: "daily-job", cancelChild: false },
+        allow: badAllow,
+      });
+      assert.equal(rPut.status, 400, `PUT with allow=${JSON.stringify(badAllow)} must return 400`);
+    }
+  } finally {
+    f.cleanup();
+  }
+});

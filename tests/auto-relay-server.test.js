@@ -145,7 +145,12 @@ test("FEAT-18.6: тенант — только свои модели; недос
   // администратор забирает Claude: сохранённая запасная стала недоступна
   const p = await api(`/teleharness/api/admin/users/${tenant.user.id}`, { method: "PATCH", body: { engines: ["opencode"] } });
   assert.equal(p.status, 200, await p.text());
-  assert.equal((await setting({ on: true, order: [HAIKU] }, tok)).status, 403, "Claude больше не разрешён");
+  // BUG-404: сохранённая запасная, ставшая недоступной (админ забрал движок),
+  // не запирает настройки: включение проходит, устаревшая запись отфильтровывается;
+  // 403 остаётся только на попытку добавить модель, которой не было в списке.
+  const stale = await setting({ on: true, order: [HAIKU] }, tok);
+  assert.equal(stale.status, 200, "Claude больше не разрешён, но сохранённая запись не запирает настройки");
+  assert.deepEqual(await stale.json(), { on: true, order: [], max: 3 }, "устаревшая запасная отфильтрована");
   limitEvent("ses_t");
   await sleep(600);
   assert.equal((await marksOf("ses_t")).length, 0, "нет доступной запасной — плашка, без передачи; " + srv.log.split(/\n/).filter((l) => /teleharness-autorelay/.test(l)).join(" | "));

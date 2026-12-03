@@ -30,13 +30,14 @@
 .rv-seg button[aria-pressed="true"] { background: var(--ink-pill, var(--text)); color: var(--ink-pill-text, var(--bg)); font-weight: 700; }
 
 .rv-file-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.rv-file { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 28px; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 12px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.rv-file { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 28px; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 12px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; text-align: start; cursor: pointer; }
 .rv-file.is-open { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
 .rv-file-main { display: flex; flex-direction: column; min-width: 0; }
 .rv-file-name { font-weight: 700; overflow-wrap: anywhere; }
 .rv-file-dir { display: flex; min-width: 0; gap: 0; color: var(--text-2); font-size: 12.5px; white-space: nowrap; }
-/* путь режется с начала (имя файла — в заголовке строки), статус виден целиком */
-.rv-path { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; }
+/* BUG-459: raw `direction: rtl` давал в WebKit/Safari наложение глифов и BiDi-
+   искажение путей; безопасный LTR ellipsis чист во всех движках. */
+.rv-path { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; direction: ltr; text-align: left; }
 .rv-file-what { flex: 0 0 auto; }
 .rv-file-stat { font-family: var(--font-mono); font-size: 12.5px; white-space: nowrap; }
 .rv-plus { color: var(--bd-ok); }
@@ -192,12 +193,13 @@
 .rv-vsev.is-blocker { color: var(--bd-err); background: color-mix(in srgb, var(--bd-err) 14%, transparent); }
 .rv-vsev.is-warning { color: var(--bd-warn); background: color-mix(in srgb, var(--bd-warn) 14%, transparent); }
 .rv-vsev.is-info { color: var(--text-2); background: var(--surface); }
-.rv-vfile { font-family: var(--font-mono); font-size: 12px; min-height: 32px; padding: 0 2px; text-align: left; overflow-wrap: anywhere; }
+/* BUG-456: интерактивные элементы верификации — тач-таргет ≥ 44px (правило из шапки файла) */
+.rv-vfile { font-family: var(--font-mono); font-size: 12px; min-height: 44px; padding: 0 2px; text-align: left; overflow-wrap: anywhere; }
 .rv-vfile-plain { font-family: var(--font-mono); font-size: 12px; color: var(--text-2); overflow-wrap: anywhere; }
 .rv-vfind-detail { margin: 0; font-size: 13px; color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .rv-vfind-actions { display: flex; gap: 10px; }
-.rv-vfind-actions .rv-link { min-height: 36px; font-size: 13px; }
-.rv-vraw summary { min-height: 36px; display: flex; align-items: center; cursor: pointer; font-size: 13px; color: var(--text-2); }
+.rv-vfind-actions .rv-link { min-height: 44px; font-size: 13px; }
+.rv-vraw summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 13px; color: var(--text-2); }
 
 .rv-vform { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
 .rv-vfield { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 600; min-width: 0; }

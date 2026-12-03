@@ -14,7 +14,7 @@
 import { CostError } from "../lib/cost/ledger.js";
 import { resolvePeriod } from "../lib/cost/report.js";
 import { streamCsv } from "../lib/cost/csv.js";
-import { diffTables, parseImport } from "../lib/cost/prices.js";
+import { diffTables, isIsoDay, parseImport } from "../lib/cost/prices.js";
 
 const DENY = { error: "Нет доступа к этим данным", code: "forbidden" };
 const SID_RE = /^[A-Za-z0-9_.-]{1,200}$/;
@@ -49,7 +49,10 @@ export function costRoutes(deps) {
   };
   const periodOf = (url) => {
     const q = Object.fromEntries(["period", "from", "to"].map((k) => [k, url.searchParams.get(k)]));
-    return resolvePeriod(q, ledger.tz(), now());
+    const period = resolvePeriod(q, ledger.tz(), now());
+    if (period) return { period, status: 200 };
+    const badDate = (q.from && !isIsoDay(q.from)) || (q.to && !isIsoDay(q.to));
+    return { period: null, status: badDate ? 400 : 422 };
   };
   const projectOf = (ctx) => {
     const p = ctx.url.searchParams.get("project");
@@ -106,8 +109,8 @@ export function costRoutes(deps) {
         const proj = projectOf(ctx);
         if (who.deny || proj.deny) return sendJson(ctx.res, 403, DENY);
         if (proj.bad) return sendJson(ctx.res, 400, { error: "bad project" });
-        const period = periodOf(ctx.url);
-        if (!period) return sendJson(ctx.res, 422, { error: "Неверный период", field: "period" });
+        const { period, status } = periodOf(ctx.url);
+        if (!period) return sendJson(ctx.res, status, { error: "Неверный период", field: "period" });
         const withSubs = ctx.admin && !who.userId;
         const s = reports.summary({ period, userId: who.userId, project: proj.project, withSubs });
         // тенант: без подписок, «сэкономлено», чужих и прайса (кр. 11; P-9)
@@ -180,8 +183,9 @@ export function costRoutes(deps) {
         const who = scopeUser(ctx);
         const proj = projectOf(ctx);
         if (who.deny || proj.deny) return sendJson(ctx.res, 403, DENY);
-        const period = periodOf(ctx.url);
-        if (!period) return sendJson(ctx.res, 422, { error: "Неверный период", field: "period" });
+        if (proj.bad) return sendJson(ctx.res, 400, { error: "bad project" });
+        const { period, status } = periodOf(ctx.url);
+        if (!period) return sendJson(ctx.res, status, { error: "Неверный период", field: "period" });
         return sendJson(ctx.res, 200, reports.turns({ period, userId: who.userId, project: proj.project, cursor: ctx.url.searchParams.get("cursor") }));
       }),
     },
@@ -193,8 +197,9 @@ export function costRoutes(deps) {
         const who = scopeUser(ctx);
         const proj = projectOf(ctx);
         if (who.deny || proj.deny) return sendJson(ctx.res, 403, DENY);
-        const period = periodOf(ctx.url);
-        if (!period) return sendJson(ctx.res, 422, { error: "Неверный период", field: "period" });
+        if (proj.bad) return sendJson(ctx.res, 400, { error: "bad project" });
+        const { period, status } = periodOf(ctx.url);
+        if (!period) return sendJson(ctx.res, status, { error: "Неверный период", field: "period" });
         const lang = ctx.url.searchParams.get("lang") === "en" ? "en" : "ru";
         const tag = period.month ?? `${period.from}_${period.to}`;
         await streamCsv(ctx.res, reports.iterate({ period, userId: who.userId, project: proj.project }), {
@@ -211,8 +216,8 @@ export function costRoutes(deps) {
       path: "/teleharness/api/costs/users",
       scope: "admin",
       handler: wrap(async (ctx) => {
-        const period = periodOf(ctx.url);
-        if (!period) return sendJson(ctx.res, 422, { error: "Неверный период", field: "period" });
+        const { period, status } = periodOf(ctx.url);
+        if (!period) return sendJson(ctx.res, status, { error: "Неверный период", field: "period" });
         return sendJson(ctx.res, 200, { period, tz: ledger.tz(), users: reports.users(period) });
       }),
     },

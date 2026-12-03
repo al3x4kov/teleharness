@@ -13,12 +13,21 @@ function splitSegs(dir) {
  * Клиентский фолбэк дизамбигуации на случай, если список пришёл без поля displayLabel
  * (например, из мока или старых тестов).
  */
+function isHomeDirectory(dir) {
+  return /[\\/](?:users|home)[\\/]+[^\\/]+$/i.test(String(dir ?? "").trim().replace(/[\\/]+$/, ""));
+}
+
+function normPickerDir(dir) {
+  const s = String(dir ?? "").trim().replace(/[\\/]+$/, "").replace(/\\/g, "/");
+  return /^[a-zA-Z]:/.test(s) ? s.toLowerCase() : s;
+}
+
 export function normalizePickerProjects(projects) {
   const list = Array.isArray(projects) ? projects : [];
   const raw = list.map((p) => {
     const directory = String(p?.directory ?? "");
     const segs = splitSegs(directory);
-    const home = Boolean(p?.isHome);
+    const home = Boolean(p?.isHome) || isHomeDirectory(directory);
     const base = home ? t("project.home") : (p?.name || projectDisplayName(directory) || directory);
     const parents = segs.slice(0, -1);
     return { p, directory, base, parents, home };
@@ -157,10 +166,17 @@ export default function ProjectPicker({
   const listId = useId();
 
   const items = useMemo(() => normalizePickerProjects(projects), [projects]);
-  const selected = useMemo(
-    () => items.find((it) => it.directory === value) ?? null,
-    [items, value],
-  );
+  const selected = useMemo(() => {
+    const want = normPickerDir(value);
+    if (!want) return null;
+    return (
+      items.find(
+        (it) =>
+          normPickerDir(it.directory) === want ||
+          (Array.isArray(it.aliases) && it.aliases.some((a) => normPickerDir(a) === want)),
+      ) ?? null
+    );
+  }, [items, value]);
   const filtered = useMemo(() => filterPickerProjects(items, query), [items, query]);
 
   useEffect(() => {

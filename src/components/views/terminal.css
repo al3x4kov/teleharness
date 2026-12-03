@@ -62,6 +62,9 @@
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
+  /* BUG-458: «+ Новая» / «+ В проекте…» на 320px сжимались ниже ширины текста
+     и наезжали друг на друга; не сжимаем — панель вкладок скроллится. */
+  flex-shrink: 0;
 }
 
 .term-btn:hover:not(:disabled) {
@@ -337,7 +340,9 @@
   border-radius: 10px;
   border: 0;
   background: #d97757;
-  color: #fff;
+  /* BUG-455: белый на терракоте #d97757 давал 3.12:1 (< WCAG AA); тёмные чернила
+     #1f1e1d дают 5.33:1 и одинаково работают в обеих темах (терминал всегда тёмный). */
+  color: #1f1e1d;
   font: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -437,7 +442,7 @@
   color: var(--text);
   font: inherit;
   font-size: 13px;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -506,5 +511,28 @@
   }
   .term-privacy {
     display: none;
+  }
+}
+
+/* BUG-458: сенсорные планшеты (820×1180 и шире): тач-таргет закрытия вкладки
+   и вкладки ≥ 36×36px — раньше 26×26/28px были только в @media (max-width: 600px). */
+@media (pointer: coarse) {
+  .term-tab {
+    min-height: 36px;
+  }
+  .term-tab-btn {
+    min-height: 36px;
+  }
+  .term-tab-close {
+    width: 36px;
+    height: 36px;
+    font-size: 18px;
+  }
+}
+
+/* BUG-460: 14px < 16px вызывал автозум iOS Safari при фокусе поля ввода. */
+@media (max-width: 767px) {
+  .term-input {
+    font-size: 16px;
   }
 }

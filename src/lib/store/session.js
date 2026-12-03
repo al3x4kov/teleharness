@@ -86,7 +86,11 @@ export function finalizeTurn(act) {
     activeTasks: [],
     hasAnswerText: false,
     queuedCount: 0,
-    messages: finalizeMessages(act.messages),
+    messages: finalizeMessages(act.messages).map((m) =>
+      m?.info?.queued && !(isTmp(m) && m.info.delivery === "held")
+        ? { ...m, info: { ...m.info, queued: false } }
+        : m,
+    ),
   };
 }
 
@@ -133,18 +137,57 @@ export async function pollBusy({ reconcileForce = false } = {}) {
   refreshStall();
 }
 
-// BUG-08.8: the history comes in pages of HISTORY_PAGE newest messages; older
-// ones are fetched on demand (loadOlder) by the server's `before` cursor.
-// active.hasOlder / olderCursor describe what is left above the oldest loaded
-// message; loadingOlder / olderError drive the indicator at the top of the feed.
-export const HISTORY_PAGE = 100;
+// BUG-08.8 / FEAT-09.32: the history comes in pages of HISTORY_PAGE newest
+// messages (30 with ?compact=1); older ones are fetched on demand (loadOlder)
+// by the server's `before` cursor.
+export const HISTORY_PAGE = 30;
+
+// FEAT-09.32: in-memory LRU cache of up to 8 recently opened chats so
+// switching back renders immediately while refreshing messages in background.
+export const CHAT_CACHE_MAX = 8;
+const chatCache = new Map(); // sessionId → { messages, hasOlder, olderCursor, olderLoaded, turnError }
+
+function readChatCache(id) {
+  if (!id || !chatCache.has(id)) return null;
+  const entry = chatCache.get(id);
+  // Refresh recency order in Map (LRU).
+  chatCache.delete(id);
+  chatCache.set(id, entry);
+  return entry;
+}
+
+function writeChatCache(id, act) {
+  if (!id || !act || act.missing || act.loadError) return;
+  const persisted = (act.messages ?? []).filter((m) => !isTmp(m));
+  if (persisted.length === 0) return;
+  chatCache.delete(id);
+  chatCache.set(id, {
+    messages: persisted,
+    hasOlder: Boolean(act.hasOlder),
+    olderCursor: act.olderCursor ?? null,
+    olderLoaded: Boolean(act.olderLoaded),
+    turnError: act.turnError ?? null,
+  });
+  while (chatCache.size > CHAT_CACHE_MAX) {
+    const oldest = chatCache.keys().next().value;
+    chatCache.delete(oldest);
+  }
+}
+
+export function invalidateChatCache(id) {
+  if (id) chatCache.delete(id);
+}
+
+export function clearChatCache() {
+  chatCache.clear();
+}
 
 export async function refreshMessages(id) {
   // BUG-01.19: a chat the server does not know (deleted, stale link) is not
   // re-asked on resync/idle — every ask is a raw 404 in the browser console.
   if (active.value?.id === id && active.value.missing) return;
   try {
-    const page = await api.getMessagesPage(id, { limit: HISTORY_PAGE, directory: sessionDir(id) });
+    const page = await api.getMessagesPage(id, { limit: HISTORY_PAGE, directory: sessionDir(id), compact: true });
     const act = active.value;
     if (act?.id === id) {
       const shaped = page.list.map((m) => makeMessage(m.info ?? m, m.parts ?? []));
@@ -163,7 +206,7 @@ export async function refreshMessages(id) {
           olderCursor = act.olderCursor;
         }
       }
-      active.value = {
+      const nextAct = {
         ...act,
         messages: mergeHistory([...older, ...shaped], act.messages),
         loading: false,
@@ -175,12 +218,21 @@ export async function refreshMessages(id) {
         // A reload must still show why the last turn died (BUG-07.14).
         turnError: act.turnError ?? turnErrorFromMessages(shaped, { engine: engineOfSession(id) }),
       };
+      active.value = nextAct;
+      writeChatCache(id, nextAct);
     }
   } catch (err) {
     // История не доехала (404 у удалённой сессии, 400 чужой каталог BUG-240, сбой сети):
     // снимаем loading, ChatView различает «история пуста», «чат не найден» и «чужой каталог».
     const detail = err && typeof err === "object" ? { status: err.status ?? null, code: err.body?.code ?? null, error: err.body?.error ?? null } : null;
-    if (active.value?.id === id) active.value = { ...active.value, loading: false, loadError: true, loadErrorDetail: detail };
+    if (detail?.status === 404 || detail?.status === 400) invalidateChatCache(id);
+    if (active.value?.id === id) {
+      const hasCached = (active.value.messages ?? []).some((m) => !isTmp(m));
+      const hardError = detail?.status === 404 || detail?.status === 400 || !hasCached;
+      active.value = hardError
+        ? { ...active.value, loading: false, loadError: true, loadErrorDetail: detail }
+        : { ...active.value, loading: false };
+    }
   }
 }
 
@@ -193,7 +245,7 @@ export async function fillUserParts(id) {
   const empty = (a) => new Set((a?.messages ?? []).filter((m) => m.info?.role === "user" && !isTmp(m) && !(m.parts?.length > 0)).map((m) => m.info.id));
   if (active.value?.id !== id || empty(active.value).size === 0) return false;
   try {
-    const page = await api.getMessagesPage(id, { limit: HISTORY_PAGE, directory: sessionDir(id) });
+    const page = await api.getMessagesPage(id, { limit: HISTORY_PAGE, directory: sessionDir(id), compact: true });
     const stored = new Map(page.list.map((m) => makeMessage(m.info ?? m, m.parts ?? [])).map((m) => [m.info.id, m]));
     let filled = false;
     patchActive(id, (a) => {
@@ -220,7 +272,7 @@ export async function loadOlder(id) {
   const cursor = act.olderCursor;
   patchActive(id, (a) => ({ ...a, loadingOlder: true, olderError: false }));
   try {
-    const page = await api.getMessagesPage(id, { limit: HISTORY_PAGE, before: cursor, directory: sessionDir(id) });
+    const page = await api.getMessagesPage(id, { limit: HISTORY_PAGE, before: cursor, directory: sessionDir(id), compact: true });
     let added = false;
     patchActive(id, (a) => {
       // A reopen/resync moved the cursor meanwhile: this page is stale.
@@ -232,7 +284,9 @@ export async function loadOlder(id) {
       // with the same messages again: no new ids or an unmoved cursor = the
       // start of the history, otherwise the top of the feed would refetch forever.
       const more = added && page.hasMore && page.nextBefore !== cursor;
-      return { ...a, messages: [...older, ...a.messages], hasOlder: more, olderCursor: more ? page.nextBefore : null, olderLoaded: true, loadingOlder: false };
+      const nextAct = { ...a, messages: [...older, ...a.messages], hasOlder: more, olderCursor: more ? page.nextBefore : null, olderLoaded: true, loadingOlder: false };
+      if (added) writeChatCache(id, nextAct);
+      return nextAct;
     });
     return added;
   } catch {
@@ -253,12 +307,13 @@ export async function openSession(id) {
   // inside a chat): that chat is left here — an untouched fresh one is
   // cleaned up exactly as on «Назад» (BUG-009).
   const left = active.value && active.value.id !== id ? active.value : null;
+  if (left && !freshIds.has(left.id)) writeChatCache(left.id, left);
   // Ленты субагентов принадлежат открытому чату: сменили чат — сброшены (FEAT-01.77).
   if (left) resetChildFeeds();
-  // The chat becomes active IMMEDIATELY (loading=true): a message typed while
-  // history loads goes to THIS chat, never into a void or the previous one.
-  // loading=true separates «история ещё едет» from «чат действительно пустой»;
-  // loadError=true after a failed fetch (deleted session → upstream 404).
+  const cached = !prev ? readChatCache(id) : null;
+  const pendingBubbles = prev ? prev.messages.filter((m) => isTmp(m)) : (held.get(id) ?? []).map((j) => j.bubble);
+  // The chat becomes active IMMEDIATELY: if present in LRU cache, render
+  // immediately without a loading flash while refreshing in background.
   active.value = {
     id,
     title: known?.title ?? "",
@@ -267,10 +322,13 @@ export async function openSession(id) {
     lastActivityAt: null,
     lastAction: null,
     // Held follow-ups (ISSUE-002) of a chat we come back to stay visible.
-    messages: prev ? prev.messages.filter((m) => isTmp(m)) : (held.get(id) ?? []).map((j) => j.bubble),
-    loading: true,
+    messages: cached ? mergeHistory(cached.messages, pendingBubbles) : pendingBubbles,
+    loading: !cached,
     loadError: false,
-    turnError: null,
+    hasOlder: cached ? cached.hasOlder : false,
+    olderCursor: cached ? cached.olderCursor : null,
+    olderLoaded: cached ? cached.olderLoaded : false,
+    turnError: cached ? cached.turnError : null,
     incomplete: null,
   };
   leaveFresh(left);
@@ -279,12 +337,24 @@ export async function openSession(id) {
   // already-running turn never re-fires. Without this, a hung chat shows no
   // stop button and the only exit is an ops intervention.
   const statusAskedAt = Date.now();
+  let statusOk = false;
   const statusP = api.getSessionStatus().then(
     (st) => {
       if (gen !== openGen) return;
-      const stale = !busyMap.value[id] && idleSeenAt.has(id) && statusAskedAt - idleSeenAt.get(id) < STATUS_STALE_MS;
-      const busy = !stale && !!(st?.[id]?.type && st[id].type !== "idle");
-      setBusyTracked(id, busy);
+      statusOk = true;
+      const prev = busyMap.value;
+      const m = {};
+      const pm = {};
+      for (const [sid, v] of Object.entries(st ?? {})) {
+        const stale = !prev[sid] && idleSeenAt.has(sid) && statusAskedAt - idleSeenAt.get(sid) < STATUS_STALE_MS;
+        if (v && typeof v === "object" && !Array.isArray(v) && v.type && v.type !== "idle" && !stale) {
+          m[sid] = prev[sid] ?? (typeof v.since === "number" ? v.since : Date.now());
+        }
+        if (v?.pending) pm[sid] = v.pending;
+      }
+      busyMap.value = m;
+      pendingMap.value = pm;
+      const busy = m[id] != null;
       patchActive(id, (a) => {
         if (busy) return applyStatusLive(a.status === "idle" ? { ...a, status: "busy" } : a, st?.[id]);
         return a.status === "busy" && !hasSendInFlight(a) ? { ...a, status: "idle" } : a;
@@ -301,10 +371,15 @@ export async function openSession(id) {
     : freshSessionList().then((listed) => {
         if (gen !== openGen) return undefined;
         if (!listed || sessions.value.some((s) => s.id === id)) return refreshMessages(id);
-        patchActive(id, (a) => ({ ...a, loading: false, loadError: true, missing: true }));
+        invalidateChatCache(id);
+        patchActive(id, (a) => ({ ...a, messages: (a.messages ?? []).filter((m) => isTmp(m)), loading: false, loadError: true, missing: true }));
         return undefined;
       });
   await Promise.all([statusP, historyP]);
+  if (gen !== openGen) return;
+  // BUG-454 (регрессия BUG-366): сразу после загрузки истории и /api/status сверяем
+  // дочерние фоновые запуски, чтобы завершённый чат не залипал с полосой «Фоном работает агент».
+  if (statusOk) await reconcileChildFeeds({ force: active.value?.status === "idle" });
   if (gen !== openGen) return;
   refreshStall();
 }
@@ -324,6 +399,7 @@ export function closeSession(id) {
   if (id != null && active.value?.id !== id) return;
   openGen++; // any in-flight openSession is now stale
   const act = active.value;
+  if (act && !freshIds.has(act.id)) writeChatCache(act.id, act);
   active.value = null;
   resetChildFeeds(); // ленты субагентов живут, пока открыт их чат (FEAT-01.77)
   leaveFresh(act);
@@ -420,6 +496,7 @@ export function canRewind(sid) {
 }
 
 function setRevert(sid, revert) {
+  invalidateChatCache(sid);
   sessions.value = upsertSession(sessions.value, { id: sid, revert: revert ?? null });
 }
 
@@ -659,7 +736,7 @@ async function deliver({ sid, tmpId, parts, body, turnId, directory, session, bo
     }));
     return false;
   }
-  patchMessage(sid, tmpId, (m) => ({ info: { ...m.info, delivery: "delivered" }, parts: m.parts }));
+  patchMessage(sid, tmpId, (m) => (m.info.failed ? m : { info: { ...m.info, delivery: "delivered" }, parts: m.parts }));
   clearWorktreeError(sid); // FEAT-20.7
   // A retried text that was parked as the draft is delivered now.
   const sent = draftTextOf(parts);
@@ -746,17 +823,37 @@ export function finishHungTurn() {
 export function stop() {
   const act = active.value;
   if (!act || act.status === "stopping") return;
+  const abortedQueuedTmpIds = new Set(
+    (act.messages ?? [])
+      .filter((m) => isTmp(m) && m.info?.queued === true && !m.info?.failed && (m.info?.delivery === "delivered" || m.info?.delivery === "sending"))
+      .map((m) => m.info.id),
+  );
   active.value = { ...act, status: "stopping" };
   cancelHeld(act.id);
   abortBusyChildren(act.id); // фоновые субагенты молча работали бы дальше (FEAT-01.77)
   api.abort(act.id, { directory: sessionDir(act.id) })
-    .then(() => {
+    .then(async () => {
       // Belt-and-braces when SSE is dead (otherwise session.idle finalizes):
       // drop the busy mark, leave "stopping", refetch the aborted state.
       setBusyTracked(act.id, false);
       patchActive(act.id, (a) => (a.status === "stopping" ? finalizeTurn(a) : a));
       refreshStall();
-      refreshMessages(act.id);
+      await refreshMessages(act.id);
+      // BUG-400: досланный во время хода follow-up, не попавший в историю сервера
+      // после Стопа, не должен зависать «Доставлено» в idle-чате — переводим в «ход остановлен».
+      if (abortedQueuedTmpIds.size > 0) {
+        patchActive(act.id, (a) => {
+          let changed = false;
+          const messages = a.messages.map((m) => {
+            if (abortedQueuedTmpIds.has(m.info?.id) && !m.info?.failed) {
+              changed = true;
+              return { info: { ...m.info, failed: true, delivery: "failed", queued: false, failReason: "stopped" }, parts: m.parts };
+            }
+            return m;
+          });
+          return changed ? { ...a, messages } : a;
+        });
+      }
       // A follow-up typed while «Останавливаю» waited for this turn end.
       releaseHeld(act.id, { idle: true });
     })
@@ -810,6 +907,7 @@ export async function deleteSessionById(id, { quiet = false } = {}) {
   const idx = sessions.value.findIndex((s) => s.id === id);
   const removed = idx >= 0 ? sessions.value[idx] : null;
   freshIds.delete(id);
+  invalidateChatCache(id);
   sessions.value = sessions.value.filter((s) => s.id !== id);
   const gone = () => {
     if (active.value?.id === id) active.value = null;
@@ -923,27 +1021,42 @@ export async function setSessionBinding(id, patch) {
   }
 }
 
+// BUG-497: модульный in-flight lock — повторные/одновременные клики «Новый чат»
+// (из Drawer и HomeView или в одном кадре) разделяют один POST /api/session.
+let createInFlight = null;
+
 // directory scopes the new chat to a project folder (Claude-style Projects);
 // no directory → the server pins HOME (same as before Projects existed).
 // The chat is created instantly (FEAT-03.1) WITH an explicit binding from the
 // Settings defaults (FEAT-11.4); the pills in the empty chat can change it.
-export async function createAndOpen({ directory, binding } = {}) {
-  const eff = effectivePrefs();
-  const b = binding ?? defaultBinding(eff);
-  // BUG-137: the saved default model is gone from the catalog — the chat is
-  // made on the working default, and the user is told so (never silently).
-  if (!binding && eff.staleModel) setNotice(staleModelText(eff), 10_000);
-  // agent null = «server picks» (tenant default, ISSUE-001) / «Без агента»
-  // for Claude (FEAT-13.17): omit it.
-  const created = await api.createSession(directory, b ? { model: b.model, ...(!b.agent ? {} : { agent: b.agent }) } : {});
-  // Defensive: if the response omitted directory, patch it in so the project
-  // list shows the new chat before the next full refresh. Same for the
-  // binding (a pre-binding server answers the bare upstream record).
-  let session = directory && !created?.directory ? { ...created, directory } : created;
-  if (b && session && !session.teleharness) session = { ...session, teleharness: { ...b, prompted: false } };
-  sessions.value = upsertSession(sessions.value, session);
-  if (session?.id) freshIds.add(session.id);
-  await openSession(session.id);
-  navigate(`#/chat/${session.id}`);
-  return session;
+export function createAndOpen({ directory, binding } = {}) {
+  if (createInFlight) return createInFlight;
+  let done = false;
+  const p = (async () => {
+    try {
+      const eff = effectivePrefs();
+      const b = binding ?? defaultBinding(eff);
+      // BUG-137: the saved default model is gone from the catalog — the chat is
+      // made on the working default, and the user is told so (never silently).
+      if (!binding && eff.staleModel) setNotice(staleModelText(eff), 10_000);
+      // agent null = «server picks» (tenant default, ISSUE-001) / «Без агента»
+      // for Claude (FEAT-13.17): omit it.
+      const created = await api.createSession(directory, b ? { model: b.model, ...(!b.agent ? {} : { agent: b.agent }) } : {});
+      // Defensive: if the response omitted directory, patch it in so the project
+      // list shows the new chat before the next full refresh. Same for the
+      // binding (a pre-binding server answers the bare upstream record).
+      let session = directory && !created?.directory ? { ...created, directory } : created;
+      if (b && session && !session.teleharness) session = { ...session, teleharness: { ...b, prompted: false } };
+      sessions.value = upsertSession(sessions.value, session);
+      if (session?.id) freshIds.add(session.id);
+      await openSession(session.id);
+      navigate(`#/chat/${session.id}`);
+      return session;
+    } finally {
+      done = true;
+      createInFlight = null;
+    }
+  })();
+  if (!done) createInFlight = p;
+  return p;
 }

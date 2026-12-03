@@ -64,6 +64,7 @@ before(async () => {
       });
     }
   }
+  globalThis.__TELEHARNESS_LANG__ = "ru"; // BUG-412: ожидания в тестах Г5 рассчитаны на RU-строки
   globalThis.fetch = stubFetch;
   delete globalThis.EventSource; // store.installEventStream becomes a no-op
 

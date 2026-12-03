@@ -130,24 +130,63 @@ test("FEAT-20.5 (Task 6.3): egress proxy enforces token, allowlist, internal, DN
   }
 });
 
+// BUG-468: регресс-тест передаёт РЕАЛЬНЫЕ опции createEgressProxy —
+// fetchPolicy/reportEvent (см. ops/sandbox/egress/egress.mjs:86-97). Прежние
+// resolvePolicy/emitEvent не существуют: createEgressProxy молча привязывал
+// defaultPolicyFetcher/defaultEventReporter к прод-порту :4190, а тест
+// оставался зелёным только на раннем 407 без токена и никогда не покрывал
+// ветку 403 (отказ политики).
+async function connectAndReset(proxyPort, target, headers = {}) {
+  return new Promise((resolve) => {
+    const sock = net.connect(proxyPort, "127.0.0.1", () => {
+      const hdrLines = Object.entries(headers).map(([k, v]) => `${k}: ${v}`).join("\r\n");
+      sock.write(`CONNECT ${target} HTTP/1.1\r\nHost: ${target}\r\n${hdrLines ? hdrLines + "\r\n" : ""}\r\n`);
+    });
+    let buf = "";
+    sock.once("data", (d) => {
+      buf += d.toString("utf8");
+      // Abrupt reset right after the early 407/403 answer
+      sock.resetAndDestroy ? sock.resetAndDestroy() : sock.destroy();
+      resolve(buf);
+    });
+    sock.on("error", () => {});
+  });
+}
+
 test("FEAT-20.5 regression: CONNECT early 407/403 survives abrupt client socket ECONNRESET without crashing proxy", async () => {
+  const store = createEgressTokenStore();
+  const events = [];
   const { server } = createEgressProxy({
-    resolvePolicy: async () => null,
-    emitEvent: () => {},
+    fetchPolicy: async (tok) => store.resolve(tok),
+    reportEvent: (ev) => events.push(ev),
+    lookup: async () => [{ address: "93.184.216.34", family: 4 }], // до upstream не дойдёт: обе ветки блокируются рано
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const port = server.address().port;
   try {
-    await new Promise((resolve) => {
-      const sock = net.connect(port, "127.0.0.1", () => {
-        sock.write("CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\n\r\n");
-      });
-      sock.once("data", () => {
-        sock.resetAndDestroy ? sock.resetAndDestroy() : sock.destroy();
-        setTimeout(resolve, 40);
-      });
-      sock.on("error", () => {});
+    // 1. Ранний 407 (без токена) при обрыве сокета
+    const r407 = await connectAndReset(port, "example.com:443");
+    assert.match(r407, /HTTP\/1\.1 407 Proxy Authentication Required/);
+    assert.match(r407, /teleharness-egress: blocked missing-token/);
+
+    // 2. Ранний 403 (политика отказала) при обрыве сокета — проверяет и то,
+    //    что переданный fetchPolicy реально используется (иначе был бы 407 invalid-token).
+    const tok = store.issue({
+      userId: "u-reset",
+      userName: "reset",
+      chatId: "c-reset",
+      engine: "claude",
+      policy: { mode: "custom", domains: ["allowed.example.test"] },
     });
+    const r403 = await connectAndReset(port, "example.com:443", { "X-Teleharness-Egress-Token": tok.token });
+    assert.match(r403, /HTTP\/1\.1 403 Forbidden/);
+    assert.match(r403, /teleharness-egress: blocked not-in-list example\.com/);
+    assert.ok(
+      events.some((e) => e.result === "blocked" && e.reason === "not-in-list" && e.host === "example.com" && e.userId === "u-reset"),
+      "reportEvent получил блокировку из переданного fetchPolicy/reportEvent (не дефолтных :4190)",
+    );
+
+    await new Promise((r) => setTimeout(r, 40));
     // Proxy must still be alive and respond to /healthz
     const res = await fetch(`http://127.0.0.1:${port}/healthz`);
     assert.equal(res.status, 200);

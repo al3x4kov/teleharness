@@ -299,6 +299,15 @@ export function worktreeRoutes(deps) {
         if (req.method !== "PUT") return sendJson(res, 405, { error: "method not allowed" });
         const b = await body(req);
         if (!b) return sendJson(res, 400, { error: "bad json body" });
+        // BUG-489: строгие типы ДО коэрций setSettings — true не число
+        // (Number(true) === 1 проходил проверку диапазона), "false" не boolean
+        // (Boolean("false") === true сохранял истинность).
+        if (b.testTimeoutMin !== undefined && (typeof b.testTimeoutMin !== "number" || !Number.isInteger(b.testTimeoutMin)))
+          return sendJson(res, 400, { error: "Тайм-аут тестов: целое число от 1 до 60 минут" });
+        if (b.copyEnv !== undefined && typeof b.copyEnv !== "boolean")
+          return sendJson(res, 400, { error: "copyEnv: только true или false" });
+        if (b.project !== undefined && b.project !== null && (typeof b.project !== "object" || Array.isArray(b.project) || typeof b.project.dir !== "string" || ("on" in b.project && typeof b.project.on !== "boolean")))
+          return sendJson(res, 400, { error: "project: {dir: string, on: boolean}" });
         try {
           return sendJson(res, 200, wt.setSettings(user.id, b, { admin }));
         } catch (err) {

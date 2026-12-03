@@ -156,9 +156,15 @@ test("GitView hides fetch/switch/create controls and host paths for tenant", asy
 
 test("ProjectView renders worktrees strip for multibranch repos", async () => {
   ui.store.me.value = { id: "admin", role: "admin" };
+  // BUG-474 (a19-05): схема {match, body} не поддерживается installFetch — моки
+  // были мёртвые, а реальные запросы ProjectView/стора падали 404. Явные
+  // маршруты {path, reply} на всё, что рендер стрипа реально запрашивает.
   installFetch([
-    { match: /\/session/, body: [] },
-    { match: /\/costs/, body: { totalCostUsd: 0 } },
+    { method: "GET", path: "/teleharness/api/session", reply: () => [] },
+    { method: "GET", path: "/teleharness/api/costs/project", reply: () => ({ turns: 0, totalCostUsd: 0 }) },
+    { method: "GET", path: "/teleharness/api/claude/agents", reply: () => [] },
+    { method: "GET", path: "/teleharness/api/me/pins", reply: () => ({ ids: [], max: 200 }) },
+    { method: "GET", path: "/teleharness/api/about", reply: () => ({}) },
   ]);
   const client = {
     gitBranches: async () => SAMPLE_BRANCHES,

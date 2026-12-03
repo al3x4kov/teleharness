@@ -18,6 +18,9 @@ import path from "node:path";
 import { spawnPortal, ROOT } from "./helpers/spawn-server.mjs";
 import { makeTmpRoot } from "./helpers/env.mjs";
 import * as store from "../src/lib/store.js";
+import { setLang } from "../src/lib/i18n.js";
+
+await setLang("ru", { persist: false, sync: false });
 
 const SES = "ses_delta";
 const MSG_U = "msg_u1";

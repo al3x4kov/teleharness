@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import "../views.css";
 import { MenuButton } from "../Menu.jsx";
-import { addUserProject, agents, checkProjectDir, me, sessions, userProjects } from "../../lib/store.js";
+import { addUserProject, agents, explainApiError, me, sessions, userProjects } from "../../lib/store.js";
 import { api } from "../../lib/api.js";
 import { buildProjects, isPipelineStepSession, isSubagentSession, projectDisplayName, validateProjectDir } from "../../lib/normalize.js";
 import { navigate } from "../../lib/router.js";
@@ -20,15 +20,20 @@ export function projectHref(dir) {
   return "#/project/" + encodeURIComponent(dir);
 }
 
-// P-8: a path that is already a project (an auto-project with chats or one
-// added earlier) must not vanish silently — and an auto-project must not leak
-// into the manual list (it would grow a «Убрать проект» trash can).
+// P-8 / BUG-436: a path that is already a project (including via symlink alias)
+// must not vanish silently — and an auto-project must not leak into the manual list.
 // Returns the existing directory (original spelling) or null.
 export function findExistingProject(dir, projects) {
   const norm = (p) => String(p ?? "").trim().replace(/[\\/]+$/, "").toLowerCase();
   const want = norm(dir);
   if (!want) return null;
-  return (projects ?? []).find((p) => norm(p.directory) === want)?.directory ?? null;
+  return (
+    (projects ?? []).find(
+      (p) =>
+        norm(p?.directory) === want ||
+        (Array.isArray(p?.aliases) && p.aliases.some((a) => norm(a) === want)),
+    )?.directory ?? null
+  );
 }
 
 export function pluralChats(n) {
@@ -78,17 +83,44 @@ export function AddProjectModal({ projects, onCreate, onClose }) {
       inputRef.current?.focus();
       return;
     }
-    // ISSUE-006: the server's verdict (missing drive Z:\, outside the
-    // tenant's scope) — before the folder lands in the list.
+    // ISSUE-006 / BUG-436 / BUG-438: server verdict (missing drive, regular file,
+    // outside tenant scope) + canonical realpath check for symlink duplicates.
     setChecking(true);
-    const problem = await checkProjectDir(p);
+    let targetDir = p;
+    let problem = null;
+    try {
+      const r = await api.checkDir(p);
+      if (r?.ok === false) {
+        problem = r.error || t("store.dir.unavailable");
+      } else if (typeof r?.canonical === "string" && r.canonical.trim()) {
+        targetDir = r.canonical.trim();
+      }
+    } catch (e) {
+      if (e?.status) {
+        const reason = typeof e?.body?.error === "string" ? e.body.error : "";
+        if (e.status === 400 && /[а-яё]/i.test(reason)) {
+          problem = `${reason[0].toUpperCase()}${reason.slice(1)}.`;
+        } else {
+          problem = explainApiError(e, t("store.dir.addFailed"));
+        }
+      }
+    }
     setChecking(false);
     if (problem) {
       setError(problem);
       inputRef.current?.focus();
       return;
     }
-    onCreate(p);
+    if (targetDir !== p) {
+      const canonDup = findExistingProject(targetDir, projects);
+      if (canonDup) {
+        setExisting(canonDup);
+        setError(t("projects.duplicate"));
+        inputRef.current?.focus();
+        return;
+      }
+    }
+    onCreate(targetDir);
   };
   return (
     <Modal title={t("projects.newProject")} onClose={onClose}>
@@ -202,13 +234,54 @@ export default function ProjectsView() {
     sessions.value.filter((s) => !isSubagentSession(s, agents.value) && !isPipelineStepSession(s)),
     { hidden: hiddenDirs, extraDirs: userProjects.value },
   );
-  const manual = new Set(userProjects.value.map((d) => normKey(d)));
+
+  // BUG-413: map symlink aliases from server Workspace Registry to canonical directory
+  const aliasToCanon = useMemo(() => {
+    const map = new Map();
+    for (const w of wsProjects) {
+      if (!w?.directory) continue;
+      const canonKey = normKey(w.directory);
+      map.set(canonKey, w.directory);
+      if (Array.isArray(w.aliases)) {
+        for (const a of w.aliases) {
+          const ak = normKey(a);
+          if (ak) map.set(ak, w.directory);
+        }
+      }
+    }
+    return map;
+  }, [wsProjects]);
+
+  const manual = new Set(
+    userProjects.value.map((d) => normKey(aliasToCanon.get(normKey(d)) || d)),
+  );
   const curLocale = locale();
 
   const list = useMemo(() => {
     const byKey = new Map();
     for (const p of sessionProjects) {
-      byKey.set(normKey(p.directory), { ...p });
+      const rawKey = normKey(p.directory);
+      const mappedDir = aliasToCanon.get(rawKey) || p.directory;
+      const key = normKey(mappedDir);
+      if (hiddenSet.has(key) || hiddenSet.has(rawKey)) continue;
+      const prev = byKey.get(key);
+      if (prev) {
+        prev.count = (prev.count || 0) + (p.count || 0);
+        prev.lastUpdated = Math.max(prev.lastUpdated || 0, p.lastUpdated || 0);
+        if (rawKey !== key) {
+          const nextAliases = new Set(Array.isArray(prev.aliases) ? prev.aliases : []);
+          nextAliases.add(p.directory);
+          prev.aliases = [...nextAliases];
+        }
+      } else {
+        const aliases = rawKey !== key ? [p.directory] : [];
+        byKey.set(key, {
+          ...p,
+          directory: mappedDir,
+          path: mappedDir,
+          ...(aliases.length ? { aliases } : {}),
+        });
+      }
     }
     for (const w of wsProjects) {
       if (!w?.directory) continue;
@@ -216,19 +289,21 @@ export default function ProjectsView() {
       if (hiddenSet.has(key)) continue;
       const existing = byKey.get(key);
       if (existing) {
+        const mergedAliases = [...new Set([...(existing.aliases ?? []), ...(w.aliases ?? [])])];
         byKey.set(key, {
           ...existing,
           ...w,
-          directory: existing.directory,
-          path: existing.path || w.pathHint || w.directory,
-          count: existing.count,
+          directory: w.directory,
+          path: w.pathHint || existing.path || w.directory,
+          count: existing.count > 0 ? existing.count : Number(w.sessionCount ?? 0),
           lastUpdated: existing.lastUpdated,
+          ...(mergedAliases.length ? { aliases: mergedAliases } : {}),
         });
       } else {
         byKey.set(key, {
           ...w,
           path: w.pathHint || w.directory,
-          count: 0,
+          count: Number(w.sessionCount ?? 0),
           lastUpdated: 0,
         });
       }
@@ -241,7 +316,7 @@ export default function ProjectsView() {
       return String(a.displayLabel || a.name).localeCompare(String(b.displayLabel || b.name), curLocale);
     });
     return merged;
-  }, [sessionProjects, wsProjects, hiddenDirs.join("|"), curLocale]);
+  }, [sessionProjects, wsProjects, aliasToCanon, hiddenDirs.join("|"), curLocale]);
 
   const filtered = useMemo(() => {
     let items = list;
@@ -249,7 +324,7 @@ export default function ProjectsView() {
     else if (filter === "openspec") items = items.filter((p) => p.hasOpenspec);
     else if (filter === "pinned") items = items.filter((p) => p.pinned || manual.has(normKey(p.directory)));
     return filterPickerProjects(items, search);
-  }, [list, filter, search, userProjects.value]);
+  }, [list, filter, search, userProjects.value, aliasToCanon]);
 
   // A failed load with no chats leaves only the manual folders — that is not
   // the real list, so the error wins (P-2).

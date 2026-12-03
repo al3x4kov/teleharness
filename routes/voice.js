@@ -43,10 +43,18 @@ export function voiceRoutes(deps) {
       handler: async ({ req, res, user, admin }) => {
         if (!deps.voice?.available) return fail(res, { code: "unavailable" });
         const body = await deps.readJsonBody(req, 16 * 1024);
-        if (!body || typeof body !== "object") return sendJson(res, 400, { error: "bad json" });
+        if (!body || typeof body !== "object" || Array.isArray(body)) return sendJson(res, 400, { error: "bad json" });
         const text = cleanTtsText(body.text);
         if (!text) return sendJson(res, 400, { error: "empty text" });
-        const voice = typeof body.voice === "string" && VOICE_ID.test(body.voice) ? body.voice : DEFAULT_VOICE;
+        const requestedVoice = typeof body.voice === "string" && VOICE_ID.test(body.voice) ? body.voice : null;
+        if (requestedVoice && typeof deps.voice.info === "function") {
+          const info = await deps.voice.info().catch(() => null);
+          const known = Array.isArray(info?.voices) ? info.voices : [];
+          if (known.length > 0 && !known.includes(requestedVoice)) {
+            return sendJson(res, 400, { error: "Неизвестный голос", code: "bad_voice", voices: known });
+          }
+        }
+        const voice = requestedVoice ?? DEFAULT_VOICE;
         const rate = Number.isFinite(Number(body.rate)) ? Math.min(1.6, Math.max(0.7, Number(body.rate))) : 1;
         if (!admin && !deps.quota.takeTts(user.id, text.length)) return sendJson(res, 429, { error: "Дневной лимит озвучки исчерпан", code: "quota" });
         try {
@@ -54,6 +62,9 @@ export function voiceRoutes(deps) {
           res.writeHead(200, { "content-type": "audio/wav", "content-length": wav.length, "cache-control": "no-store" });
           return res.end(wav);
         } catch (err) {
+          if (/unknown voice/i.test(String(err?.message ?? ""))) {
+            return sendJson(res, 400, { error: "Неизвестный голос", code: "bad_voice" });
+          }
           return fail(res, err);
         }
       },

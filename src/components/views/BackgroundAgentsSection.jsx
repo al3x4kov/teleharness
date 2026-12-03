@@ -68,7 +68,8 @@ export default function BackgroundAgentsSection() {
 
   async function saveLimit(ev) {
     ev.preventDefault();
-    const n = Number(limitInput);
+    const raw = String(limitInput).trim();
+    const n = raw === "" ? NaN : Number(raw);
     if (!Number.isInteger(n) || n < 0 || n > 500) {
       setError(t("bgAdmin.errLimitRange"));
       return;
@@ -91,9 +92,13 @@ export default function BackgroundAgentsSection() {
   // BUG-319: per-user daily limit + rate/queue defaults for new triggers.
   async function saveGeneralLimits(ev) {
     ev.preventDefault();
-    const userPerDay = Number(userPerDayInput);
-    const defaultPerHour = Number(perHourInput);
-    const defaultQueue = Number(queueInput);
+    const parseIntInput = (v) => {
+      const s = String(v).trim();
+      return s === "" ? NaN : Number(s);
+    };
+    const userPerDay = parseIntInput(userPerDayInput);
+    const defaultPerHour = parseIntInput(perHourInput);
+    const defaultQueue = parseIntInput(queueInput);
     if (!Number.isInteger(userPerDay) || userPerDay < 1 || userPerDay > 500) {
       setError(t("bgAdmin.errUserPerDayRange"));
       return;
@@ -133,7 +138,11 @@ export default function BackgroundAgentsSection() {
     return <p class="t-muted" data-bg-admin>{t("bgAdmin.loading")}</p>;
   }
 
-  const limitDirty = String(limitInput).trim() !== String(data.claudePerDay ?? 10);
+  // BUG-440: пустое или вне диапазона значение — ошибка валидации, не 0.
+  const limitTrim = String(limitInput).trim();
+  const limitNum = limitTrim === "" ? NaN : Number(limitTrim);
+  const limitInvalid = limitTrim === "" || !Number.isInteger(limitNum) || limitNum < 0 || limitNum > 500;
+  const limitDirty = !limitInvalid && limitTrim !== String(data.claudePerDay ?? 10);
   const generalDirty =
     String(userPerDayInput).trim() !== String(data.userPerDay ?? 30) ||
     String(perHourInput).trim() !== String(data.defaultPerHour ?? 6) ||
@@ -175,12 +184,20 @@ export default function BackgroundAgentsSection() {
             min="0"
             max="500"
             step="1"
+            required
+            aria-invalid={limitInvalid ? "true" : undefined}
+            aria-describedby={limitInvalid ? "bg-claude-limit-err" : undefined}
             value={limitInput}
             onInput={(e) => setLimitInput(e.currentTarget.value)}
             style="width:110px"
           />
-          <button class="t-btn t-primary" type="submit" disabled={busy || !limitDirty}>{t("common.save")}</button>
+          <button class="t-btn t-primary" type="submit" disabled={busy || !limitDirty || limitInvalid}>{t("common.save")}</button>
         </div>
+        {limitInvalid && (
+          <p id="bg-claude-limit-err" class="t-small t-err" role="alert" style="margin-top:6px">
+            {t("bgAdmin.errLimitRange")}
+          </p>
+        )}
       </form>
 
       <form class="t-card" onSubmit={saveGeneralLimits}>

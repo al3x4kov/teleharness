@@ -69,6 +69,7 @@ test("FEAT-13.19: записанный Claude-ход — «Думал», кар�
   assert.ok(cards[0].classList.contains("st-completed"));
   assert.ok(cards[2].classList.contains("st-error"), "упавшая команда — красный статус");
   assert.ok($(cards[2], "details").open, "карточка с ошибкой раскрыта");
+  t$.click($(cards[1], "summary"));
   assert.match($(cards[1], ".tool-cmdline").textContent, /echo 42/);
   assert.match($(cards[1], ".tool-output").textContent, /42/);
 

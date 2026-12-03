@@ -1,25 +1,35 @@
-// Markdown: marked -> DOMPurify -> optional highlight.js (subset).
-// Two renderer pipelines: MD_FULL highlights code on the completed pass,
-// MD_FAST escapes only while streaming. Updates are coalesced to one
-// render per animation frame while streaming.
+// Markdown: marked -> DOMPurify -> lazy highlight.js (subset).
+// Two renderer pipelines: MD_FULL highlights code on the completed pass once
+// hljs-loader.js has resolved; MD_FAST escapes only while streaming or before
+// hljs loads. Updates are coalesced to one render per animation frame while streaming.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Marked } from "marked";
 import DOMPurify from "dompurify";
-import hljs from "highlight.js/lib/core";
-import javascript from "highlight.js/lib/languages/javascript";
-import typescript from "highlight.js/lib/languages/typescript";
-import python from "highlight.js/lib/languages/python";
-import bash from "highlight.js/lib/languages/bash";
-import json from "highlight.js/lib/languages/json";
-import css from "highlight.js/lib/languages/css";
-import xml from "highlight.js/lib/languages/xml";
-import markdown from "highlight.js/lib/languages/markdown";
 import { SANITIZE_CONFIG } from "../../lib/sanitize-config.js";
 import { copyText } from "../../lib/clipboard.js";
 import { lang, t } from "../../lib/i18n.js";
 
-for (const [name, def] of Object.entries({ javascript, typescript, python, bash, json, css, xml, markdown })) {
-  hljs.registerLanguage(name, def);
+let hljsReady = null;
+let hljsPromise = null;
+
+export function isHljsLoaded() {
+  return Boolean(hljsReady);
+}
+
+function loadHljs() {
+  if (hljsReady) return Promise.resolve(hljsReady);
+  if (!hljsPromise) {
+    hljsPromise = import("../../lib/hljs-loader.js")
+      .then((m) => {
+        hljsReady = m?.default ?? null;
+        return hljsReady;
+      })
+      .catch(() => {
+        hljsPromise = null;
+        return null;
+      });
+  }
+  return hljsPromise;
 }
 
 const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -32,10 +42,11 @@ function makeParser(highlight) {
     renderer: {
       code({ text, lang }) {
         const base = String(lang ?? "").trim().split(/\s+/)[0].toLowerCase();
-        const language = hljs.getLanguage(base) ? base : "";
+        const hl = highlight ? hljsReady : null;
+        const language = hl && hl.getLanguage(base) ? base : "";
         const body =
-          highlight && language
-            ? hljs.highlight(text ?? "", { language, ignoreIllegals: true }).value
+          hl && language
+            ? hl.highlight(text ?? "", { language, ignoreIllegals: true }).value
             : esc(text);
         const label = esc(base || "code");
         // Visible label + icon, 32px tall with a 44px hit zone (R-17). The
@@ -61,6 +72,7 @@ const MD_FULL = makeParser(true);
 const MD_FAST = makeParser(false);
 
 const CODE_HEAD_RE = /(<div class="md-code"><div class="md-code-head"><span>[^<]*<\/span>)(<\/div><pre><code\b)/g;
+const CODE_FENCE_RE = /```|~~~/;
 
 function render(text, streaming) {
   let html;
@@ -106,6 +118,7 @@ function onCopyClick(e) {
 
 export default function Markdown({ text = "", streaming = false, caret = false, resolveUrl }) {
   const [shown, setShown] = useState(text);
+  const [hljsTick, setHljsTick] = useState(0);
   const raf = useRef(0);
 
   useEffect(() => {
@@ -119,12 +132,25 @@ export default function Markdown({ text = "", streaming = false, caret = false, 
     return () => cancelAnimationFrame(raf.current);
   }, [text, streaming]);
 
+  // FEAT-09.32: load highlight.js lazily only when a non-streaming block has fenced code.
+  const needsHljs = !streaming && !hljsReady && typeof shown === "string" && CODE_FENCE_RE.test(shown);
+  useEffect(() => {
+    if (!needsHljs) return undefined;
+    let alive = true;
+    loadHljs().then((h) => {
+      if (alive && h) setHljsTick((n) => n + 1);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [needsHljs]);
+
   const html = useMemo(
     () => {
       const base = render(shown, streaming);
       return (resolveUrl ? rewriteUrls(base, resolveUrl) : base) + (caret && streaming ? '<span class="md-caret"></span>' : "");
     },
-    [shown, streaming, caret, resolveUrl, lang.value],
+    [shown, streaming, caret, resolveUrl, lang.value, hljsTick],
   );
 
   return <div class="md" onClick={onCopyClick} dangerouslySetInnerHTML={{ __html: html }} />;

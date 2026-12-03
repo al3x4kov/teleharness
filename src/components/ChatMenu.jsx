@@ -59,6 +59,15 @@ const GitIcon = () => (
   </svg>
 );
 
+// BUG-478: Terminal prompt glyph (>_ inside a rounded frame)
+const TerminalIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-ico="terminal">
+    <rect x="3" y="4" width="18" height="16" rx="2.5" />
+    <path d="m7 9 3.5 3L7 15" />
+    <path d="M12.5 15h4.5" />
+  </svg>
+);
+
 export function menuItems({ pinned = false, empty = false, offline = false, pinning = false, relay = false, running = false, git = false, terminal = false } = {}) {
   const off = offline ? t("chatMenu.offline") : null;
   return [
@@ -229,7 +238,7 @@ export default function ChatMenu({ sessionId, busy = null, empty = false, varian
                 onClick={() => pick(it)}
               >
                 <span class="chat-menu-ico" aria-hidden="true">
-                  {it.id === "pin" ? <PinIcon off={pinned} size={20} /> : it.id === "relay" ? <RelayIcon /> : it.id === "git" ? <GitIcon /> : <Glyph name={it.id === "rename" ? "pencil" : "trash"} size={20} />}
+                  {it.id === "pin" ? <PinIcon off={pinned} size={20} /> : it.id === "relay" ? <RelayIcon /> : it.id === "git" ? <GitIcon /> : it.id === "terminal" ? <TerminalIcon /> : <Glyph name={it.id === "rename" ? "pencil" : "trash"} size={20} />}
                 </span>
                 <span class="chat-menu-text">
                   <span class="chat-menu-label">{it.label}</span>

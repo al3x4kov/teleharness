@@ -126,12 +126,32 @@ export default function TriggerForm({ capabilities = null } = {}) {
   const update = (patch) => setDraft((x) => ({ ...x, ...patch }));
   const trustedList = () => draft.trusted.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean);
   const webhookBlocked = draft.delivery === "webhook" && !capabilities?.triggers?.publicUrl;
-  const parseLimit = (raw, fallback, min, max) => {
-    const n = Number(raw);
-    return Number.isInteger(n) && n >= min && n <= max ? n : fallback;
+  const parseStrictInt = (raw, min, max) => {
+    const s = String(raw ?? "").trim();
+    if (!s || !/^-?\d+$/.test(s)) return null;
+    const n = Number(s);
+    return Number.isInteger(n) && n >= min && n <= max ? n : null;
   };
+  const perHourVal = parseStrictInt(draft.perHour, 1, 60);
+  const queueVal = parseStrictInt(draft.queue, 1, 100);
+  const limitsErr = !scheduled
+    ? (perHourVal === null
+      ? "Лимит «Запусков в час» должен быть целым числом от 1 до 60"
+      : queueVal === null
+        ? "Лимит «Очередь» должен быть целым числом от 1 до 100"
+        : "")
+    : "";
+  const noKinds = !tpl && draft.kinds.length === 0;
 
   async function create() {
+    if (noKinds) {
+      setCreateErr("Выберите хотя бы один вид события");
+      return;
+    }
+    if (limitsErr) {
+      setCreateErr(limitsErr);
+      return;
+    }
     setBusy(true);
     setCreateErr("");
     let createdPipeId = null;
@@ -167,8 +187,8 @@ export default function TriggerForm({ capabilities = null } = {}) {
         filters, delivery: webhookBlocked ? "poll" : draft.delivery,
         pollSeconds: draft.pollSeconds,
         limits: {
-          perHour: parseLimit(draft.perHour, 6, 1, 60),
-          queue: parseLimit(draft.queue, 20, 1, 100),
+          perHour: perHourVal,
+          queue: queueVal,
         },
       });
       setCreated(trig);
@@ -282,6 +302,7 @@ export default function TriggerForm({ capabilities = null } = {}) {
                 </label>
               ))}
             </div>
+            {noKinds && <p class="t-err-text" role="alert" data-testid="kinds-error">Выберите хотя бы один вид события</p>}
           </Field>
         )}
         {(draft.kinds.includes("issue_labeled")) && (
@@ -345,10 +366,13 @@ export default function TriggerForm({ capabilities = null } = {}) {
         </Field>
 
         {!scheduled && (
-          <div class="t-row t-nowrap t-limits">
-            <Field label={t("temporal.tf.perHourLabel")}><input class="t-input" type="number" min="1" max="60" value={draft.perHour} onInput={(e) => update({ perHour: e.currentTarget.value })} /></Field>
-            <Field label={t("temporal.tf.queueLabel")}><input class="t-input" type="number" min="1" max="100" value={draft.queue} onInput={(e) => update({ queue: e.currentTarget.value })} /></Field>
-          </div>
+          <>
+            <div class="t-row t-nowrap t-limits">
+              <Field label={t("temporal.tf.perHourLabel")}><input class="t-input" type="number" min="1" max="60" value={draft.perHour} onInput={(e) => update({ perHour: e.currentTarget.value })} /></Field>
+              <Field label={t("temporal.tf.queueLabel")}><input class="t-input" type="number" min="1" max="100" value={draft.queue} onInput={(e) => update({ queue: e.currentTarget.value })} /></Field>
+            </div>
+            {limitsErr && <p class="t-err-text" role="alert" data-testid="limits-error">{limitsErr}</p>}
+          </>
         )}
 
         {tpl && readiness && (
@@ -364,7 +388,7 @@ export default function TriggerForm({ capabilities = null } = {}) {
         {createErr && <p class="t-err-text" role="alert">{createErr}</p>}
 
         <div class="t-row">
-          <button class="t-btn t-primary" type="button" disabled={busy || (tpl ? readiness != null && !readiness.ready : !pick || !draft.repo.trim())}
+          <button class="t-btn t-primary" type="button" disabled={busy || (tpl ? readiness != null && !readiness.ready : !pick || !draft.repo.trim() || noKinds)}
             onClick={create}>
             {busy ? t("temporal.tf.creating") : tpl ? t("temporal.tf.create") : t("temporal.tf.createTrigger")}
           </button>

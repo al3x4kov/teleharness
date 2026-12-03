@@ -294,7 +294,6 @@ test("i18n and TurnPreloader use Map caches immune to remote property injection 
   assert.match(preloaderSrc, /const variantCache = new Map\(\)/);
   assert.doesNotMatch(preloaderSrc, /variantCache\[/);
 });
-
 test("site/site.js inspector only assigns allowlisted static asset paths to img.src (#114)", () => {
   const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   const siteJs = readFileSync(path.join(repoRoot, "site/site.js"), "utf8");

@@ -78,7 +78,50 @@ test("/ ISSUE-004: GET /teleharness/api/push/key отдаёт 200 { enabled: fal
   assert.equal(r.json?.publicKey, null);
 });
 
-test("/ ISSUE-004: GET /teleharness/api/voice отдаёт 200 { enabled: false, ready: false, voices: [], stt: false }", async () => {
+// BUG-499: мок отвечает 200 JSON на /file/exists, /permission, /question,
+// а /me/lang отдаёт DEFAULT_LANG ("en") и помнит смену языка из PUT.
+test("BUG-499: GET /teleharness/api/file/exists отвечает { exists: [bool…] } в порядке ?path=…; 400 без path", async () => {
+  const r = await callMock("GET", "/teleharness/api/file/exists?directory=%2Fmock%2Fwork&path=a.png&path=b.png");
+  assert.equal(r.handled, true);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.json, { exists: [true, true] });
+
+  const bad = await callMock("GET", "/teleharness/api/file/exists?directory=%2Fmock%2Fwork");
+  assert.equal(bad.handled, true);
+  assert.equal(bad.status, 400);
+  assert.equal(typeof bad.json?.error, "string");
+});
+
+test("BUG-499: GET /teleharness/api/permission и /question отвечают 200 [] (открытых запросов нет)", async () => {
+  for (const url of ["/teleharness/api/permission", "/teleharness/api/question"]) {
+    const r = await callMock("GET", url);
+    assert.equal(r.handled, true, url);
+    assert.equal(r.status, 200, url);
+    assert.deepEqual(r.json, [], url);
+  }
+});
+
+test("BUG-499: GET /me/lang отдаёт DEFAULT_LANG (en), PUT /me/lang валидирует и помнит смену", async () => {
+  const g0 = await callMock("GET", "/teleharness/api/me/lang");
+  assert.equal(g0.status, 200);
+  assert.equal(g0.json?.lang, "en", "дефолт мока — DEFAULT_LANG из shared/i18n-langs.js");
+
+  const put = await callMock("PUT", "/teleharness/api/me/lang", { lang: "ru" });
+  assert.equal(put.status, 200);
+  assert.equal(put.json?.lang, "ru");
+
+  const g1 = await callMock("GET", "/teleharness/api/me/lang");
+  assert.equal(g1.status, 200);
+  assert.equal(g1.json?.lang, "ru", "смена языка из PUT сохраняется в памяти мока");
+
+  const bad = await callMock("PUT", "/teleharness/api/me/lang", { lang: "xx-invalid" });
+  assert.equal(bad.status, 400);
+
+  // возвращаем дефолт, чтобы порядок тестов не влиял на соседние проверки
+  await callMock("PUT", "/teleharness/api/me/lang", { lang: "en" });
+});
+
+test("BUG-329 / ISSUE-004: GET /teleharness/api/voice отдаёт 200 { enabled: false, ready: false, voices: [], stt: false }", async () => {
   const r = await callMock("GET", "/teleharness/api/voice");
   assert.equal(r.handled, true);
   assert.equal(r.status, 200);

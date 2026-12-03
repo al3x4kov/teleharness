@@ -234,3 +234,95 @@ test("BUG-313: опрос workflow_run из форка передаёт head_rep
   } finally { cleanup(store, dir); }
 });
 
+test("BUG-471: пагинация issues сохраняет &since= на странице 2+, не шлёт page-1 ETag на page 2 и хранит ETag страницы 1", async () => {
+  const page1Issues = Array.from({ length: 50 }, (_, idx) => ({
+    number: 100 + idx,
+    title: `Task ${idx}`,
+    body: "body",
+    html_url: `https://github.com/o/r/issues/${100 + idx}`,
+    user: { login: "octo" },
+    labels: idx === 0 ? [{ name: "agent" }] : [],
+    created_at: iso(NOW - 20_000 + idx * 100),
+    updated_at: iso(NOW - 20_000 + idx * 100),
+  }));
+  const page2Issue = {
+    number: 200,
+    title: "Page 2 issue",
+    body: "body2",
+    html_url: "https://github.com/o/r/issues/200",
+    user: { login: "octo" },
+    labels: [{ name: "agent" }],
+    created_at: iso(NOW - 5_000),
+    updated_at: iso(NOW - 5_000),
+  };
+  const f = fakeFetch([
+    ["GET", /\/repos\/o\/r\/issues\?.*page=1/, jsonResponse(200, page1Issues, { etag: 'W/"page1-etag"' })],
+    ["GET", /\/repos\/o\/r\/issues\?.*page=2/, jsonResponse(200, [page2Issue], { etag: 'W/"page2-etag"' })],
+    ["GET", /\/repos\/o\/r\/issues\/comments/, jsonResponse(200, [], { etag: 'W/"c0"' })],
+    ["GET", /\/repos\/o\/r\/actions\/runs/, jsonResponse(200, { total_count: 0, workflow_runs: [] })],
+  ]);
+  const { store, poller, trigger, dir } = rig({ fetchImpl: f });
+  try {
+    store.cursorSet(trigger.id, "issues", { etag: 'W/"prev-etag"', since: iso(NOW - 60_000) });
+    await poller.pollTrigger(trigger);
+
+    const issueCalls = f.calls.filter((c) => /\/repos\/o\/r\/issues\?/.test(c.url));
+    assert.equal(issueCalls.length, 2, "must fetch page 1 and page 2");
+    assert.ok(issueCalls[0].url.includes("since="), "page 1 includes since=");
+    assert.equal(issueCalls[0].etag, 'W/"prev-etag"', "page 1 sends saved ETag");
+    assert.ok(issueCalls[1].url.includes("since="), "page 2 must preserve &since=");
+    assert.equal(issueCalls[1].etag, null, "page 2 must NOT send page 1 ETag");
+    assert.equal(store.cursorGet(trigger.id, "issues").etag, 'W/"page1-etag"', "cursor must keep page 1 ETag, not page 2");
+  } finally { cleanup(store, dir); }
+});
+
+test("BUG-471: опрос pr_opened работает в режимах poll и auto и сохраняет курсор pulls", async () => {
+  for (const delivery of ["poll", "auto"]) {
+    const pr = {
+      number: 42,
+      title: "Add feature",
+      body: "PR body",
+      html_url: "https://github.com/o/r/pull/42",
+      user: { login: "octo" },
+      head: { ref: "feat/x", sha: "deadbeef", repo: { full_name: "o/r", fork: false } },
+      base: { ref: "main", repo: { full_name: "o/r" } },
+      labels: [],
+      created_at: iso(NOW - 10_000),
+      updated_at: iso(NOW - 10_000),
+    };
+    const f = fakeFetch([
+      ["GET", /\/repos\/o\/r\/issues\?/, jsonResponse(200, [], { etag: 'W/"i0"' })],
+      ["GET", /\/repos\/o\/r\/issues\/comments/, jsonResponse(200, [], { etag: 'W/"c0"' })],
+      ["GET", /\/repos\/o\/r\/actions\/runs/, jsonResponse(200, { total_count: 0, workflow_runs: [] })],
+      ["GET", /\/repos\/o\/r\/pulls\?/, jsonResponse(200, [pr], { etag: 'W/"pr1"' })],
+    ]);
+    const dir = TMP();
+    const store = triggerService(path.join(dir, "db.sqlite"), { secrets: { encrypt: (s) => s, decrypt: (s) => s }, now: () => NOW });
+    const launches = [];
+    const dispatcher = createDispatcher({
+      store,
+      connections: { get: () => ({ login: "octo", status: "ok" }) },
+      launch: async (t, ev, requestId) => { launches.push({ ev, requestId }); return { workflowId: `wf-pr-${delivery}` }; },
+      log: () => {},
+    });
+    const trigger = store.create("u1", {
+      definitionId: "00000000-0000-4000-8000-000000000001",
+      repo: "o/r",
+      kinds: ["pr_opened"],
+      filters: {},
+      delivery,
+      pollSeconds: 120,
+    });
+    const poller = createGithubPoller({ store, dispatcher, connectionToken: () => "tok", apiBase: "http://gh.local", fetchImpl: f, log: () => {}, now: () => NOW });
+    try {
+      const processed = await poller.pollTrigger(trigger);
+      assert.equal(processed, 1, `pr_opened must fire in ${delivery} mode`);
+      assert.equal(launches.length, 1);
+      assert.equal(launches[0].ev.kind, "pr_opened");
+      assert.equal(launches[0].ev.number, 42);
+      assert.equal(launches[0].ev.branch, "feat/x");
+      assert.equal(store.cursorGet(trigger.id, "pulls").etag, 'W/"pr1"');
+    } finally { cleanup(store, dir); }
+  }
+});
+

@@ -3,6 +3,9 @@
 // No network: globalThis.fetch is stubbed per test; EventSource is faked.
 // Run: node --test tests/store-chat.test.js
 import { test } from "node:test";
+import { setLang as __pinSetLang } from "../src/lib/i18n.js";
+// BUG-412: пин языка до выполнения тестов — ожидания в этом файле рассчитаны на RU-строки.
+await __pinSetLang("ru", { persist: false, sync: false });
 import assert from "node:assert/strict";
 import * as store from "../src/lib/store.js";
 import { epochOfEventId, openEvents } from "../src/lib/api.js";
@@ -42,6 +45,7 @@ function reset() {
   busyMap.value = {};
   pendingMap.value = {};
   setNotice(null);
+  store.clearChatCache();
 }
 
 function setActive(extra = {}) {

@@ -319,11 +319,12 @@ export const api = {
   // x-teleharness-has-more / x-teleharness-next-before (lib/proxy.js); without them (older
   // server, Claude history with no ids) a full page means «maybe more» and
   // the oldest id on it is the cursor.
-  getMessagesPage: async (id, { limit, before, directory } = {}) => {
+  getMessagesPage: async (id, { limit, before, directory, compact = true } = {}) => {
     const q = new URLSearchParams();
     if (limit != null) q.set("limit", String(limit));
     if (before != null) q.set("before", String(before));
     if (directory) q.set("directory", directory);
+    if (compact !== false) q.set("compact", "1");
     const res = await request("GET", `/session/${idPath(id)}/message?${q}`);
     const body = await res.json();
     const list = Array.isArray(body) ? body : [];

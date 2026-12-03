@@ -1,4 +1,5 @@
 // FEAT-21.1: OpenSpec Workbench + Beads connector API routes (/teleharness/api/specs*, /teleharness/api/beads).
+import fsp from "node:fs/promises";
 import path from "node:path";
 import {
   archiveChange,
@@ -11,10 +12,28 @@ import {
   toggleTaskCheckbox,
 } from "../lib/openspec.js";
 import { listBeads } from "../lib/beads.js";
-import { disambiguateProjects, normDirKey } from "../lib/workspace-registry.js";
+import { canonicalDir, disambiguateProjects, normDirKey } from "../lib/workspace-registry.js";
 
 const OVERVIEW_CACHE_TTL_MS = 5000;
 const OVERVIEW_MAX_PROJECTS = 200;
+const OVERVIEW_CONCURRENCY = 6;
+
+async function mapWithConcurrency(items, concurrency, worker) {
+  const list = Array.isArray(items) ? items : [];
+  if (list.length === 0) return [];
+  const results = new Array(list.length);
+  let cursor = 0;
+  const count = Math.min(Math.max(1, concurrency), list.length);
+  await Promise.all(
+    Array.from({ length: count }, async () => {
+      while (cursor < list.length) {
+        const idx = cursor++;
+        results[idx] = await worker(list[idx], idx);
+      }
+    }),
+  );
+  return results;
+}
 
 function safeDecode(raw) {
   try {
@@ -27,7 +46,7 @@ function safeDecode(raw) {
 function filterOverviewPayload(base, url) {
   const qRaw = (url.searchParams.get("q") ?? "").trim().toLowerCase();
   const projectRaw = (url.searchParams.get("project") ?? "").trim();
-  const projectKey = projectRaw ? normDirKey(projectRaw) : "";
+  const projectKey = projectRaw ? normDirKey(canonicalDir(projectRaw)) : "";
   const status = (url.searchParams.get("status") ?? "").trim().toLowerCase();
   const kind = (url.searchParams.get("kind") ?? "").trim().toLowerCase();
 
@@ -124,21 +143,42 @@ export function specsRoutes(deps) {
           }
 
           const rawDirs = await projectDirs(user, admin);
-          const seen = new Set();
-          const dirs = [];
+          const preSeen = new Set();
+          const candidates = [];
           for (const d of Array.isArray(rawDirs) ? rawDirs : []) {
             if (typeof d !== "string" || !d.trim() || !path.isAbsolute(d)) continue;
-            const norm = process.platform === "win32" ? d.toLowerCase() : d;
-            if (seen.has(norm)) continue;
-            if (!dirAllowed(user, d)) continue;
-            seen.add(norm);
-            dirs.push(d);
+            const trimmed = d.trim();
+            const rawKey = normDirKey(trimmed);
+            if (preSeen.has(rawKey)) continue;
+            preSeen.add(rawKey);
+            candidates.push(trimmed);
           }
 
-          const scanned = await Promise.all(
-            dirs.slice(0, OVERVIEW_MAX_PROJECTS).map((d) =>
-              scanProjectSpecs(d, { withDrift: false }).catch(() => null),
-            ),
+          const resolvedList = await mapWithConcurrency(candidates, OVERVIEW_CONCURRENCY, async (d) => {
+            try {
+              const canon = await fsp.realpath(d);
+              return { raw: d, canon };
+            } catch {
+              return { raw: d, canon: path.resolve(d) };
+            }
+          });
+
+          const seen = new Set();
+          const dirs = [];
+          for (const entry of resolvedList) {
+            if (!entry) continue;
+            const { raw, canon } = entry;
+            if (!dirAllowed(user, canon) || (!admin && !dirAllowed(user, raw))) continue;
+            const norm = normDirKey(canon);
+            if (seen.has(norm)) continue;
+            seen.add(norm);
+            dirs.push(canon);
+          }
+
+          const scanned = await mapWithConcurrency(
+            dirs.slice(0, OVERVIEW_MAX_PROJECTS),
+            OVERVIEW_CONCURRENCY,
+            (d) => scanProjectSpecs(d, { withDrift: false }).catch(() => null),
           );
 
           const validScanned = scanned.filter((item) => item && (item.hasOpenspec || item.hasBeads));

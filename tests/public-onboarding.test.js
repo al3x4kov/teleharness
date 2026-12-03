@@ -250,10 +250,10 @@ test("GitHub Pages interactive browser demo (/demo/) builder, links, and packagi
   assert.ok(pagesWf.includes("scripts/build-pages.mjs"));
   assert.ok(pagesWf.includes("https://al3x4kov.github.io/teleharness/demo/"));
 
-  // site/demo/index.html loads demo-shim.js synchronously BEFORE app.js and omits sw/manifest
+  // site/demo/index.html loads demo-shim.js synchronously BEFORE ESM app.js and omits sw/manifest
   const demoHtml = readFileSync(path.join(ROOT, "site/demo/index.html"), "utf8");
   const shimIdx = demoHtml.indexOf("<script src=\"demo-shim.js\"></script>");
-  const appIdx = demoHtml.indexOf("<script src=\"app.js\"></script>");
+  const appIdx = demoHtml.indexOf("<script type=\"module\" src=\"app.js\"></script>");
   assert.ok(shimIdx > 0 && appIdx > shimIdx, "demo-shim.js must load synchronously before app.js");
   assert.ok(!demoHtml.includes("manifest.webmanifest"), "demo page must not register PWA manifest");
   assert.ok(demoHtml.includes("https://al3x4kov.github.io/teleharness/demo/"), "demo canonical URL");
@@ -278,10 +278,11 @@ test("GitHub Pages interactive browser demo (/demo/) builder, links, and packagi
       "demo/app.css",
       "demo/fonts.css",
       "demo/icons/icon.svg",
+      "demo/chunks",
     ]) {
       const f = path.join(tmpOut, rel);
       assert.ok(existsSync(f), `built Pages artifact missing: ${rel}`);
-      if (rel !== ".nojekyll") assert.ok(statSync(f).size > 0, `built Pages artifact empty: ${rel}`);
+      if (rel !== ".nojekyll" && rel !== "demo/chunks") assert.ok(statSync(f).size > 0, `built Pages artifact empty: ${rel}`);
     }
     assert.ok(!existsSync(path.join(tmpOut, "demo/shim.js")), "raw demo shim source must not be published");
   } finally {

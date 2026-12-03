@@ -169,8 +169,9 @@ function ocState(part, childId, ctx, feed) {
   if (ctx.busy?.(childId)) return "running";
   const outcome = feedOutcome(feed);
   if (outcome) return outcome; // stopped | error | done
+  if (ctx.settled?.(childId)) return "done";
   if (part?.state?.status !== "completed") return "running";
-  if (metaOf(part).status === "running") return ctx.settled?.(childId) ? "done" : "running";
+  if (metaOf(part).status === "running") return "running";
   return "done";
 }
 

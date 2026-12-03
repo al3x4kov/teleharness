@@ -18,9 +18,10 @@ export function ProjectCost({ dir }) {
     costFilterHint.value = { project: dir };
     navigate("/settings/costs");
   };
+  const allNoData = d.turns > 0 && (d.noData ?? 0) >= d.turns;
   return (
     <p class="cost-project" data-req="FEAT-20.6">
-      {t("costs.project.line", { month: monthTitle(d.month), cost: fmtCost(d.micro, { total: true, approx: true }), turns: turnsWord(d.turns) })}{d.runs ? ` · ${t("costs.runs", { count: d.runs })}` : ""}{d.noData ? t("costs.chat.noDataCount", { n: d.noData }) : ""}
+      {t("costs.project.line", { month: monthTitle(d.month), cost: fmtCost(allNoData ? null : d.micro, { total: true, approx: true }), turns: turnsWord(d.turns) })}{d.runs ? ` · ${t("costs.runs", { count: d.runs })}` : ""}{d.noData ? t("costs.chat.noDataCount", { n: d.noData }) : ""}
       {" "}<button type="button" class="cost-link" onClick={open}>{t("costs.project.more")}</button>
     </p>
   );

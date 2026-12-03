@@ -112,6 +112,8 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
   const canvasRef = useRef(null);
   const inputRef = useRef(null);
   const quickRef = useRef(null);
+  const quickBtnRef = useRef(null);
+  const defaultDirRef = useRef("");
   const lastSizeRef = useRef({ cols: 0, rows: 0 });
   const activeIdRef = useRef(null);
   activeIdRef.current = activeId;
@@ -175,8 +177,8 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
           tone: "warn",
           text: err?.body?.error || t("term.maxSessions", { n: maxSessions }),
         });
-      } else if (code === "cwd_not_found") {
-        const fb = err?.body?.fallbackDir || defaultDir;
+      } else if (code === "cwd_not_found" || code === "cwd_not_directory") {
+        const fb = err?.body?.fallbackDir || defaultDirRef.current || defaultDir;
         setBanner({
           tone: "error",
           text: err?.body?.error || t("term.cwdNotFound"),
@@ -230,7 +232,9 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
       }
       setDisabledInfo(null);
       setMaxSessions(data?.maxSessions || 4);
-      setDefaultDir(data?.defaultDir || "");
+      const home = data?.defaultDir || "";
+      defaultDirRef.current = home;
+      setDefaultDir(home);
       const list = Array.isArray(data?.sessions) ? data.sessions : [];
       setSessions(list);
 
@@ -497,14 +501,26 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
     };
   }, [isAdmin, activeId, fontSize]);
 
-  // Close quick menu on outside tap
+  // Close quick menu on outside tap or Escape (BUG-492)
   useEffect(() => {
     if (!quickOpen) return undefined;
     const onDown = (e) => {
       if (quickRef.current && !quickRef.current.contains(e.target)) setQuickOpen(false);
     };
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setQuickOpen(false);
+        quickBtnRef.current?.focus?.();
+      }
+    };
     document.addEventListener("pointerdown", onDown, true);
-    return () => document.removeEventListener("pointerdown", onDown, true);
+    document.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("keydown", onKey, true);
+    };
   }, [quickOpen]);
 
   if (!user || !isAdmin) return null;
@@ -687,6 +703,7 @@ export default function TerminalView({ wsTimeoutMs = WS_FALLBACK_MS } = {}) {
           </button>
           <div class="term-quick-wrap" ref={quickRef}>
             <button
+              ref={quickBtnRef}
               class="term-btn"
               type="button"
               aria-haspopup="menu"

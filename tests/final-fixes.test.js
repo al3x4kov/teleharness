@@ -3,6 +3,9 @@
 // workdir errors, service agents. No network: fetch is stubbed per test.
 // Run: node --test tests/final-fixes.test.js
 import { test } from "node:test";
+import { setLang as __pinSetLang } from "../src/lib/i18n.js";
+// BUG-412: пин языка до выполнения тестов — ожидания в этом файле рассчитаны на RU-строки.
+await __pinSetLang("ru", { persist: false, sync: false });
 import assert from "node:assert/strict";
 import * as store from "../src/lib/store.js";
 import { explainApiError } from "../src/lib/api.js";

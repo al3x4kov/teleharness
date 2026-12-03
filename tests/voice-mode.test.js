@@ -22,6 +22,12 @@ import { orbStateOf, simLevel } from "../src/lib/voice-orb.js";
 import { sanitizeVoicePrefs, voicePrefs } from "../src/lib/store/state.js";
 import { firstUserText, upsertPart } from "../src/lib/normalize.js";
 import { resendParts } from "../src/lib/turn.js";
+import { lang as uiLang } from "../src/lib/i18n.js";
+
+// BUG-462: реплики voice-режима следуют активному языку. Классические
+// ассерты ниже писаны под RU — пиним язык файла на "ru"; EN-поведение
+// проверяется отдельным тестом в конце файла.
+uiLang.value = "ru";
 
 const tick = () => new Promise((r) => setImmediate(r));
 
@@ -465,4 +471,26 @@ test("BUG-166: an 85-char first sentence is cut at its first clause (prod: 2.3 s
   const s1 = "Париж славится своей архитектурой — Эйфелева башня, Нотр-Дам, дворцы вдоль Сены.";
   assert.deepEqual(createSentenceSegmenter().flush(s1), ["Париж славится своей архитектурой —", "Эйфелева башня, Нотр-Дам, дворцы вдоль Сены."]);
   assert.deepEqual(createSentenceSegmenter().flush("Берлин."), ["Берлин."]);
+});
+
+test("BUG-462: voice hint/speech follow the active UI language (EN default)", () => {
+  uiLang.value = "en";
+  try {
+    const hint = voiceHintPart(true);
+    assert.equal(hint.synthetic, true);
+    assert.ok(hint.text.startsWith("[Voice mode] Reply in the user's language"), hint.text.slice(0, 60));
+    assert.ok(!/[А-Яа-яЁё]/.test(hint.text), "EN hint must not leak Cyrillic");
+    assert.deepEqual(voiceHintPart(false), { type: "text", text: "[Voice mode]", synthetic: true });
+    // EN marks are detected as voice parts too
+    assert.equal(isVoiceMessage({ info: { role: "user" }, parts: [voiceHintPart(true)] }), true);
+    // TTS wording in EN (input content is kept as-is — only the service
+    // phrases are localized, so the sample text is English here).
+    const c = cleanForSpeech("See https://example.com and ```js\nconst a = 1;\n```", { final: true });
+    assert.match(c, /link in chat/);
+    assert.match(c, /Code shown in chat\./);
+    assert.ok(!/[А-Яа-яЁё]/.test(c), "EN TTS wording must not leak Cyrillic");
+    assert.equal(capitalize("hello"), "Hello");
+  } finally {
+    uiLang.value = "ru"; // файл пинен на RU (см. шапку)
+  }
 });

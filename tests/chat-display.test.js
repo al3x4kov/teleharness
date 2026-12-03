@@ -2,6 +2,9 @@
 // AgentCard, Attachment and FileViewer (src/lib/normalize.js).
 // Run: node --test tests/chat-display.test.js
 import { test } from "node:test";
+import { setLang as __pinSetLang } from "../src/lib/i18n.js";
+// BUG-412: пин языка до выполнения тестов — ожидания в этом файле рассчитаны на RU-строки.
+await __pinSetLang("ru", { persist: false, sync: false });
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";

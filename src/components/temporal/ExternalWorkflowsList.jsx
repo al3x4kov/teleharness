@@ -14,7 +14,7 @@ const STATUS_KEYS = [
   ["Terminated", "temporal.ext.st.terminated"],
 ];
 
-function statusToKind(status) {
+export function statusToKind(status) {
   switch (String(status || "").toUpperCase()) {
     case "RUNNING": return "run";
     case "COMPLETED": return "ok";

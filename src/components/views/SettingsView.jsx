@@ -984,7 +984,7 @@ function ComputerSection({ sub = null }) {
       value: t("settings.computer.gb", { used: hostStats.ram?.usedGb, total: hostStats.ram?.totalGb }),
       pct: hostStats.ram?.totalGb ? Math.round((hostStats.ram.usedGb / hostStats.ram.totalGb) * 100) : null,
     },
-    ...(hostStats.disks ?? []).map((d) => ({ label: d.drive, value: t("settings.computer.gb", { used: d.usedGb, total: d.totalGb }), pct: d.usedPct })),
+    ...(hostStats.disks ?? []).map((d) => ({ label: d.drive, ltr: true, value: t("settings.computer.gb", { used: d.usedGb, total: d.totalGb }), pct: d.usedPct })),
   ];
   const temp = tempView(hostStats);
   return (
@@ -998,7 +998,7 @@ function ComputerSection({ sub = null }) {
               <div class="host-list">
                 {hostRows.map((r) => (
                   <div key={r.label} class="host-row">
-                    <span class="host-label" title={r.label}>{r.label}</span>
+                    <span class="host-label" dir={r.ltr ? "ltr" : undefined} title={r.label}>{r.label}</span>
                     <span class="host-bar" aria-hidden="true">
                       <span class={"host-bar-fill" + ((r.pct ?? 0) >= 90 ? " is-high" : "")} style={`width: ${Math.max(0, Math.min(100, r.pct ?? 0))}%`} />
                     </span>
@@ -1069,6 +1069,7 @@ export default function SettingsView({ section = null, sub = null } = {}) {
   const [dirty, setDirty] = useState(false);
   const [confirm, setConfirm] = useState(null); // {proceed} — «Выйти без сохранения?»
   const titleRef = useRef(null);
+  const paneRef = useRef(null);
   const swipe = useRef(null);
 
   const isAdmin = me.value?.role === "admin";
@@ -1141,8 +1142,13 @@ export default function SettingsView({ section = null, sub = null } = {}) {
   }, [cur?.section ?? null]);
 
   // П32.У1: the section heading takes the focus (screen reader says where we are).
+  // BUG-443: при смене раздела сбрасываем scrollTop правой панели — иначе после
+  // клика по нижнему пункту меню контент секции остаётся за пределами экрана.
   useEffect(() => {
-    if (cur) titleRef.current?.focus?.({ preventScroll: true });
+    if (cur) {
+      paneRef.current?.scrollTo?.(0, 0);
+      titleRef.current?.focus?.({ preventScroll: true });
+    }
   }, [cur?.section ?? null, cur?.sub ?? null]);
 
   // П32.Н4: unsaved prompt → «Выйти без сохранения?» on ‹, swipe, «Назад»,
@@ -1344,7 +1350,7 @@ export default function SettingsView({ section = null, sub = null } = {}) {
     <div class={"page settings-page" + (cur ? " has-section" : " at-root")} data-req="FEAT-03.23">
       <div class="settings-cols">
         {root}
-        <div class="settings-pane" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+        <div class="settings-pane" ref={paneRef} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
           {cur ? (
             <div class="settings-section" key={cur.section === "computer" || cur.section === "security" ? cur.section : cur.section + "/" + (cur.sub ?? "")} data-section={cur.section}>
               <header class="settings-section-head">

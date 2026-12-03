@@ -83,7 +83,7 @@ function buildPayload(f, isEdit) {
   if (f.roles.admin) roles.push("admin");
   if (f.roles.user) roles.push("user");
   const users = f.usersText.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean);
-  const allow = { ...(roles.length ? { roles } : {}), ...(users.length ? { users } : {}) };
+  const allow = { roles, ...(users.length ? { users } : {}) };
   const params = f.params
     .filter((p) => p.name.trim())
     .map((p) => ({
@@ -122,7 +122,7 @@ function buildPayload(f, isEdit) {
         ? { schedule: f.temporalSchedule.trim() }
         : { workflow: f.temporalWorkflow.trim(), taskQueue: f.temporalTaskQueue.trim() }),
       ...(f.temporalUiBase.trim() ? { uiBase: f.temporalUiBase.trim() } : {}),
-      ...(f.temporalCancelChild ? { cancelChild: true } : {}),
+      cancelChild: Boolean(f.temporalCancelChild),
     };
   }
   return base;
@@ -166,10 +166,14 @@ export function CommandFormSheet({ initial = null, allowedRoots = [], onClose, o
 
   async function submit(e) {
     e?.preventDefault?.();
+    const body = buildPayload(f, isEdit);
+    if (!body.allow.roles.length) {
+      setErrors(["Укажите хотя бы одну роль доступа (admin или user)"]);
+      return;
+    }
     setBusy(true);
     setErrors([]);
     try {
-      const body = buildPayload(f, isEdit);
       const res = isEdit
         ? await api.adminUpdateTemporalCommand(initial.id, body)
         : await api.adminCreateTemporalCommand(body);
@@ -201,20 +205,19 @@ export function CommandFormSheet({ initial = null, allowedRoots = [], onClose, o
           </div>
         </div>
 
-        <div class="t-two">
-          <label class="t-field">
-            <span>{t("temporal.cmd.name")}</span>
-            <input class="t-input" aria-label={t("temporal.cmd.nameAria")} required maxLength={120}
-              placeholder={t("temporal.cmd.namePh")} value={f.name}
-              onInput={(e) => patch({ name: e.currentTarget.value })} />
-          </label>
-          <label class="t-field">
-            <span>{t("temporal.cmd.idLabel")}</span>
-            <input class="t-input t-mono" aria-label={t("temporal.cmd.idAria")} maxLength={64} disabled={isEdit}
-              placeholder={t("temporal.cmd.idPh")} value={f.id}
-              onInput={(e) => patch({ id: e.currentTarget.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })} />
-          </label>
-        </div>
+        {/* BUG-495: full-width stacked Name & ID fields prevent RU placeholder clipping in 520px modal */}
+        <label class="t-field">
+          <span>{t("temporal.cmd.name")}</span>
+          <input class="t-input" aria-label={t("temporal.cmd.nameAria")} required maxLength={120}
+            placeholder={t("temporal.cmd.namePh")} value={f.name}
+            onInput={(e) => patch({ name: e.currentTarget.value })} />
+        </label>
+        <label class="t-field">
+          <span>{t("temporal.cmd.idLabel")}</span>
+          <input class="t-input t-mono" aria-label={t("temporal.cmd.idAria")} maxLength={64} disabled={isEdit}
+            placeholder={t("temporal.cmd.idPh")} value={f.id}
+            onInput={(e) => patch({ id: e.currentTarget.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })} />
+        </label>
 
         <label class="t-field">
           <span>{t("temporal.cmd.desc")} <span class="t-muted">{t("temporal.cmd.descHint")}</span></span>
@@ -394,7 +397,11 @@ export function CommandFormSheet({ initial = null, allowedRoots = [], onClose, o
           </button>
         </div>
 
-        <div class="t-row t-stretch">
+        <div
+          class="t-row t-stretch t-sheet-footer"
+          data-testid="command-form-footer"
+          style="position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom));background:var(--surface);padding:12px 0 calc(12px + env(safe-area-inset-bottom));margin-top:8px;border-top:1px solid var(--border);z-index:2"
+        >
           <button type="button" class="t-btn" onClick={onClose}>{t("temporal.cancel")}</button>
           <button type="submit" class="t-btn t-primary" data-action="save-command" disabled={busy}>
             {busy ? t("temporal.cmd.saving") : isEdit ? t("temporal.cmd.save") : t("temporal.cmd.create")}

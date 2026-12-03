@@ -5,23 +5,45 @@
 //    links and markup never reach the TTS — «Код — в чате.» instead);
 //  - createSentenceSegmenter: a growing (streamed) answer → newly completed
 //    sentences, so the first one is spoken before the turn ends.
+//
+// BUG-462: everything the model sees and the TTS speaks follows the active UI
+// language (i18n lang signal): RU keeps the original wording, every other
+// locale gets the EN wording (default EN, same as the portal default).
+
+import { lang as uiLang } from "./i18n.js";
+
+const isRuVoice = () => uiLang.value === "ru";
 
 // Every voice message carries ONE synthetic text part starting with this
 // mark: it tells the model about the mode and marks the message for the
 // feed («голосом»). Synthetic parts are never shown as the user's words
 // (MessageBubble / firstUserText / auto-title / resend skip them).
-export const VOICE_MARK = "[Голосовой режим]";
-export const VOICE_HINT =
-  `${VOICE_MARK} Отвечай на языке пользователя (по умолчанию по-русски), коротко и разговорно, 1–4 предложения, без markdown, таблиц и кода, если пользователь сам не просит.`;
+export const VOICE_MARK_RU = "[Голосовой режим]";
+export const VOICE_MARK_EN = "[Voice mode]";
+// Legacy RU constant (detection + RU wording); voiceMark() is language-aware.
+export const VOICE_MARK = VOICE_MARK_RU;
+export function voiceMark() {
+  return isRuVoice() ? VOICE_MARK_RU : VOICE_MARK_EN;
+}
+export function voiceHint() {
+  return isRuVoice()
+    ? `${VOICE_MARK_RU} Отвечай на языке пользователя (по умолчанию по-русски), коротко и разговорно, 1–4 предложения, без markdown, таблиц и кода, если пользователь сам не просит.`
+    : `${VOICE_MARK_EN} Reply in the user's language (English by default), short and conversational, 1–4 sentences, no markdown, tables, or code unless the user asks for it.`;
+}
+
+// Legacy RU constant: used by older tests and as the canonical RU wording;
+// runtime code must use voiceMark()/voiceHint() (language-aware, BUG-462).
+export const VOICE_HINT = `${VOICE_MARK_RU} Отвечай на языке пользователя (по умолчанию по-русски), коротко и разговорно, 1–4 предложения, без markdown, таблиц и кода, если пользователь сам не просит.`;
 
 // shortAnswers off (Настройки) → the bare mark: still a voice message, no
 // instruction for the model.
 export function voiceHintPart(shortAnswers = true) {
-  return { type: "text", text: shortAnswers ? VOICE_HINT : VOICE_MARK, synthetic: true };
+  return { type: "text", text: shortAnswers ? voiceHint() : voiceMark(), synthetic: true };
 }
 
 export function isVoicePart(p) {
-  return p?.type === "text" && p.synthetic === true && String(p.text ?? "").startsWith(VOICE_MARK);
+  return p?.type === "text" && p.synthetic === true
+    && (String(p.text ?? "").startsWith(VOICE_MARK_RU) || String(p.text ?? "").startsWith(VOICE_MARK_EN));
 }
 
 export function isVoiceMessage(m) {
@@ -54,25 +76,28 @@ export function answerText(messages, known) {
 }
 
 // GigaAM gives lower-case text without punctuation: «привет как дела» →
-// «Привет как дела».
-export function capitalize(s) {
+// «Привет как дела». BUG-462: регистр по активной локали (ru → ru, иначе en).
+export function capitalize(s, locale = null) {
   const t = String(s ?? "").replace(/\s+/g, " ").trim();
-  return t ? t[0].toLocaleUpperCase("ru") + t.slice(1) : "";
+  if (!t) return "";
+  const loc = locale ?? (isRuVoice() ? "ru" : "en");
+  return t[0].toLocaleUpperCase(loc) + t.slice(1);
 }
 
-const CODE_SAY = "\nКод — в чате.\n";
-const TABLE_SAY = "\nТаблица — в чате.\n";
+// BUG-462: реплики «код/таблица — в чате» — по активному языку (RU / EN).
+const codeSay = () => (isRuVoice() ? "\nКод — в чате.\n" : "\nCode shown in chat.\n");
+const tableSay = () => (isRuVoice() ? "\nТаблица — в чате.\n" : "\nTable shown in chat.\n");
 
 // Markdown → speakable plain text. final=false (the answer is still
 // streaming): an unclosed ``` fence hides everything after it, so a code
 // block is never read out half-way; the prefix before it stays stable.
 export function cleanForSpeech(src, { final = false } = {}) {
   let s = String(src ?? "").replace(/\r\n?/g, "\n");
-  s = s.replace(/```[\s\S]*?```/g, CODE_SAY);
+  s = s.replace(/```[\s\S]*?```/g, codeSay());
   const open = s.indexOf("```");
-  if (open >= 0) s = s.slice(0, open) + (final ? CODE_SAY : "");
+  if (open >= 0) s = s.slice(0, open) + (final ? codeSay() : "");
   // A run of table rows (| a | b |) — one placeholder.
-  s = s.replace(/(?:^[ \t]*\|.*(?:\n|$))+/gm, TABLE_SAY);
+  s = s.replace(/(?:^[ \t]*\|.*(?:\n|$))+/gm, tableSay());
   s = s
     .replace(/^[ \t]{0,3}#{1,6}[ \t]+/gm, "")
     .replace(/^[ \t]*>[ \t]?/gm, "")
@@ -84,17 +109,23 @@ export function cleanForSpeech(src, { final = false } = {}) {
     prev = s;
     s = s.replace(/<\/?[a-z][^>\n]*>/gi, "");
   }
-  s = s
+  // BUG-167: «ссылка https://…», «по ссылке: https://…» — the word is already
+  // there, only the tail is replaced (no «ссылка ссылка» / "link link").
+  if (isRuVoice()) {
+    s = s
+      .replace(/(ссылк[а-яё]*)\s*[:—–-]?\s*https?:\/\/\S+/giu, "$1 в чате")
+      .replace(/https?:\/\/\S+/g, "ссылка в чате");
+  } else {
+    s = s
+      .replace(/\b(links?|URLs?)\s*[:—–-]?\s*https?:\/\/\S+/giu, "$1 in chat")
+      .replace(/https?:\/\/\S+/g, "link in chat");
+  }
+  return s
     .replace(/[<>]/g, "")
-    // BUG-167: «ссылка https://…», «по ссылке: https://…» — the word is already
-    // there, only «в чате» replaces the address (no «ссылка ссылка»).
-    .replace(/(ссылк[а-яё]*)\s*[:—–-]?\s*https?:\/\/\S+/giu, "$1 в чате")
-    .replace(/https?:\/\/\S+/g, "ссылка в чате")
     .replace(/`/g, "")
     .replace(/\*\*|__|~~|\*/g, "")
     .replace(/\p{Extended_Pictographic}️?/gu, "")
     .replace(/[ \t]+/g, " ");
-  return s;
 }
 
 const ENDS = ".!?…";

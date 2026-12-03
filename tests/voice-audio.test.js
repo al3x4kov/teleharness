@@ -4,6 +4,9 @@
 // каждый с фейками API и в чистом Node (нет API → false / безопасный no-op).
 // Прогон: node --test tests/voice-audio.test.js. Реальной сети и микрофона нет.
 import { test, afterEach } from "node:test";
+import { setLang as __pinSetLang } from "../src/lib/i18n.js";
+// BUG-412: пин языка до выполнения тестов — ожидания в этом файле рассчитаны на RU-строки.
+await __pinSetLang("ru", { persist: false, sync: false });
 import assert from "node:assert/strict";
 import {
   audioContext,

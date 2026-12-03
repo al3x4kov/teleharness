@@ -31,14 +31,20 @@ const BASE_TABS = [["runs", "#/temporal"], ["pipes", "#/temporal/pipes"], ["sche
 const TAB_OF = { runs: "runs", run: "runs", pipes: "pipes", pipe: "pipes", new: "pipes", start: "pipes", schedules: "schedules", triggers: "triggers", trigger: "triggers", commands: "commands", external: "external" };
 const TITLES = new Set(["run", "pipe", "new", "start", "trigger"]);
 
-function PipeEditor({ id, capabilities }) {
+function PipeEditor({ id, capabilities, onTitle = null }) {
   const [record, setRecord] = useState(null), [error, setError] = useState(null);
+  const onTitleRef = useRef(onTitle);
+  onTitleRef.current = onTitle;
   useEffect(() => {
     let alive = true;
     setRecord(null);
     setError(null);
     api.temporalDefinition(id).then(
-      (r) => { if (alive) setRecord(r); },
+      (r) => {
+        if (!alive) return;
+        setRecord(r);
+        onTitleRef.current?.(r?.draft?.name?.trim() || null);
+      },
       (e) => { if (alive) setError(e); },
     );
     return () => { alive = false; };
@@ -52,11 +58,13 @@ function PipeEditor({ id, capabilities }) {
   return <DefinitionEditor key={id} record={record} engines={capabilities.engines} pipelineAvailable={capabilities.pipelineAvailable}
     schedulesAvailable={capabilities.schedulesAvailable} subscriptionModels={capabilities.subscriptionModels ?? {}} modelLabels={capabilities.modelLabels ?? {}}
     codexTextOnly={!!capabilities.codexTextOnly} ledger={capabilities.ledger ?? "postgres"}
-    verifyAvailable={capabilities.verifyAvailable} verifyModels={capabilities.verifyModels} />;
+    verifyAvailable={capabilities.verifyAvailable} verifyModels={capabilities.verifyModels}
+    onSaved={(rec) => onTitleRef.current?.(rec?.draft?.name?.trim() || null)} />;
 }
 
 export default function TemporalView({ section = "runs", id }) {
   const [capabilities, setCapabilities] = useState(null), [error, setError] = useState(null);
+  const [pipeHeader, setPipeHeader] = useState(null);
   const navRef = useRef(null);
   const load = () => { setError(null); api.temporalCapabilities().then(setCapabilities, setError); };
   useEffect(load, []);
@@ -65,12 +73,16 @@ export default function TemporalView({ section = "runs", id }) {
     ? [...BASE_TABS, ["commands", "#/temporal/commands"], ["external", "#/temporal/external"]]
     : BASE_TABS;
   const tab = TAB_OF[section];
-  const sub = TITLES.has(section)
-    ? t("temporal.title." + section)
-    : section === "schedules" && id === "new" ? t("temporal.title.newSchedule")
-    : section === "triggers" && id ? (id === "new" ? t("temporal.title.newTrigger") : t("temporal.title.trigger"))
-    : section === "external" && id ? t("temporal.title.external")
-    : null;
+  const routeKey = `${section}:${id ?? ""}`;
+  const activePipeTitle = (section === "new" || section === "pipe") && pipeHeader?.key === routeKey ? pipeHeader.title : null;
+  const sub = activePipeTitle
+    ? activePipeTitle
+    : TITLES.has(section)
+      ? t("temporal.title." + section)
+      : section === "schedules" && id === "new" ? t("temporal.title.newSchedule")
+      : section === "triggers" && id ? (id === "new" ? t("temporal.title.newTrigger") : t("temporal.title.trigger"))
+      : section === "external" && id ? t("temporal.title.external")
+      : null;
   useEffect(() => {
     if (sub) return;
     navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ inline: "nearest", block: "nearest" });
@@ -87,8 +99,10 @@ export default function TemporalView({ section = "runs", id }) {
   else if (section === "new") body = <DefinitionEditor engines={capabilities.engines} pipelineAvailable={capabilities.pipelineAvailable}
     schedulesAvailable={capabilities.schedulesAvailable} subscriptionModels={capabilities.subscriptionModels ?? {}} modelLabels={capabilities.modelLabels ?? {}}
     codexTextOnly={!!capabilities.codexTextOnly} ledger={capabilities.ledger ?? "postgres"}
-    verifyAvailable={capabilities.verifyAvailable} verifyModels={capabilities.verifyModels} />;
-  else if (section === "pipe") body = <PipeEditor id={id} capabilities={capabilities} />;
+    verifyAvailable={capabilities.verifyAvailable} verifyModels={capabilities.verifyModels}
+    onSaved={(rec) => setPipeHeader({ key: routeKey, title: rec?.draft?.name?.trim() || t("temporal.title.pipe") })} />;
+  else if (section === "pipe") body = <PipeEditor id={id} capabilities={capabilities}
+    onTitle={(title) => setPipeHeader(title ? { key: routeKey, title } : null)} />;
   else if (section === "start") body = <StartRun definitionId={id} capabilities={capabilities} />;
   else if (section === "schedules") body = id === "new" ? <ScheduleForm capabilities={capabilities} /> : <SchedulesList capabilities={capabilities} />;
   else if (section === "triggers") body = id === "new" ? <TriggerForm key={id} capabilities={capabilities} /> : id ? <TriggerCard key={id} id={id} capabilities={capabilities} /> : <TriggersList capabilities={capabilities} />;

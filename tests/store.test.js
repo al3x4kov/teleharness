@@ -6,6 +6,9 @@
 // role:"assistant" message — the raw snapshot showed up in the chat.
 // Run: node --test tests/store.test.js
 import { test } from "node:test";
+import { setLang as __pinSetLang } from "../src/lib/i18n.js";
+// BUG-412: пин языка до выполнения тестов — ожидания в этом файле рассчитаны на RU-строки.
+await __pinSetLang("ru", { persist: false, sync: false });
 import assert from "node:assert/strict";
 import { active, handleEvent, refreshStall, stalled } from "../src/lib/store.js";
 import { makeMessage, splitInjected } from "../src/lib/normalize.js";
@@ -307,9 +310,10 @@ test("openSession reads upstream busy status (reload into a hung chat shows Пр
 // the empty hero — loadError must be set so ChatView can render the retry
 // state instead of masking the outage as a fresh chat.
 test("openSession: dead history fetch sets loadError; successful retry clears it", async () => {
-  const { openSession, sessions: sessionsSignal } = await import("../src/lib/store.js");
+  const { clearChatCache, openSession, sessions: sessionsSignal } = await import("../src/lib/store.js");
   const realFetch = globalThis.fetch;
   try {
+    clearChatCache();
     sessionsSignal.value = [{ id: SES, title: "chat in list", directory: "C:\\Users\\dev" }];
     globalThis.fetch = async (url) => {
       const path = String(url).split("?")[0];
@@ -327,6 +331,7 @@ test("openSession: dead history fetch sets loadError; successful retry clears it
   } finally {
     globalThis.fetch = realFetch;
     sessionsSignal.value = [];
+    clearChatCache();
   }
 });
 

@@ -31,11 +31,28 @@ function unitOf(seconds) { return [...UNITS].reverse().find(([u]) => seconds >= 
 const ENGINE_LABELS = { claude: "Claude", codex: "Codex", acp: "Gemini (ACP)", opencode: "OpenCode" };
 const engineLabel = (e) => ENGINE_LABELS[e] ?? e;
 
+function dependsOnTransitively(steps, fromId, targetId) {
+  const byId = new Map(steps.map((x) => [x.id, x]));
+  const seen = new Set();
+  const stack = [fromId];
+  while (stack.length) {
+    const cur = stack.pop();
+    if (cur === targetId) return true;
+    if (seen.has(cur)) continue;
+    seen.add(cur);
+    for (const d of byId.get(cur)?.dependsOn ?? []) stack.push(d);
+  }
+  return false;
+}
+
 function stepSummary(step, steps, modelLabels = {}, commands = []) {
   const label = STEP_TYPES_UI[step.type]?.label ?? step.type;
   const after = step.dependsOn?.length ? t("temporal.ed.after", { list: step.dependsOn.map((d) => t("temporal.quote", { text: steps.find((x) => x.id === d)?.name || d })).join(", ") }) : t("temporal.ed.atStart");
   if (step.type === "timer") { const u = unitOf(step.seconds || 1); return `${label} · ${t("temporal.ed.waitFor", { count: (step.seconds || 0) / u, unit: unitLabel(u) })} · ${after}`; }
-  if (step.type === "model" || step.type === "verify") return `${label} · ${engineLabel(step.engine)} · ${modelLabels[step.model] ?? step.model} · ${after}`;
+  if (step.type === "model" || step.type === "verify") {
+    const modelText = step.model ? (modelLabels[step.model] ?? step.model) : null;
+    return [label, engineLabel(step.engine), modelText, after].filter(Boolean).join(" · ");
+  }
   if (step.type === "command") {
     const cmd = commands.find((c) => c.id === step.command);
     return `${label} · ${cmd?.name || step.command || t("temporal.ed.cmd.notPicked")} · ${after}`;
@@ -105,6 +122,8 @@ function StepCard({
   );
   const bad = errors.length > 0;
   const earlier = steps.slice(0, index);
+  const depIds = Array.isArray(step.dependsOn) ? step.dependsOn : [];
+  const depCandidates = steps.filter((x, i) => i < index || depIds.includes(x.id));
   const outputSteps = earlier.filter((x) => x.type === "model" || x.type === "command");
   const modelAncestors = earlier.filter((x) => x.type === "model");
   const cmdAncestors = earlier.filter((x) => x.type === "command");
@@ -143,11 +162,15 @@ function StepCard({
             <>
               <div class="t-two">
                 <label class="t-field"><span>{t("temporal.ed.engine")}</span>
-                  <select class="t-input" aria-label={t("temporal.ed.engine")} value={step.engine} onChange={(e) => onChange({ engine: e.currentTarget.value, model: subscriptionModels?.[e.currentTarget.value]?.[0] ?? step.model })}>
+                  <select class="t-input" aria-label={t("temporal.ed.engine")} value={step.engine} onChange={(e) => {
+                    const nextEng = e.currentTarget.value;
+                    onChange({ engine: nextEng, model: subscriptionModels?.[nextEng]?.[0] ?? "" });
+                  }}>
                     {[...new Set([...engines, step.engine])].map((x) => <option key={x} value={x} disabled={!engines.includes(x)}>{engineLabel(x)}{engines.includes(x) ? "" : t("temporal.ed.unavailable")}</option>)}</select></label>
                 <label class="t-field"><span>{t("temporal.ed.subModel")}</span>
-                  <select class="t-input" aria-label={t("temporal.ed.subModel")} value={step.model} onChange={(e) => onChange({ model: e.currentTarget.value })}>
-                    {[...new Set([...(subscriptionModels?.[step.engine] ?? []), step.model])].map((m) => <option key={m} value={m} disabled={!subscriptionModels?.[step.engine]?.includes(m)}>{modelLabels[m] ?? m}</option>)}</select></label>
+                  <select class="t-input" aria-label={t("temporal.ed.subModel")} value={step.model ?? ""} onChange={(e) => onChange({ model: e.currentTarget.value })}>
+                    {!step.model && <option value="" disabled>—</option>}
+                    {[...new Set([...(subscriptionModels?.[step.engine] ?? []), step.model].filter(Boolean))].map((m) => <option key={m} value={m} disabled={!subscriptionModels?.[step.engine]?.includes(m)}>{modelLabels[m] ?? m}</option>)}</select></label>
               </div>
               <label class="t-field"><span>{t("temporal.ed.instrLabel")}</span>
                 <textarea class="t-input" rows="5" maxLength={16000} aria-label={t("temporal.ed.instrAria")} placeholder={t("temporal.ed.instrPh")} value={step.instruction} onInput={(e) => onChange({ instruction: e.currentTarget.value })} /></label>
@@ -159,7 +182,7 @@ function StepCard({
                   </div></div>)}
               <p class="t-help">{t("temporal.ed.modelHelp")}{step.engine === "codex" && codexTextOnly ? t("temporal.ed.codexText") : ""}{step.engine === "acp" && codexTextOnly ? t("temporal.ed.acpTenantText") : ""}</p>
               {/* FEAT-20.7: шаг в отдельной рабочей копии запуска */}
-              <label class="t-field wt-check" data-req="FEAT-20.7">
+              <label class="t-check wt-check" data-req="FEAT-20.7">
                 <input type="checkbox" aria-label={t("temporal.ed.worktree")} checked={Boolean(step.worktree)} disabled={step.engine === "codex" && codexTextOnly}
                   onChange={(e) => onChange({ worktree: e.currentTarget.checked })} />
                 <span>{t("temporal.ed.worktree")} <small class="t-help">{step.engine === "codex" && codexTextOnly ? t("temporal.ed.worktreeCodexRo") : t("temporal.ed.worktreeHelp")}</small></span>
@@ -178,7 +201,7 @@ function StepCard({
                 <label class="t-field"><span>{t("temporal.verify.engine")}</span>
                   <select class="t-input" aria-label={t("temporal.verify.engine")} value={step.engine} onChange={(e) => {
                     const nextEng = e.currentTarget.value;
-                    onChange({ engine: nextEng, model: effVerifyModels?.[nextEng]?.[0] ?? step.model });
+                    onChange({ engine: nextEng, model: effVerifyModels?.[nextEng]?.[0] ?? (nextEng === "opencode" ? "project-default" : "") });
                   }}>
                     {[...new Set([...engines, step.engine].filter(Boolean))].map((x) => (
                       <option key={x} value={x} disabled={!engines.includes(x)}>
@@ -187,7 +210,8 @@ function StepCard({
                     ))}
                   </select></label>
                 <label class="t-field"><span>{t("temporal.verify.model")}</span>
-                  <select class="t-input" aria-label={t("temporal.verify.model")} value={step.model} onChange={(e) => onChange({ model: e.currentTarget.value })}>
+                  <select class="t-input" aria-label={t("temporal.verify.model")} value={step.model ?? ""} onChange={(e) => onChange({ model: e.currentTarget.value })}>
+                    {!step.model && <option value="" disabled>—</option>}
                     {[...new Set([...(effVerifyModels?.[step.engine] ?? []), step.model].filter(Boolean))].map((m) => (
                       <option key={m} value={m} disabled={Boolean(effVerifyModels?.[step.engine]?.length) && !effVerifyModels?.[step.engine]?.includes(m)}>
                         {modelLabels[m] ?? m}
@@ -477,16 +501,31 @@ function StepCard({
               <select class="t-input" aria-label={t("temporal.ed.joinAria")} value={step.join} onChange={(e) => onChange({ join: e.currentTarget.value })}>
                 <option value="all-success">{t("temporal.ed.join.all")}</option><option value="collect-results">{t("temporal.ed.join.collect")}</option></select></label>
           )}
-          {earlier.length > 0 && (
+          {depCandidates.length > 0 && (
             <div class="t-field"><span>{t("temporal.ed.startAfter")}</span>
               <div class="t-chips" role="group" aria-label={t("temporal.ed.startAfterAria", { n: index + 1 })}>
-                {earlier.map((x) => {
-                  const on = step.dependsOn.includes(x.id);
-                  return <button key={x.id} type="button" class={"t-chip" + (on ? " is-on" : "")} aria-pressed={on}
-                    onClick={() => onChange({ dependsOn: on ? step.dependsOn.filter((d) => d !== x.id) : [...step.dependsOn, x.id] })}>{x.name || x.id}</button>;
+                {depCandidates.map((x) => {
+                  const on = depIds.includes(x.id);
+                  const wouldCycle = !on && dependsOnTransitively(steps, x.id, step.id);
+                  return (
+                    <button
+                      key={x.id}
+                      type="button"
+                      class={"t-chip" + (on ? " is-on" : "")}
+                      aria-pressed={on}
+                      disabled={wouldCycle}
+                      title={wouldCycle ? t("temporal.val.cycle") : undefined}
+                      onClick={() => {
+                        if (wouldCycle) return;
+                        onChange({ dependsOn: on ? depIds.filter((d) => d !== x.id) : [...depIds, x.id] });
+                      }}
+                    >
+                      {x.name || x.id}
+                    </button>
+                  );
                 })}
               </div>
-              <span class="t-help">{step.dependsOn.length ? t("temporal.ed.depsHelp") : t("temporal.ed.noDepsHelp")}</span>
+              <span class="t-help">{depIds.length ? t("temporal.ed.depsHelp") : t("temporal.ed.noDepsHelp")}</span>
             </div>
           )}
         </div>
@@ -537,7 +576,7 @@ function AddMenu({ onAdd, onClose, engines, subscriptionModels, ledger = "postgr
 export default function DefinitionEditor({
   record = null, engines = [], pipelineAvailable = false, schedulesAvailable = false,
   subscriptionModels, modelLabels = {}, codexTextOnly = false, ledger = "postgres",
-  verifyAvailable, verifyModels,
+  verifyAvailable, verifyModels, onSaved = null,
 }) {
   const [saved, setSaved] = useState(record);
   const [draft, setDraft] = useState(() => structuredClone(record?.draft ?? fromTemplate(hashQuery().get("template"))));
@@ -555,6 +594,8 @@ export default function DefinitionEditor({
   const savedAt = useRef(record ? new Date() : null);
   const latest = useRef({ draft, saved, dirty });
   latest.current = { draft, saved, dirty };
+  const onSavedRef = useRef(onSaved);
+  onSavedRef.current = onSaved;
   const modelEngines = engines.filter((e) => subscriptionModels?.[e]?.length);
   const effVerifyModels = verifyModels && Object.keys(verifyModels).length ? verifyModels : (subscriptionModels ?? {});
   const isAdmin = me.value?.role === "admin";
@@ -622,7 +663,8 @@ export default function DefinitionEditor({
         setSaved(next); savedAt.current = new Date();
         if (latest.current.draft === d) { latest.current.dirty = false; setDirty(false); }
         setStatus("saved"); setError("");
-        if (!s && typeof history !== "undefined") history.replaceState(null, "", "#/temporal/pipe/" + encodeURIComponent(next.id));
+        if (!s && typeof history !== "undefined") history.replaceState(history.state ?? null, "", "#/temporal/pipe/" + encodeURIComponent(next.id));
+        onSavedRef.current?.(next);
         return next;
       } catch (e) {
         if (e.status === 409) setStatus("conflict");
@@ -663,7 +705,7 @@ export default function DefinitionEditor({
         .filter((c) => c.models.length > 0 || c.id === "opencode");
       const rec = recommendVerifier(lastModel?.engine ?? null, candidates);
       const vEng = rec?.engine ?? candidates[0]?.id ?? engines[0] ?? "codex";
-      const vMod = rec?.model ?? effVerifyModels?.[vEng]?.[0] ?? "project-default";
+      const vMod = rec?.model ?? effVerifyModels?.[vEng]?.[0] ?? (vEng === "opencode" ? "project-default" : "");
       verifyDefaults = {
         engine: vEng,
         model: vMod,

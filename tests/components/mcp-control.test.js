@@ -253,3 +253,141 @@ test("RightPanel: показывает компактный бейдж бюдж�
   assert.equal($(mountedTenant.root, '[data-testid="rp-mcp-budget"]'), null);
   assert.equal(controlCalls, beforeCalls);
 });
+
+test("BUG-449: все 3 модалки McpControlPlane рендерятся через portal в document.body, делают .shell inert, закрываются по Escape и клику по фону", async () => {
+  installFetch([
+    { method: "GET", path: "/teleharness/api/mcp/control/state", reply: () => SAMPLE_STATE },
+    {
+      method: "POST",
+      path: "/teleharness/api/mcp/control/plan",
+      reply: () => ({
+        ok: true,
+        fileHashes: { claude: "h1", codex: "h2", opencode: "h3", acp: null },
+        targetChanges: [{ cli: "claude", label: "Claude Code", action: "update", summary: "1", diffLines: ["~ github"] }],
+        blockedTargets: [],
+        budgetBefore: { totalTokens: 32000 },
+        budgetAfter: { totalTokens: 0 },
+        busyCount: 0,
+        warnings: [],
+      }),
+    },
+    {
+      method: "GET",
+      path: "/teleharness/api/mcp/control/backups",
+      reply: () => ({ backups: [] }),
+    },
+  ]);
+
+  // Имитируем .shell вокруг контента, чтобы проверить inertShell
+  const shell = document.createElement("div");
+  shell.className = "shell";
+  document.body.appendChild(shell);
+  try {
+    const { root } = t$.mount(ui.McpControlPlane);
+    shell.appendChild(root);
+    await t$.waitFor(() => $(root, '[data-testid="mcp-control-plane"]'));
+
+    async function assertModalContract(openFn, closeVia) {
+      openFn();
+      const dialog = await t$.waitFor(() => {
+        const d = $(document.body, '.mcpc-modal[role="dialog"]');
+        return d && shell.hasAttribute("inert") ? d : null;
+      });
+      const backdrop = dialog.parentElement;
+      assert.equal(backdrop.className, "mcpc-modal-backdrop");
+      assert.equal(backdrop.parentElement, document.body, "модалка должна рендериться порталом в document.body");
+      assert.equal(shell.contains(backdrop), false, "модалка не должна быть внутри .shell");
+      assert.equal(shell.hasAttribute("inert"), true, ".shell должен становиться inert при открытой модалке");
+      assert.equal(dialog.getAttribute("aria-modal"), "true");
+      assert.equal(backdrop.getAttribute("role"), null, "role=dialog должен быть на .mcpc-modal, а не на backdrop");
+
+      const closeBtn = $(dialog, "button.mcpc-modal-close");
+      assert.ok(closeBtn, "кнопка закрытия имеет класс mcpc-modal-close (44×44)");
+      assert.ok((closeBtn.getAttribute("aria-label") || "").trim().length > 0, "кнопка закрытия имеет aria-label");
+
+      if (closeVia === "escape") {
+        window.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      } else {
+        t$.click(backdrop);
+      }
+      await t$.waitFor(() => !$(document.body, '.mcpc-modal[role="dialog"]') && !shell.hasAttribute("inert"));
+      assert.equal(shell.hasAttribute("inert"), false, ".shell перестаёт быть inert после закрытия");
+    }
+
+    // 1. Editor modal (Escape)
+    await assertModalContract(() => {
+      const addBtn = $$(root, "button").find((b) => b.textContent.includes("Добавить MCP"));
+      t$.click(addBtn);
+    }, "escape");
+
+    // 2. Sync diff modal (backdrop click)
+    await assertModalContract(() => {
+      const minBtn = $$(root, "button").find((b) => b.textContent.includes("Минимальный"));
+      t$.click(minBtn);
+    }, "backdrop");
+
+    // 3. Backups modal (Escape)
+    await assertModalContract(() => {
+      const snapBtn = $$(root, "button").find((b) => b.textContent.includes("Снимки (2)"));
+      t$.click(snapBtn);
+    }, "escape");
+  } finally {
+    shell.remove();
+  }
+});
+
+test("BUG-446 & BUG-448: редактор MCP отправляет draft:true и показывает серверный err.body.error вместо сырого teleharness api POST failed", async () => {
+  let probeBody = null;
+  installFetch([
+    { method: "GET", path: "/teleharness/api/mcp/control/state", reply: () => SAMPLE_STATE },
+    {
+      method: "POST",
+      path: "/teleharness/api/mcp/control/probe",
+      reply: ({ body }) => {
+        probeBody = body;
+        return {
+          status: 422,
+          body: { ok: false, code: "ssrf_blocked", error: "Запрещён доступ к внутреннему адресу 169.254.169.254" },
+        };
+      },
+    },
+    {
+      method: "POST",
+      path: "/teleharness/api/mcp/control/plan",
+      reply: () => ({
+        status: 400,
+        body: { ok: false, error: "Профиль не найден на сервере" },
+      }),
+    },
+  ]);
+
+  const { root } = t$.mount(ui.McpControlPlane);
+  await t$.waitFor(() => $(root, '[data-testid="mcp-control-plane"]'));
+
+  // 1. Probe error in editor shows human error from body.error, not raw "teleharness api POST ..."
+  const addBtn = $$(root, "button").find((b) => b.textContent.includes("Добавить MCP"));
+  t$.click(addBtn);
+  const dialog = await t$.waitFor(() => $(document.body, '.mcpc-modal[role="dialog"]'));
+  t$.typeInto($(dialog, "#mcpc-name"), "ssrf-test");
+  const transportSel = $(dialog, "#mcpc-transport");
+  transportSel.value = "http";
+  t$.fire(transportSel, "change");
+  await t$.waitFor(() => $(dialog, "#mcpc-url"));
+  t$.typeInto($(dialog, "#mcpc-url"), "http://169.254.169.254/mcp");
+
+  const testConnBtn = $$(dialog, "button").find((b) => b.textContent.includes("Проверить подключение"));
+  t$.click(testConnBtn);
+  await t$.waitFor(() => dialog.textContent.includes("169.254.169.254"));
+  assert.equal(probeBody?.draft, true, "черновой probe из редактора помечен draft: true");
+  assert.equal(dialog.textContent.includes("teleharness api POST"), false, "сырое сообщение fetch-ошибки не должно показываться");
+
+  // Close editor & test plan error banner
+  window.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  await t$.waitFor(() => !$(document.body, '.mcpc-modal[role="dialog"]'));
+
+  const minBtn = $$(root, "button").find((b) => b.textContent.includes("Минимальный"));
+  t$.click(minBtn);
+  await t$.waitFor(() => root.textContent.includes("Профиль не найден на сервере"));
+  assert.equal(root.textContent.includes("teleharness api POST"), false);
+});
+

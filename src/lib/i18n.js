@@ -10,12 +10,13 @@
 import { signal } from "@preact/signals";
 import { DEFAULT_LANG, LANGS, LANG_IDS, LANG_MAP, isLang, langMeta } from "../../shared/i18n-langs.js";
 import en from "./i18n/en.js";
-import ru from "./i18n/ru.js";
+import ruBoot from "./i18n/ru-boot.js";
 
 export { DEFAULT_LANG, LANGS, LANG_IDS, LANG_MAP, isLang, langMeta };
 export const LANG_KEY = "teleharness.lang";
 
-const DICTS = new Map([["en", en], ["ru", ru]]);
+const DICTS = new Map([["en", en]]);
+if (ruBoot) DICTS.set("ru", ruBoot);
 const inflight = new Map();
 
 // Pure detection (exported for tests): pinned > stored > headless("ru") > strict DEFAULT_LANG ("en").
@@ -51,7 +52,7 @@ function initialLang() {
     stored: readStoredLang(),
     headless: isHeadless(),
   });
-  return DICTS.has(detected) ? detected : (isHeadless() ? "ru" : DEFAULT_LANG);
+  return DICTS.has(detected) ? detected : DEFAULT_LANG;
 }
 
 export const lang = signal(initialLang());

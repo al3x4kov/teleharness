@@ -259,6 +259,24 @@ describe("ExternalWorkflowsClient CLI contract", () => {
     assert.equal(t.action, "terminate");
     assert.ok(calls[5].includes("--reason=stuck"));
   });
+
+  it("BUG-484: maps invalid Visibility query syntax errors from Temporal CLI to HTTP 400 instead of 502", async () => {
+    const client = new ExternalWorkflowsClient({
+      cli: "/opt/temporal/temporal",
+      address: "127.0.0.1:7233",
+      namespace: "default",
+      execute: async () => ({
+        ok: false,
+        code: 1,
+        stdout: "",
+        stderr: "Error: failed listing workflows: invalid query: malformed SQL query: syntax error at position 10",
+      }),
+    });
+    await assert.rejects(
+      () => client.listWorkflows({ query: "INVALID SYNTAX === 123" }),
+      (err) => err?.status === 400 && /invalid query/i.test(err?.message || ""),
+    );
+  });
 });
 
 describe("admin routes scope, audit & mock mode", () => {

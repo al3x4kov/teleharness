@@ -1,18 +1,25 @@
-// FEAT-03.30: Unit tests for src/lib/i18n.js and all 11 locale dictionaries
-// (ru default + top-10 AI-sphere languages: en, zh-CN, ja, ko, de, fr, es, pt, hi, ar).
-// Verifies strict ru default, lazy loading, RTL dir, key parity, placeholder parity,
-// plural shapes, zero empty values, zero leaked Cyrillic in non-ru locales, and zero dead keys in src/.
+// BUG-477: словарная валидация против АКТИВНЫХ словарей. en.js — мастер-словарь,
+// из него собираются locales/en.json и (по ключам) все остальные локали; ru.js
+// и locales/ru.json — русский мастер того же множества ключей. Тест проверяет:
+// паритет en.js↔en.json и ru.js↔ru.json (ключи+значения), паритет en.js↔ru.js,
+// полноту всех 11 локалей (ключи, плейсхолдеры, plural, непустые значения),
+// отсутствие кириллицы в en.js и не-RU локалях (без допуска 1–2 символов),
+// t()-call-sites против en.js и контентное равенство public/locales бандлам.
+// Run: node --test tests/i18n-locales.test.js
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { DEFAULT_LANG, LANGS, LANG_IDS, isLang, langMeta } from "../shared/i18n-langs.js";
+import { DEFAULT_LANG, LANG_IDS, isLang, langMeta } from "../shared/i18n-langs.js";
+import en from "../src/lib/i18n/en.js";
 import ru from "../src/lib/i18n/ru.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const LOCALES_DIR = path.join(ROOT, "src", "lib", "i18n", "locales");
+const PUBLIC_LOCALES_DIR = path.join(ROOT, "public", "locales");
 const SRC_DIR = path.join(ROOT, "src");
+const CYR = /[А-Яа-яЁё]/;
 
 function extractPlaceholders(val) {
   const out = new Set();
@@ -24,6 +31,10 @@ function extractPlaceholders(val) {
     for (const v of Object.values(val)) scan(v);
   }
   return [...out].sort();
+}
+
+function valuesOf(v) {
+  return v && typeof v === "object" ? Object.values(v) : [v];
 }
 
 function walkJs(dir, out = []) {
@@ -39,21 +50,68 @@ function walkJs(dir, out = []) {
   return out;
 }
 
-test("all 10 non-Russian locale JSON files exist and match ru.js keys, placeholders, and plural structure 100%", () => {
-  const ruKeys = Object.keys(ru).sort();
-  assert.ok(ruKeys.length > 3500, `expected >3500 keys in ru.js, got ${ruKeys.length}`);
+test("en.js is the master dictionary: >3500 keys, non-empty values, zero Cyrillic", () => {
+  const keys = Object.keys(en);
+  assert.ok(keys.length > 3500, `expected >3500 keys in en.js, got ${keys.length}`);
 
-  const nonRu = LANG_IDS.filter((id) => id !== "ru");
-  assert.equal(nonRu.length, 10);
+  const empty = [];
+  const cyr = [];
+  for (const [k, v] of Object.entries(en)) {
+    for (const s of valuesOf(v)) {
+      if (typeof s !== "string") { empty.push(k); continue; }
+      if (s === "") continue; // намеренно пустая строка — легаси-маркер (costs.run.status.ok)
+      if (!s.trim()) empty.push(k);
+      else if (CYR.test(s)) cyr.push(`${k}: ${s.slice(0, 60)}`);
+    }
+  }
+  assert.deepEqual(empty.slice(0, 10), [], `empty EN values (${empty.length})`);
+  assert.deepEqual(cyr.slice(0, 10), [], `Cyrillic leaked into en.js (${cyr.length})`);
+});
 
-  for (const id of nonRu) {
+test("ru.js exposes exactly the same key set as en.js (100% parity)", () => {
+  const enKeys = Object.keys(en);
+  const ruKeys = Object.keys(ru);
+  const onlyEn = enKeys.filter((k) => !(k in ru));
+  const onlyRu = ruKeys.filter((k) => !(k in en));
+  assert.deepEqual(onlyEn.slice(0, 20), [], `keys only in en.js (${onlyEn.length})`);
+  assert.deepEqual(onlyRu.slice(0, 20), [], `keys only in ru.js (${onlyRu.length})`);
+});
+
+test("locales/en.json mirrors en.js and locales/ru.json mirrors ru.js (keys and values)", () => {
+  for (const [jsId, mod] of [["en", en], ["ru", ru]]) {
+    const fp = path.join(LOCALES_DIR, `${jsId}.json`);
+    assert.ok(existsSync(fp), `missing dictionary mirror: ${fp}`);
+    const dict = JSON.parse(readFileSync(fp, "utf8"));
+    const missing = Object.keys(mod).filter((k) => !(k in dict));
+    const extra = Object.keys(dict).filter((k) => !(k in mod));
+    assert.deepEqual(missing.slice(0, 20), [], `${jsId}.json missing keys (${missing.length})`);
+    assert.deepEqual(extra.slice(0, 20), [], `${jsId}.json extra keys (${extra.length})`);
+    const drift = Object.keys(mod).filter((k) => JSON.stringify(mod[k]) !== JSON.stringify(dict[k]));
+    assert.deepEqual(
+      drift.slice(0, 10),
+      [],
+      `${jsId}.json value drift vs ${jsId}.js (${drift.length}): ${drift.slice(0, 5).join(", ")}`,
+    );
+  }
+});
+
+test("all 11 locale JSON files match en.js: keys, placeholders, plurals, non-empty values, zero Cyrillic in non-ru", () => {
+  const enKeys = Object.keys(en).sort();
+  assert.equal(LANG_IDS.length, 11);
+  assert.deepEqual(
+    readdirSync(LOCALES_DIR).filter((f) => f.endsWith(".json")).sort(),
+    LANG_IDS.map((id) => `${id}.json`).sort(),
+    "src locale file set must match LANG_IDS exactly",
+  );
+
+  for (const id of LANG_IDS) {
     const fp = path.join(LOCALES_DIR, `${id}.json`);
     assert.ok(existsSync(fp), `missing locale file: ${fp}`);
     const dict = JSON.parse(readFileSync(fp, "utf8"));
     const keys = Object.keys(dict).sort();
 
-    const missing = ruKeys.filter((k) => !(k in dict));
-    const extra = keys.filter((k) => !(k in ru));
+    const missing = enKeys.filter((k) => !(k in dict));
+    const extra = keys.filter((k) => !(k in en));
     assert.deepEqual(missing.slice(0, 20), [], `${id}: missing ${missing.length} keys (first 20 shown)`);
     assert.deepEqual(extra.slice(0, 20), [], `${id}: extra ${extra.length} keys (first 20 shown)`);
 
@@ -62,46 +120,56 @@ test("all 10 non-Russian locale JSON files exist and match ru.js keys, placehold
     const badPlural = [];
     const leakedCyrillic = [];
 
-    for (const k of ruKeys) {
-      const rv = ru[k];
+    for (const k of enKeys) {
+      const ev = en[k];
       const dv = dict[k];
-      if (rv === "") {
-        if (dv !== "") badEmpty.push(`${k}: expected empty string`);
+      if (typeof ev === "string" && ev === "") {
+        // намеренно пустая строка в мастере — локаль обязана зеркалить её
+        if (dv !== "") badEmpty.push(`${k}: master value is intentionally empty`);
         continue;
       }
-      if (typeof dv === "object" && dv !== null) {
-        if (typeof dv.other !== "string" || !dv.other.trim()) {
-          badPlural.push(`${k}: missing non-empty 'other' plural form`);
+      if (dv && typeof dv === "object") {
+        if (ev && typeof ev === "object") {
+          // plural: формы зависят от языка. Для не-RU обязательна other (CLDR);
+          // для ru достаточно хотя бы одной непустой формы (one/few/many).
+          if (typeof dv.other !== "string" || !dv.other.trim()) {
+            const anyNonEmpty = Object.values(dv).some((t) => typeof t === "string" && t.trim());
+            if (id !== "ru" || !anyNonEmpty) {
+              badPlural.push(`${k}: missing non-empty 'other' plural form`);
+            }
+          }
+        } else {
+          badPlural.push(`${k}: plural object where en.js keeps a plain string`);
         }
         for (const [form, text] of Object.entries(dv)) {
           if (typeof text !== "string" || !text.trim()) badEmpty.push(`${k}.${form}`);
-          if (/[А-Яа-яЁё]{3,}/.test(text)) leakedCyrillic.push(`${k}.${form}: ${text.slice(0, 40)}`);
+          else if (id !== "ru" && CYR.test(text)) leakedCyrillic.push(`${k}.${form}: ${text.slice(0, 40)}`);
         }
       } else {
         if (typeof dv !== "string" || !dv.trim()) {
           badEmpty.push(k);
           continue;
         }
-        if (/[А-Яа-яЁё]{3,}/.test(dv)) {
+        if (id !== "ru" && CYR.test(dv)) {
           leakedCyrillic.push(`${k}: ${dv.slice(0, 50)}`);
         }
       }
 
-      const rp = extractPlaceholders(rv);
+      const ep = extractPlaceholders(ev);
       const dp = extractPlaceholders(dv);
-      if (JSON.stringify(rp) !== JSON.stringify(dp)) {
-        badPlaceholders.push(`${k}: expected ${JSON.stringify(rp)}, got ${JSON.stringify(dp)}`);
+      if (JSON.stringify(ep) !== JSON.stringify(dp)) {
+        badPlaceholders.push(`${k}: expected ${JSON.stringify(ep)}, got ${JSON.stringify(dp)}`);
       }
     }
 
     assert.deepEqual(badEmpty.slice(0, 15), [], `${id}: empty values (${badEmpty.length})`);
-    assert.deepEqual(badPlural.slice(0, 15), [], `${id}: invalid plural objects (${badPlural.length})`);
+    assert.deepEqual(badPlural.slice(0, 15), [], `${id}: invalid plural shapes (${badPlural.length})`);
     assert.deepEqual(badPlaceholders.slice(0, 15), [], `${id}: placeholder mismatches (${badPlaceholders.length})`);
-    assert.deepEqual(leakedCyrillic.slice(0, 15), [], `${id}: leaked Cyrillic (${leakedCyrillic.length})`);
+    assert.deepEqual(leakedCyrillic.slice(0, 15), [], `${id}: leaked Cyrillic, even 1-2 chars (${leakedCyrillic.length})`);
   }
 });
 
-test("every static t('...') key referenced across src/ exists in ru.js and zero L(en, ru) calls remain", () => {
+test("every static t('...') key referenced across src/ exists in en.js and zero L(en, ru) calls remain", () => {
   const files = walkJs(SRC_DIR);
   const missingKeys = [];
   const legacyL = [];
@@ -112,15 +180,27 @@ test("every static t('...') key referenced across src/ exists in ru.js and zero 
     const text = readFileSync(fp, "utf8");
     for (const m of text.matchAll(/(?:^|[^A-Za-z0-9_$.])t\(\s*["']([a-zA-Z0-9_.-]+)["']\s*(?:,|\))/g)) {
       const key = m[1];
-      if (!(key in ru)) missingKeys.push(`${rel}: ${key}`);
+      if (!(key in en)) missingKeys.push(`${rel}: ${key}`);
     }
     if (/(?:^|[^A-Za-z0-9_$.])L\(\s*["'`]/.test(text)) {
       legacyL.push(rel);
     }
   }
 
-  assert.deepEqual(missingKeys.slice(0, 30), [], `missing keys in ru.js (${missingKeys.length})`);
+  assert.deepEqual(missingKeys.slice(0, 30), [], `missing keys in en.js (${missingKeys.length})`);
   assert.deepEqual(legacyL, [], `legacy 2-lang L() calls still present in: ${legacyL.join(", ")}`);
+});
+
+test("public/locales/*.json bundles are content-identical to src/lib/i18n/locales/*.json", () => {
+  assert.ok(existsSync(PUBLIC_LOCALES_DIR), "public/locales missing — run build");
+  const srcFiles = readdirSync(LOCALES_DIR).filter((f) => f.endsWith(".json")).sort();
+  const pubFiles = readdirSync(PUBLIC_LOCALES_DIR).filter((f) => f.endsWith(".json")).sort();
+  assert.deepEqual(pubFiles, srcFiles, "public/locales file set differs from src (regenerate via build.mjs)");
+  for (const f of srcFiles) {
+    const srcDict = JSON.parse(readFileSync(path.join(LOCALES_DIR, f), "utf8"));
+    const pubDict = JSON.parse(readFileSync(path.join(PUBLIC_LOCALES_DIR, f), "utf8"));
+    assert.deepEqual(pubDict, srcDict, `public/locales/${f} content differs from src (regenerate via build.mjs)`);
+  }
 });
 
 test("src/lib/i18n.js runtime: strict en default, lazy load, RTL dir, fallback, error handling", async () => {

@@ -417,3 +417,133 @@ test("FEAT-22.1 Temporal RunDetail: VerifyStepBox и возврат verify-ша�
   assert.equal(call.body.stepId, "ver");
   assert.equal(call.body.note, "");
 });
+
+test("BUG-428: verifyBadgeOf поддерживает плоский формат compactVerification (blockers/warnings/stale)", () => {
+  assert.deepEqual(
+    ui.verifyBadgeOf({ verdict: "fail", revision: 2, blockers: 3, warnings: 1, stale: false }, 2),
+    { cls: "is-fail", icon: "✕", word: "3 блокера", stale: false, detail: "1 предупр." },
+  );
+  assert.deepEqual(
+    ui.verifyBadgeOf({ verdict: "pass", revision: 2, blockers: 0, warnings: 0, stale: true }, 2),
+    { cls: "is-stale", icon: "↻", word: "Вердикт устарел", stale: true, detail: "проверена ревизия 2" },
+  );
+});
+
+test("BUG-429: importVerifyDrafts читает серверное поле created и показывает тост с числом добавленных черновиков", async () => {
+  const v = makeVerification();
+  let cur = reviewDetail({ latestVerification: v, verifications: [v] });
+  let callNum = 0;
+  installFetch([
+    { method: "GET", path: `/teleharness/api/review/${ID}`, reply: () => cur },
+    {
+      method: "POST",
+      path: `/teleharness/api/review/${ID}/verify/drafts`,
+      reply: () => {
+        callNum += 1;
+        return callNum === 1 ? { created: 2, skipped: 0, comments: [] } : { created: 0, skipped: 2, comments: [] };
+      },
+    },
+  ]);
+  ui.store.me.value = { id: "u1", role: "admin" };
+  const { root } = t$.mount(ui.ReviewView, { id: ID });
+  await t$.waitFor(() => $(root, '[data-action="import-all-findings"]'));
+
+  t$.click($(root, '[data-action="import-all-findings"]'));
+  await t$.waitFor(() => $(root, ".rv-toast"));
+  assert.match($(root, ".rv-toast").textContent, /В черновики добавлено: 2/);
+
+  await t$.waitFor(() => !$(root, '[data-action="import-all-findings"]').disabled);
+  t$.click($(root, '[data-action="import-all-findings"]'));
+  await t$.waitFor(() => $(root, ".rv-toast")?.textContent.includes("уже в черновиках"));
+  assert.match($(root, ".rv-toast").textContent, /уже в черновиках/);
+});
+
+test("BUG-432: закрытое (accepted/dismissed) ревью не показывает «Ждёт ревью» и блокирует выделение строк и создание/правку комментариев", async () => {
+  const closedDetail = reviewDetail({
+    state: "accepted",
+    status: "accepted",
+    needsYou: false,
+    accept: { at: Date.now(), files: ["src/auth.js"] },
+    comments: [{ id: "c_old", side: "new", file: "src/auth.js", from: 11, to: 11, quote: ["new11"], text: "Старый черновик", state: "draft", revision: 2, version: 1 }],
+  });
+  installFetch([
+    { method: "GET", path: `/teleharness/api/review/${ID}`, reply: () => closedDetail },
+    { method: "GET", path: `/teleharness/api/review/${ID}/diff`, reply: () => ({ file: "src/auth.js", patch: PATCH, additions: 2, deletions: 1, mode: "snapshot" }) },
+  ]);
+  ui.store.me.value = { id: "u1", role: "admin" };
+  const { root } = t$.mount(ui.ReviewView, { id: ID });
+  await t$.waitFor(() => $(root, ".rv-summary .rv-chip"));
+
+  const chip = $(root, ".rv-summary .rv-chip");
+  assert.doesNotMatch(chip.textContent, /Ждёт ревью/);
+  assert.match(chip.textContent, /Принято/);
+
+  // Открываем файл — строки отключены, кнопки «Комментарий к файлу» и действий у комментария нет
+  t$.click($(root, ".rv-file"));
+  await t$.waitFor(() => $(root, ".rv-diff"));
+  const lines = $$(root, ".rv-line");
+  assert.ok(lines.length > 0);
+  assert.ok(lines.every((b) => b.disabled), "строки диффа в закрытом ревью должны быть disabled");
+  assert.equal($$(root, "button").some((b) => b.textContent.includes("Комментарий к файлу")), false);
+  assert.equal($(root, ".rv-comment-actions"), null, "у черновика в закрытом ревью нет кнопок Изменить/Удалить");
+  assert.equal($(root, ".rv-pill"), null);
+});
+
+test("BUG-433: turns-режим с абсолютными путями — ссылка на файл в VerificationCard кликабельна и открывает файл", async () => {
+  const absPath = "/srv/no-git-proj/app.js";
+  const v = makeVerification({
+    findings: [{ id: "F1", severity: "blocker", title: "Абсолютный путь", file: absPath, line: 4, detail: "Проверить" }],
+  });
+  const d = reviewDetail({
+    mode: "turns",
+    modeReason: "no-git",
+    fileList: [{ path: absPath, status: "M", additions: 1, deletions: 0, reviewed: false }],
+    latestVerification: v,
+    verifications: [v],
+  });
+  installFetch([
+    { method: "GET", path: `/teleharness/api/review/${ID}`, reply: () => d },
+    { method: "GET", path: `/teleharness/api/review/${ID}/diff`, reply: () => ({ file: absPath, mode: "turns", hunks: [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: 2, lines: [{ t: " ", o: 1, n: 1, text: "a" }, { t: "+", o: null, n: 2, text: "b" }] }], additions: 1, deletions: 0 }) },
+    { method: "POST", path: `/teleharness/api/review/${ID}/viewed`, reply: () => ({ ok: true }) },
+  ]);
+  ui.store.me.value = { id: "u1", role: "admin" };
+  const { root } = t$.mount(ui.ReviewView, { id: ID });
+  await t$.waitFor(() => $(root, ".rv-vfile"));
+
+  const btn = $(root, ".rv-vfile");
+  assert.match(btn.textContent, /\/srv\/no-git-proj\/app\.js:4/);
+  t$.click(btn);
+  await t$.waitFor(() => $(root, ".rv-diff"));
+  const diffReq = fetchCalls.find((c) => c.path.endsWith("/diff"));
+  assert.equal(diffReq.query.file, absPath);
+});
+
+test("BUG-485: .rv-gap не содержит вводящий в заблуждение текст «разверните, чтобы выделить»", async () => {
+  const multiHunkPatch = [
+    "diff --git a/src/auth.js b/src/auth.js",
+    "--- a/src/auth.js",
+    "+++ a/src/auth.js",
+    "@@ -1,2 +1,2 @@",
+    "-a",
+    "+b",
+    " c",
+    "@@ -20,2 +20,2 @@",
+    "-x",
+    "+y",
+    " z",
+  ].join("\n") + "\n";
+  installFetch([
+    { method: "GET", path: `/teleharness/api/review/${ID}`, reply: () => reviewDetail() },
+    { method: "GET", path: `/teleharness/api/review/${ID}/diff`, reply: () => ({ file: "src/auth.js", patch: multiHunkPatch, additions: 2, deletions: 2, mode: "snapshot" }) },
+    { method: "POST", path: `/teleharness/api/review/${ID}/viewed`, reply: () => ({ ok: true }) },
+  ]);
+  ui.store.me.value = { id: "u1", role: "admin" };
+  const { root } = t$.mount(ui.ReviewView, { id: ID });
+  await t$.waitFor(() => $(root, ".rv-file"));
+  t$.click($(root, ".rv-file"));
+  await t$.waitFor(() => $(root, ".rv-gap"));
+  const gap = $(root, ".rv-gap");
+  assert.doesNotMatch(gap.textContent, /разверните/i);
+  assert.match(gap.textContent, /без изменений/);
+});
+

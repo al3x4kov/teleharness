@@ -9,7 +9,7 @@
 // ×N (collapsed identical calls) is an amber loop signal, not an error (R-16).
 // Subagent runs (tool:"task"/"subagent") delegate to AgentRuns — the wiring
 // that resolves the run against the store's chatRuns (FEAT-01.77).
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import {
   fmtClock,
   fmtElapsed,
@@ -134,13 +134,27 @@ export default function ToolCard({ part, repeat = 1, summary = null }) {
     }
   };
 
+  const detRef = useRef(null);
+  const [opened, setOpened] = useState(status === "error");
   useEffect(() => {
-    if (status === "running" && outRef.current) outRef.current.scrollTop = outRef.current.scrollHeight;
-  }, [output, status]);
+    if (status === "error") setOpened(true);
+  }, [status]);
+
+  useLayoutEffect(() => {
+    const el = detRef.current;
+    if (!el) return undefined;
+    const onToggle = () => setOpened(Boolean(el.open));
+    el.addEventListener("toggle", onToggle);
+    return () => el.removeEventListener("toggle", onToggle);
+  }, []);
+
+  useEffect(() => {
+    if (opened && status === "running" && outRef.current) outRef.current.scrollTop = outRef.current.scrollHeight;
+  }, [output, status, opened]);
 
   return (
     <div class={"tool-card st-" + status}>
-      <details open={status === "error" || null}>
+      <details ref={detRef} open={opened || null}>
         <summary class="tool-head">
           <span class={"tool-status s-" + status} aria-hidden="true">
             {status === "completed" ? <CheckIcon /> : status === "error" ? <XIcon /> : status === "running" ? <span class="tool-spin" /> : <CircleIcon />}
@@ -158,21 +172,23 @@ export default function ToolCard({ part, repeat = 1, summary = null }) {
           )}
           <span class="tool-chevron" aria-hidden="true"><ChevronIcon /></span>
         </summary>
-        <div class="tool-body">
-          {command != null && command !== "" && <pre class="tool-cmdline">{command}</pre>}
-          {env.length > 0 && (
-            <span class="tool-env">
-              {t("tool.env")} {admin ? env.map((e) => `${e.name}=${e.value}`).join(", ") : env.map((e) => e.name).join(", ")}
-            </span>
-          )}
-          {filePath && !isBash && <pre class="tool-cmdline">{filePath}</pre>}
-          {output ? <pre class="tool-output" ref={outRef}>{output}</pre> : null}
-          {exit != null && (status === "completed" || status === "error") && (
-            <div class={"tool-exit" + (exit !== 0 ? " is-bad" : "")}>
-              {t("tool.exitCode", { code: exit })}{repeat > 1 ? ` · ${t("tool.lastOf", { count: repeat })}` : ""}
-            </div>
-          )}
-        </div>
+        {opened && (
+          <div class="tool-body">
+            {command != null && command !== "" && <pre class="tool-cmdline">{command}</pre>}
+            {env.length > 0 && (
+              <span class="tool-env">
+                {t("tool.env")} {admin ? env.map((e) => `${e.name}=${e.value}`).join(", ") : env.map((e) => e.name).join(", ")}
+              </span>
+            )}
+            {filePath && !isBash && <pre class="tool-cmdline">{filePath}</pre>}
+            {output ? <pre class="tool-output" ref={outRef}>{output}</pre> : null}
+            {exit != null && (status === "completed" || status === "error") && (
+              <div class={"tool-exit" + (exit !== 0 ? " is-bad" : "")}>
+                {t("tool.exitCode", { code: exit })}{repeat > 1 ? ` · ${t("tool.lastOf", { count: repeat })}` : ""}
+              </div>
+            )}
+          </div>
+        )}
       </details>
       {secInfo && (
         <div class={"tool-sec-card" + (secInfo.kind === "sandbox_failed" || secInfo.kind === "codex_builtin_shell" ? " is-bad" : "")} role="status">

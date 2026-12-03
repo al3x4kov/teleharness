@@ -146,9 +146,39 @@ test("подписка в рублях не сохраняется (T-14); пр�
   const PRICES = { ...PV, models: [{ id: "glm-5.3", title: "GLM-5.3", usdPerMTok: { input: 1.4, output: 4.4, cacheRead: 0.26 }, source: "https://docs.z.ai/guides/overview/pricing", checkedAt: "2026-07-22" }], versions: [{ version: 14, createdAt: PV.createdAt, createdBy: "admin", note: "правка" }], warnings: { noPrice: [{ model: "gpt-6.3-nova", turns: 32 }], stale: [{ id: "glm-5.3", title: "GLM-5.3", checkedAt: "2026-07-22", days: 121 }], mismatch: [{ model: "claude-opus-5-5", title: "Claude Opus 5.5", pct: 27 }] }, staleDays: 90 };
   installFetch([
     { method: "GET", path: "/teleharness/api/costs/prices", reply: () => PRICES },
+    // BUG-474 (a19-06): маршрут реально используется вкладкой «Подписки» — T-14
+    // теперь открывает её и проверяет форму, а не только держит мок про запас.
     { method: "GET", path: "/teleharness/api/costs/subscriptions", reply: () => ({ version: 1, items: [] }) },
   ]);
   ui.store.me.value = { id: "admin", role: "admin" };
+
+  // T-14: вкладка «Подписки» → «Новая подписка» → рубли отвергаются USD-полем,
+  // «Сохранить» остаётся недоступной (подписка в рублях не сохраняется).
+  const subs = t$.mount(ui.CostsSection, { initialTab: "subs" });
+  const newSubBtn = await t$.waitFor(() => [...subs.root.querySelectorAll("button")].find((b) => b.textContent === "Новая подписка"));
+  t$.click(newSubBtn);
+  await t$.waitFor(() => document.querySelector(".modal .cost-form"));
+  const subModal = document.querySelector(".modal");
+  const subFields = [...subModal.querySelectorAll(".cost-field")];
+  t$.typeInto(subFields[0].querySelector("input"), "Клуб 1990");
+  const usdField = subFields.find((l) => /USD/.test(l.textContent));
+  const usdInput = usdField.querySelector("input");
+  t$.typeInto(usdInput, "1990 ₽");
+  await t$.waitFor(() => $(subModal, ".cost-err"));
+  assert.match($(subModal, ".cost-err").textContent, /долларах США/, "рубли отвергаются подсказкой про USD");
+  const subSave = () => [...subModal.querySelectorAll("button")].find((b) => b.textContent === "Сохранить");
+  assert.equal(subSave().disabled, true, "«Сохранить» недоступна при рублёвом вводе");
+  // BUG-498: «-3» доходит до проверки n < 0 — честное «Не меньше 0», а не про доллары.
+  t$.typeInto(usdInput, "-3");
+  const negErr = await t$.waitFor(() => {
+    const e = $(subModal, ".cost-err");
+    return e && /не меньше 0/i.test(e.textContent) ? e : null;
+  });
+  assert.ok(negErr, "«-3» даёт «не меньше 0» (BUG-498), а не «про доллары США»");
+  assert.equal(subSave().disabled, true, "«Сохранить» недоступна при отрицательной сумме");
+  subs.unmount();
+
+  // T-11 (прайс): правка -3 — ошибка у поля, «Сохранить» недоступна.
   const { root } = t$.mount(ui.CostsSection, { initialTab: "prices" });
   await t$.waitFor(() => /GLM-5\.3/.test(text(root)));
   const t = text(root);

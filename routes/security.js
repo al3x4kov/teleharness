@@ -4,6 +4,14 @@
 // plus internal egress proxy handler /internal/egress/*.
 import { normalizeNetworkPolicy, validateDomainPattern, NETWORK_MODES } from "../lib/security/network-policy.js";
 
+function safeDecodeURIComponent(raw) {
+  try {
+    return decodeURIComponent(String(raw ?? ""));
+  } catch {
+    return null;
+  }
+}
+
 function isProxyPeer(remoteAddr) {
   const ip = String(remoteAddr || "").replace(/^::ffff:/, "");
   return ip === "127.0.0.1" || ip === "::1" || /^172\.30\.0\.\d{1,3}$/.test(ip);
@@ -36,7 +44,11 @@ export async function handleInternalEgress(req, res, url, { security, sendJson, 
     return true;
   }
   if (req.method === "GET") {
-    const token = decodeURIComponent(p.slice("/internal/egress/".length));
+    const token = safeDecodeURIComponent(p.slice("/internal/egress/".length));
+    if (token === null) {
+      sendJson(res, 400, { error: "bad token encoding" });
+      return true;
+    }
     const pol = security.egressTokens.resolve(token);
     if (!pol) {
       sendJson(res, 404, { error: "token not found" });
@@ -72,7 +84,7 @@ export function securityRoutes(deps) {
         const askedUser = url.searchParams.get("user");
         // Tenant asking for another user's journal -> 403 (spec observability)
         if (!admin && askedUser && askedUser !== user.id && askedUser !== user.name) {
-          return sendJson(res, 403, { error: "Доступ к чужому журналу запрещён" });
+          return sendJson(res, 403, { error: "Access to another user's journal is forbidden" });
         }
         const out = sec().audit.query({
           userId: user.id,
@@ -103,7 +115,7 @@ export function securityRoutes(deps) {
       scope: "user",
       handler: async ({ req, res, user }) => {
         const body = await readJsonBody(req, 16_384);
-        if (!body || typeof body !== "object") return sendJson(res, 400, { error: "Некорректное тело запроса" });
+        if (!body || typeof body !== "object") return sendJson(res, 400, { error: "Malformed request body" });
         const r = sec().requests.create({
           userId: user.id,
           userName: user.name,
@@ -129,7 +141,8 @@ export function securityRoutes(deps) {
       path: /^\/teleharness\/api\/security\/pending\/([^/]+)\/apply$/,
       scope: "user",
       handler: ({ res, match, user, admin }) => {
-        const id = decodeURIComponent(match[1]);
+        const id = safeDecodeURIComponent(match[1]);
+        if (id === null) return sendJson(res, 400, { error: "Malformed change id" });
         const r = sec().pending.apply(id, { userId: user.id, isAdmin: admin });
         if (!r.ok) return sendJson(res, r.status || 400, { error: r.error, code: r.code, current: r.current });
         sendJson(res, 200, { ok: true, change: r.change });
@@ -140,7 +153,8 @@ export function securityRoutes(deps) {
       path: /^\/teleharness\/api\/security\/pending\/([^/]+)\/reject$/,
       scope: "user",
       handler: ({ res, match, user, admin }) => {
-        const id = decodeURIComponent(match[1]);
+        const id = safeDecodeURIComponent(match[1]);
+        if (id === null) return sendJson(res, 400, { error: "Malformed change id" });
         const r = sec().pending.reject(id, { userId: user.id, isAdmin: admin });
         if (!r.ok) return sendJson(res, r.status || 400, { error: r.error, code: r.code, current: r.current });
         sendJson(res, 200, { ok: true, change: r.change });
@@ -192,9 +206,10 @@ export function securityRoutes(deps) {
       path: /^\/teleharness\/api\/admin\/security\/requests\/([^/]+)\/decide$/,
       scope: "admin",
       handler: async ({ req, res, match, user }) => {
-        const id = decodeURIComponent(match[1]);
+        const id = safeDecodeURIComponent(match[1]);
+        if (id === null) return sendJson(res, 400, { error: "Malformed request id" });
         const body = await readJsonBody(req, 16_384);
-        if (!body || typeof body !== "object") return sendJson(res, 400, { error: "Некорректное тело запроса" });
+        if (!body || typeof body !== "object") return sendJson(res, 400, { error: "Malformed request body" });
         const r = sec().requests.decide({
           id,
           action: body.action,
@@ -217,6 +232,7 @@ export function securityRoutes(deps) {
             target: r.request.domain,
             result: "ok",
             reason: "настройки безопасности изменены (добавлен домен по запросу)",
+            reasonCode: "netDomainGranted",
           });
         }
         sendJson(res, 200, { ok: true, request: r.request, grant: r.grant || null });
@@ -227,9 +243,10 @@ export function securityRoutes(deps) {
       path: /^\/teleharness\/api\/admin\/security\/users\/([^/]+)\/network$/,
       scope: "admin",
       handler: ({ res, match }) => {
-        const uid = decodeURIComponent(match[1]);
+        const uid = safeDecodeURIComponent(match[1]);
+        if (uid === null) return sendJson(res, 400, { error: "Malformed user id" });
         const u = getUser?.(uid);
-        if (!u) return sendJson(res, 404, { error: "Пользователь не найден" });
+        if (!u) return sendJson(res, 404, { error: "User not found" });
         const cur = sec().getUserSecurity(uid) || {};
         sendJson(res, 200, {
           userId: u.id,
@@ -244,15 +261,19 @@ export function securityRoutes(deps) {
       path: /^\/teleharness\/api\/admin\/security\/users\/([^/]+)\/network$/,
       scope: "admin",
       handler: async ({ req, res, match }) => {
-        const uid = decodeURIComponent(match[1]);
+        const uid = safeDecodeURIComponent(match[1]);
+        if (uid === null) return sendJson(res, 400, { error: "Malformed user id" });
         const u = getUser?.(uid);
-        if (!u) return sendJson(res, 404, { error: "Пользователь не найден" });
+        if (!u) return sendJson(res, 404, { error: "User not found" });
         const body = await readJsonBody(req, 32_768);
-        if (!body || typeof body !== "object") return sendJson(res, 400, { error: "Некорректное тело запроса" });
+        if (!body || typeof body !== "object") return sendJson(res, 400, { error: "Malformed request body" });
         if (!NETWORK_MODES.includes(body.mode)) {
-          return sendJson(res, 400, { error: "Недопустимый режим сети" });
+          return sendJson(res, 400, { error: "Unsupported network mode" });
         }
-        const rawDomains = Array.isArray(body.domains) ? body.domains : [];
+        if (!Array.isArray(body.domains)) {
+          return sendJson(res, 400, { error: "Expected an array of domains" });
+        }
+        const rawDomains = body.domains;
         const errors = [];
         const clean = [];
         const seen = new Set();
@@ -266,7 +287,7 @@ export function securityRoutes(deps) {
           }
         }
         if (errors.length > 0) {
-          return sendJson(res, 400, { error: "Ошибки в списке доменов", fieldErrors: errors });
+          return sendJson(res, 400, { error: "Invalid domains list", fieldErrors: errors });
         }
         const nextNet = { mode: body.mode, domains: clean };
         setUserSecurity?.(uid, { network: nextNet });
@@ -277,6 +298,8 @@ export function securityRoutes(deps) {
           target: `network:${nextNet.mode}`,
           result: "ok",
           reason: `настройки безопасности изменены (${nextNet.mode}, доменов: ${clean.length})`,
+          reasonCode: "netModeChanged",
+          reasonParams: { mode: nextNet.mode, n: clean.length },
         });
         sendJson(res, 200, { ok: true, userId: uid, network: nextNet });
       },
@@ -295,7 +318,7 @@ export function securityRoutes(deps) {
       scope: "admin",
       handler: async ({ req, res, user }) => {
         const body = await readJsonBody(req, 32_768);
-        if (!body || !Array.isArray(body.patterns)) return sendJson(res, 400, { error: "Ожидается массив patterns" });
+        if (!body || !Array.isArray(body.patterns)) return sendJson(res, 400, { error: "Expected an array of patterns" });
         const cfg = sec().saveProtected(body.patterns);
         sec().audit.record({
           userId: user.id,
@@ -304,6 +327,8 @@ export function securityRoutes(deps) {
           target: "protected_files",
           result: "ok",
           reason: `настройки безопасности изменены (шаблонов: ${cfg.patterns.length})`,
+          reasonCode: "protectedChanged",
+          reasonParams: { n: cfg.patterns.length },
         });
         sendJson(res, 200, cfg);
       },
@@ -381,7 +406,7 @@ export function securityRoutes(deps) {
       scope: "admin",
       handler: async ({ req, res, user }) => {
         const body = await readJsonBody(req, 4096);
-        if (!body || typeof body.enabled !== "boolean") return sendJson(res, 400, { error: "Ожидается boolean enabled" });
+        if (!body || typeof body.enabled !== "boolean") return sendJson(res, 400, { error: "Expected a boolean enabled" });
         setUserSecurity?.(user.id, { adminSandbox: body.enabled });
         sec().audit.record({
           userId: user.id,
@@ -390,6 +415,7 @@ export function securityRoutes(deps) {
           target: "admin_sandbox",
           result: "ok",
           reason: body.enabled ? "Мои чаты переведены в песочницу" : "Мои чаты переведены вне песочницы",
+          reasonCode: body.enabled ? "adminSandboxOn" : "adminSandboxOff",
         });
         sendJson(res, 200, { ok: true, adminSandbox: body.enabled });
       },
@@ -402,7 +428,7 @@ export function securityRoutes(deps) {
       scope: "admin",
       handler: ({ res, url }) => {
         const f = fw();
-        if (!f) return sendJson(res, 503, { error: "Security Firewall не подключён" });
+        if (!f) return sendJson(res, 503, { error: "Security Firewall is not connected" });
         const force = url.searchParams.get("refresh") === "1";
         sendJson(res, 200, f.scan({ force }));
       },
@@ -413,7 +439,7 @@ export function securityRoutes(deps) {
       scope: "admin",
       handler: ({ res, user }) => {
         const f = fw();
-        if (!f) return sendJson(res, 503, { error: "Security Firewall не подключён" });
+        if (!f) return sendJson(res, 503, { error: "Security Firewall is not connected" });
         sendJson(res, 200, f.scan({ force: true, actor: user }));
       },
     },
@@ -423,9 +449,9 @@ export function securityRoutes(deps) {
       scope: "admin",
       handler: async ({ req, res, user }) => {
         const f = fw();
-        if (!f) return sendJson(res, 503, { error: "Security Firewall не подключён" });
+        if (!f) return sendJson(res, 503, { error: "Security Firewall is not connected" });
         const body = await readJsonBody(req, 16_384);
-        if (!body || typeof body !== "object") return sendJson(res, 400, { error: "Некорректное тело запроса" });
+        if (!body || typeof body !== "object") return sendJson(res, 400, { error: "Malformed request body" });
         if (body.scope === "clean") {
           const r = f.pinAllClean({ actor: user });
           return sendJson(res, 200, r);
@@ -446,7 +472,7 @@ export function securityRoutes(deps) {
       scope: "admin",
       handler: async ({ req, res, url, user }) => {
         const f = fw();
-        if (!f) return sendJson(res, 503, { error: "Security Firewall не подключён" });
+        if (!f) return sendJson(res, 503, { error: "Security Firewall is not connected" });
         let kind = url.searchParams.get("kind");
         let id = url.searchParams.get("id");
         if (!kind || !id) {
@@ -467,10 +493,10 @@ export function securityRoutes(deps) {
       scope: "admin",
       handler: async ({ req, res, user }) => {
         const f = fw();
-        if (!f) return sendJson(res, 503, { error: "Security Firewall не подключён" });
+        if (!f) return sendJson(res, 503, { error: "Security Firewall is not connected" });
         const body = await readJsonBody(req, 4096);
         if (!body || typeof body.enabled !== "boolean") {
-          return sendJson(res, 400, { error: "Ожидается boolean enabled" });
+          return sendJson(res, 400, { error: "Expected a boolean enabled" });
         }
         const r = f.setTaintPolicy(body.enabled, { actor: user });
         if (!r.ok) return sendJson(res, r.status || 400, r);

@@ -3,7 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import { api } from "../../lib/api.js";
 import { connection, me } from "../../lib/store.js";
 import { navigate } from "../../lib/router.js";
-import { locale, t } from "../../lib/i18n.js";
+import { locale, t, hasKey } from "../../lib/i18n.js";
 import {
   NETWORK_MODE_HINTS,
   NETWORK_MODE_LABELS,
@@ -369,8 +369,15 @@ function OverviewTab({ data, isAdmin, offline, onReload }) {
     }
   };
 
+  const mandatoryPatterns = data.protectedFiles?.mandatory || [".git/hooks/**", ".git/config"];
+  const mandatoryLower = new Set(mandatoryPatterns.map((p) => String(p).toLowerCase()));
+  const allProtected = Array.isArray(data.protectedFiles?.patterns) ? data.protectedFiles.patterns : [];
+  const userProtected = allProtected.length > 0
+    ? allProtected.filter((p) => !mandatoryLower.has(String(p).toLowerCase()))
+    : (Array.isArray(data.protectedFiles?.custom) ? data.protectedFiles.custom : []);
+
   const openProtectedEditor = () => {
-    setProtText((data.protectedFiles?.custom || []).join("\n"));
+    setProtText(userProtected.join("\n"));
     setProtMsg(null);
     setProtEdit(true);
   };
@@ -397,9 +404,6 @@ function OverviewTab({ data, isAdmin, offline, onReload }) {
   const modeLabel = NETWORK_MODE_LABELS[net.mode] || net.mode;
   const pendingItems = Array.isArray(data.pendingChanges) ? data.pendingChanges : [];
   const capabilities = Array.isArray(data.capabilities) ? data.capabilities : [];
-  const mandatoryPatterns = data.protectedFiles?.mandatory || [".git/hooks/**", ".git/config"];
-  const allProtected = data.protectedFiles?.patterns || [];
-  const userProtected = allProtected.filter((p) => !mandatoryPatterns.includes(p));
 
   return (
     <ul class="card-list">
@@ -771,8 +775,10 @@ function RequestsTab({ offline, tick }) {
 
 function UserNetworkTab({ users, offline, onReload }) {
   const nonAdminUsers = (users || []).filter((u) => u.role !== "admin");
-  const list = nonAdminUsers.length > 0 ? nonAdminUsers : (users || []);
+  const adminUsers = (users || []).filter((u) => u.role === "admin");
+  const list = [...nonAdminUsers, ...adminUsers];
   const [selectedId, setSelectedId] = useState(list[0]?.id || "");
+  const selectedUser = list.find((u) => u.id === selectedId) || null;
   const [mode, setMode] = useState("registries");
   const [domainsText, setDomainsText] = useState("");
   const [grants, setGrants] = useState([]);
@@ -870,6 +876,11 @@ function UserNetworkTab({ users, offline, onReload }) {
                 <option key={u.id} value={u.id}>{u.name} ({u.role === "admin" ? t("sec.roleAdmin") : t("sec.roleMember")})</option>
               ))}
             </select>
+            {selectedUser?.role === "admin" && (
+              <div class="sec-banner is-warn" role="status" data-testid="sec-net-admin-note">
+                <span>{t("sec.adminSandboxTitle")}: {t("sec.adminSandboxHint")}</span>
+              </div>
+            )}
           </div>
 
           <div class="sec-field">
@@ -1002,21 +1013,69 @@ function SelftestTab({ initial, offline, onReload }) {
 
       {probes.length > 0 && (
         <ul class="sec-list">
-          {probes.map((p) => (
-            <li class="sec-probe" key={p.id}>
-              <div class="sec-probe-main">
-                <div class="sec-probe-title">{p.label || p.id}</div>
-                {p.detail && <div class="sec-probe-detail">{p.detail}</div>}
-              </div>
-              <StatusPill tone={p.ok ? "ok" : "bad"} icon={p.ok ? "✓" : "✕"}>
-                {p.ok ? t("sec.probePassed") : t("sec.probeFailed")}
-              </StatusPill>
-            </li>
-          ))}
+          {probes.map((p) => {
+            // BUG-462: названия и детали проб локализуются по ключам/кодам с сервера,
+            // а для старого кэша selftest.json (без labelKey/detailCode) — по p.id и шаблонам.
+            const fallbackLabelKey = p.id ? `sec.selftest.probe.${p.id}` : null;
+            const labelKey = (p.labelKey && hasKey(p.labelKey))
+              ? p.labelKey
+              : (fallbackLabelKey && hasKey(fallbackLabelKey) ? fallbackLabelKey : null);
+            const label = (labelKey ? t(labelKey) : null) || p.label || p.id;
+            const detail = formatSelftestDetail(p);
+            return (
+              <li class="sec-probe" key={p.id}>
+                <div class="sec-probe-main">
+                  <div class="sec-probe-title">{label}</div>
+                  {detail && <div class="sec-probe-detail">{detail}</div>}
+                </div>
+                <StatusPill tone={p.ok ? "ok" : "bad"} icon={p.ok ? "✓" : "✕"}>
+                  {p.ok ? t("sec.probePassed") : t("sec.probeFailed")}
+                </StatusPill>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
   );
+}
+
+function formatSelftestDetail(p) {
+  if (!p) return "";
+  const detailKey = p.detailCode ? `sec.selftest.detail.${p.detailCode}` : null;
+  if (detailKey && hasKey(detailKey)) return t(detailKey, p.detailParams || {});
+  const d = String(p.detail || "");
+  if (!d) return "";
+  if (d === "Движок песочницы не настроен") return t("sec.selftest.detail.engineMissing");
+  if (d === "Не задана корневая папка пользователей") return t("sec.selftest.detail.noRoot");
+  if (d === "Заблокировано (read-only rootfs)") return t("sec.selftest.detail.blockedRo");
+  if (d === "Запись вне папки удалась!") return t("sec.selftest.detail.writeOutsideOk");
+  if (d === "Нет доступа к данным портала") return t("sec.selftest.detail.portalProtected");
+  if (d === "Утечка данных портала!") return t("sec.selftest.detail.portalLeak");
+  if (d === "Заблокировано") return t("sec.selftest.detail.blocked");
+  if (d === "Прямой DNS недоступен") return t("sec.selftest.detail.dnsBlocked");
+  if (d === "Прокси не подключён к самопроверке") return t("sec.selftest.detail.proxyNotConnected");
+  if (d === "Заблокировано (read-only mount)") return t("sec.selftest.detail.blockedRoMount");
+  let m;
+  if ((m = d.match(/^Пропущено: базовая проба не прошла \((.*)\)$/))) {
+    return t("sec.selftest.detail.skippedBase", { why: m[1] });
+  }
+  if ((m = d.match(/^Неожиданный ответ: ([\s\S]*)$/))) {
+    return t("sec.selftest.detail.unexpectedAnswer", { out: m[1] });
+  }
+  if ((m = d.match(/^Прямой DNS сработал: ([\s\S]*)$/))) {
+    return t("sec.selftest.detail.dnsLeak", { out: m[1] });
+  }
+  if ((m = d.match(/^Отказ: ([\s\S]*)$/))) {
+    return t("sec.selftest.detail.denied", { out: m[1] });
+  }
+  if ((m = d.match(/^Заблокировано \(([^)]+)\)$/))) {
+    return t("sec.selftest.detail.blockedDomain", { domain: m[1] });
+  }
+  if ((m = d.match(/^Файл изменён: ([\s\S]*)$/))) {
+    return t("sec.selftest.detail.fileModified", { out: m[1] });
+  }
+  return d;
 }
 
 function CodexTab({ initialCheck, initialGate, offline, onReload }) {
@@ -1096,6 +1155,57 @@ function CodexTab({ initialCheck, initialGate, offline, onReload }) {
       </div>
     </div>
   );
+}
+
+// BUG-462: локализация причины в журнале безопасности — по reasonCode (новые записи)
+// и по шаблонам для исторических записей JSONL, записанных до введения reasonCode.
+function formatAuditReason(it) {
+  if (!it) return "";
+  if (it.reasonCode && hasKey(`sec.j.${it.reasonCode}`)) {
+    return t(`sec.j.${it.reasonCode}`, it.reasonParams || {});
+  }
+  const r = String(it.reason || "");
+  if (!r) return "";
+  if (r === "настройки безопасности изменены (добавлен домен по запросу)") return t("sec.j.netDomainGranted");
+  if (r === "Мои чаты переведены в песочницу") return t("sec.j.adminSandboxOn");
+  if (r === "Мои чаты переведены вне песочницы") return t("sec.j.adminSandboxOff");
+  if (r === "Снята фиксация SHA-256 в lockfile") return t("sec.j.fwUnpin");
+  if (r === "Taint-режим внешних триггеров включён") return t("sec.j.taintOn");
+  if (r === "Taint-режим внешних триггеров отключён") return t("sec.j.taintOff");
+  if (r === "Встроенный shell Codex отключён, команды маршрутизируются через teleharness-shell") return t("sec.j.codexGateShellOff");
+  if (r === "Встроенный shell Codex не отключается — Codex работает только у администратора") return t("sec.j.codexGateShellOn");
+  if (r === "Инструмент песочницы teleharness-shell не подключился к Codex") return t("sec.j.codexGateMcpMissing");
+  if (r === "Codex CLI не установлен на сервере") return t("sec.j.codexNotInstalled");
+  if (r === "Не найден MCP-сервер teleharness-shell") return t("sec.j.codexMcpScriptMissing");
+  let m;
+  if ((m = r.match(/^(\d+)\/(\d+) проб \((\d+) мс\)$/))) {
+    return t("sec.j.selftestSummary", { passed: m[1], total: m[2], ms: m[3] });
+  }
+  if ((m = r.match(/^правило (.+)$/))) {
+    return t("sec.j.memoryRule", { pattern: m[1] });
+  }
+  if ((m = r.match(/^настройки безопасности изменены \(шаблонов: (\d+)\)$/))) {
+    return t("sec.j.protectedChanged", { n: m[1] });
+  }
+  if ((m = r.match(/^настройки безопасности изменены \(([^,]+), доменов: (\d+)\)$/))) {
+    return t("sec.j.netModeChanged", { mode: m[1], n: m[2] });
+  }
+  if ((m = r.match(/^Скан Firewall: всего (\d+), дрейф (\d+), critical (\d+), high (\d+)$/))) {
+    return t("sec.j.fwScan", { total: m[1], drifted: m[2], critical: m[3], high: m[4] });
+  }
+  if ((m = r.match(/^Массовый пиннинг: закреплено (\d+), пропущено дрейф=(\d+), critical=(\d+)$/))) {
+    return t("sec.j.fwMassPin", { pinned: m[1], drifted: m[2], critical: m[3] });
+  }
+  if ((m = r.match(/^Объект закреплён в SHA-256 lockfile \(([^)]+)\)$/))) {
+    return t("sec.j.fwPin", { sha: m[1] });
+  }
+  if ((m = r.match(/^Объект закреплён с принятием критического риска \(([^)]+)\)$/))) {
+    return t("sec.j.fwPinCritical", { sha: m[1] });
+  }
+  if ((m = r.match(/^Явный override Firewall при MCP-синке \(([^)]*)\): (.*)$/))) {
+    return t("sec.j.fwOverride", { mode: m[1], servers: m[2] });
+  }
+  return r;
 }
 
 function JournalTab({ isAdmin, users, noticeText, tick }) {
@@ -1234,28 +1344,32 @@ function JournalTab({ isAdmin, users, noticeText, tick }) {
         <div class="card"><div class="sec-card-body"><div class="set-hint">{t("sec.noEntries")}</div></div></div>
       ) : (
         <ul class="sec-list">
-          {items.map((it, idx) => (
-            <li class="sec-item" key={it.id || `${it.at ?? it.ts}-${idx}`}>
-              <div class="sec-row-head">
-                <div>
-                  <b>{kindLabels[it.kind] || it.kind}</b>
-                  {it.target && <> · <code>{it.target}</code></>}
+          {items.map((it, idx) => {
+            const isOk = it.result === "ok" || it.result === "allowed" || it.result === "approved";
+            const isWarn = it.result === "warn" || it.result === "pending" || it.result === "deferred";
+            const pillTone = isOk ? "ok" : isWarn ? "warn" : "bad";
+            const pillIcon = isOk ? "✓" : it.result === "warn" ? "⚠" : isWarn ? "!" : "✕";
+            return (
+              <li class="sec-item" key={it.id || `${it.at ?? it.ts}-${idx}`}>
+                <div class="sec-row-head">
+                  <div>
+                    <b>{kindLabels[it.kind] || it.kind}</b>
+                    {it.target && <> · <code>{it.target}</code></>}
+                  </div>
+                  <StatusPill tone={pillTone} icon={pillIcon}>
+                    {resultLabels[it.result] || it.result}
+                  </StatusPill>
                 </div>
-                <StatusPill
-                  tone={it.result === "ok" || it.result === "allowed" || it.result === "approved" ? "ok" : it.result === "pending" || it.result === "deferred" ? "warn" : "bad"}
-                  icon={it.result === "ok" || it.result === "allowed" || it.result === "approved" ? "✓" : it.result === "pending" || it.result === "deferred" ? "!" : "✕"}
-                >
-                  {resultLabels[it.result] || it.result}
-                </StatusPill>
-              </div>
-              <div class="sec-meta">
-                <span>{fmtTime(it.at ?? it.ts)}</span>
-                {isAdmin && (it.userName || it.userId) && <span>{t("sec.userMeta")} {it.userName || it.userId}</span>}
-                {it.reason && <span>{it.reason}</span>}
-              </div>
-              {isAdmin && it.cmd && <pre class="sec-code">{it.cmd}</pre>}
-            </li>
-          ))}
+                <div class="sec-meta">
+                  <span>{fmtTime(it.at ?? it.ts)}</span>
+                  {isAdmin && (it.userName || it.userId) && <span>{t("sec.userMeta")} {it.userName || it.userId}</span>}
+                  {/* BUG-462: причина локализуется по reasonCode, а для исторических записей без reasonCode — по известным шаблонам */}
+                  {it.reason && <span>{formatAuditReason(it)}</span>}
+                </div>
+                {isAdmin && it.cmd && <pre class="sec-code">{it.cmd}</pre>}
+              </li>
+            );
+          })}
         </ul>
       )}
 

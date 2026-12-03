@@ -28,12 +28,65 @@ import {
   voiceInfo,
 } from "./state.js";
 import { seedDialogs } from "./dialogs.js";
-import { pollBusy } from "./session.js";
+import { clearChatCache, pollBusy } from "./session.js";
 import { refreshPins } from "./pins.js";
 import { closeEventStream, installEventStream } from "./stream.js";
 import { syncServerLang, t } from "../i18n.js";
 
 const BUSY_POLL_MS = 10_000;
+const SESSIONS_CACHE_PREFIX = "teleharness.sessions.swr.v1:";
+const SESSIONS_CACHE_MAX_BYTES = 512_000;
+
+let sessionsFromCache = false;
+
+function sessionsCacheKey(user) {
+  const id = user?.id || user?.name;
+  return id ? `${SESSIONS_CACHE_PREFIX}${id}` : null;
+}
+
+function readSessionsCache(user) {
+  const key = sessionsCacheKey(user);
+  if (!key) return null;
+  try {
+    const raw = globalThis.sessionStorage?.getItem?.(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return null;
+    return parsed.filter((s) => s && typeof s === "object" && typeof s.id === "string");
+  } catch {
+    return null;
+  }
+}
+
+function writeSessionsCache(user, list) {
+  const key = sessionsCacheKey(user);
+  if (!key || !Array.isArray(list)) return;
+  try {
+    const raw = JSON.stringify(list);
+    if (raw.length <= SESSIONS_CACHE_MAX_BYTES) {
+      globalThis.sessionStorage?.setItem?.(key, raw);
+    }
+  } catch {}
+}
+
+export function clearSessionsCache() {
+  sessionsFromCache = false;
+  clearChatCache();
+  try {
+    const ss = globalThis.sessionStorage;
+    if (!ss || typeof ss.length !== "number") return;
+    const keys = [];
+    for (let i = 0; i < ss.length; i++) {
+      const k = ss.key(i);
+      if (k && k.startsWith(SESSIONS_CACHE_PREFIX)) keys.push(k);
+    }
+    for (const k of keys) ss.removeItem(k);
+  } catch {}
+}
+
+export function needsSessionsRefresh() {
+  return sessionsFromCache;
+}
 
 // Boot: resolve the cookie → user or the login screen. SSE/polls start only
 // through init() once a user exists (views call it on mount).
@@ -42,6 +95,14 @@ export async function boot() {
   try {
     const user = await api.me();
     bindUserStorage(user); // ISSUE-002: prefs/projects per user, before any view reads them
+    // FEAT-09.32: hydrate per-user sessionStorage SWR cache so Home renders immediately on reload.
+    if (sessions.value.length === 0) {
+      const cached = readSessionsCache(user);
+      if (cached && cached.length > 0) {
+        sessions.value = cached;
+        sessionsFromCache = true;
+      }
+    }
     void syncServerLang(user?.lang);
     me.value = user;
   } catch {
@@ -68,6 +129,8 @@ export async function loginWithToken(token) {
 // Drop the cookie; reload lands on the login screen with zero stale state
 // (signals, SSE stream and busy polls are all page-lifetime by design).
 export async function logout() {
+  clearSessionsCache();
+  sessions.value = [];
   try {
     await api.logout();
   } catch {}
@@ -82,7 +145,10 @@ export function refreshSessions() {
   if (sessionsInflight) return sessionsInflight;
   const p = (async () => {
     try {
-      sessions.value = mergeSessionList(sessions.value, (await api.listSessions()) ?? []); // BUG-088
+      const next = mergeSessionList(sessions.value, (await api.listSessions()) ?? []); // BUG-088
+      sessions.value = next;
+      sessionsFromCache = false;
+      writeSessionsCache(me.value, next);
       sessionsError.value = false;
       return true;
     } catch {
@@ -244,6 +310,9 @@ let catalogsInflight = null;
 // catalogs load in the background, each with its own loading/error signal
 // (providerError, agentsError, mcpError…), never blocking the home screen.
 export async function init() {
+  // FEAT-09.32: start GET /session first so it does not queue behind /mcp,
+  // /provider, /agent, /about on the browser's 6-connection HTTP/1.1 pool.
+  const sessionsP = refreshSessions();
   installEventStream();
   if (!busyTimer) {
     busyTimer = setInterval(pollBusy, BUSY_POLL_MS);
@@ -257,7 +326,7 @@ export async function init() {
     pinsState = "loading";
     refreshPins().then((ok) => (pinsState = ok ? "done" : "todo"));
   }
-  await refreshSessions();
+  await sessionsP;
 }
 let pinsState = "todo";
 
@@ -325,6 +394,7 @@ export async function claimPair(code, { reload = reloadHome } = {}) {
   const prev = me.value;
   const user = await api.pairClaim(code);
   if (prev && typeof prev === "object") {
+    clearSessionsCache();
     reload();
     return user;
   }

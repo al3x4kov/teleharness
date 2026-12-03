@@ -96,6 +96,9 @@ test("DefinitionEditor: секция «4. Агент-доводчик» вклю
   assert.ok(publishBtn);
   h.click(publishBtn);
   await h.waitFor(() => savedBodies.length >= 1);
+  // BUG-474 (a19-05): публикация — это POST /publish после PUT; раньше тест
+  // завершался на PUT и POST уходил уже в afterEach (404), не проверяясь.
+  await h.waitFor(() => fetchCalls.some((c) => c.method === "POST" && c.path === "/teleharness/api/temporal/definitions/def-sup-1/publish"));
 
   const sup = savedBodies.at(-1).draft.supervisor;
   assert.equal(sup.enabled, true);

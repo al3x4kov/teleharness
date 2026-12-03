@@ -106,23 +106,24 @@ test("CostReports.summary merges byProject rows sharing a symlink realpath", () 
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
-test("harnessVersions resolves claude version via fallback candidate when primary path is missing", async (t) => {
-  if (process.platform === "win32") {
-    t.skip("POSIX stub script requires sh");
-    return;
-  }
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "th-claude-ver-"));
+test("BUG-356: harnessVersions resolves claude version from TELEHARNESS_CLAUDE_BIN fake — no host claude in PATH needed", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "th-bug356-"));
+  const isWin = process.platform === "win32";
+  const fake = path.join(dir, isWin ? "claude-fake.js" : "claude-fake.sh");
+  const body = isWin
+    ? 'process.stdout.write("2.1.3 (Claude Code)\\n");\n'
+    : "#!/bin/sh\nprintf '2.1.3 (Claude Code)\\n'\n";
+  fs.writeFileSync(fake, body, { mode: isWin ? undefined : 0o755 });
+  const bin = isWin ? process.execPath : fake;
   const prevTh = process.env.TELEHARNESS_CLAUDE_BIN;
-  const stub = path.join(tmp, "claude");
-  fs.writeFileSync(stub, "#!/bin/sh\necho '2.1.114 (Claude Code)'\n", "utf8");
-  fs.chmodSync(stub, 0o755);
-  process.env.TELEHARNESS_CLAUDE_BIN = stub;
+  process.env.TELEHARNESS_CLAUDE_BIN = bin;
   try {
     const v = await harnessVersions(Date.now() + 10_000_000);
-    assert.equal(v.claudeVersion, "2.1.114");
+    const expected = isWin ? /^\d+\.\d+\.\d+/ : /^2\.1\.3/;
+    assert.match(String(v.claudeVersion ?? ""), expected, `expected claudeVersion from fake TELEHARNESS_CLAUDE_BIN, got ${JSON.stringify(v)}`);
   } finally {
     if (prevTh !== undefined) process.env.TELEHARNESS_CLAUDE_BIN = prevTh;
     else delete process.env.TELEHARNESS_CLAUDE_BIN;
-    fs.rmSync(tmp, { recursive: true, force: true });
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });

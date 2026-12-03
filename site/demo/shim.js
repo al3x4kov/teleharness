@@ -17,7 +17,7 @@ if (typeof globalThis.Buffer === "undefined") {
 }
 
 const DEMO_VERSION =
-  typeof __TELEHARNESS_DEMO_VERSION__ === "string" ? __TELEHARNESS_DEMO_VERSION__ : "2.24.4";
+  typeof __TELEHARNESS_DEMO_VERSION__ === "string" ? __TELEHARNESS_DEMO_VERSION__ : "2.24.8";
 
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 
@@ -1308,6 +1308,12 @@ globalThis.fetch = function demoFetch(input, init) {
     const resolved = new URL(rawUrl, location.href);
     if (resolved.origin === location.origin && resolved.pathname.startsWith("/teleharness/api/")) {
       return handleApi(input, init, resolved);
+    }
+    if (resolved.origin === location.origin && resolved.pathname.startsWith("/teleharness/locales/")) {
+      const file = resolved.pathname.slice("/teleharness/locales/".length);
+      if (/^[a-zA-Z0-9_-]+\.json$/.test(file)) {
+        return origFetch(new URL(`locales/${file}`, location.href).href, init);
+      }
     }
   } catch {}
   return origFetch(input, init);

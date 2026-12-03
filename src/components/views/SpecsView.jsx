@@ -2,7 +2,7 @@
 // Работает в двух режимах:
 //  1) Страница проекта (#/specs?directory=…&change=…&tab=…) — 1 <h1>
 //  2) Встроенная сводка на Доске (#/board/specs, prop embedded=true) — <h2>
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import "../views.css";
 import "../board.css";
 import "../specs.css";
@@ -156,6 +156,29 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
   const [launching, setLaunching] = useState(false);
   const [wsProjects, setWsProjects] = useState([]);
 
+  const mountedRef = useRef(true);
+  const directoryRef = useRef(initialDir);
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
+  const overviewReqIdRef = useRef(0);
+  const projectReqIdRef = useRef(0);
+  const detailReqIdRef = useRef(0);
+  const specReqIdRef = useRef(0);
+  const beadsReqIdRef = useRef(0);
+  const detailPaneRef = useRef(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      overviewReqIdRef.current += 1;
+      projectReqIdRef.current += 1;
+      detailReqIdRef.current += 1;
+      specReqIdRef.current += 1;
+      beadsReqIdRef.current += 1;
+    };
+  }, []);
+
   const offline = connection.value.state === "offline";
   const isAdmin = me.value?.role === "admin";
 
@@ -168,29 +191,45 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
     return () => { alive = false; };
   }, [embedded]);
 
-  // Sync directory/tab/change when hash changes in standalone mode
+  // Sync directory/tab/change when hash changes in standalone mode (BUG-488)
   useEffect(() => {
     if (embedded) return;
     const syncFromHash = () => {
       const q = parseQuery();
       const nextDir = hashDirectory() || q.directory || "";
-      setDirectory((prev) => {
-        if (prev !== nextDir) {
-          setProject(null);
-          setDetail(null);
-          setSpecDetail(null);
-          setBeads(null);
-          setConflictBanner(null);
-          setSelectedId(q.change || null);
-          setSelectedArchived(q.tab === "archive");
-        } else if (q.change) {
-          setSelectedId(q.change);
-          setSelectedArchived(q.tab === "archive");
-        }
-        return nextDir;
-      });
-      if (q.tab && ["changes", "specs", "archive", "beads"].includes(q.tab)) {
-        setTab(q.tab);
+      const dirChanged = directoryRef.current !== nextDir;
+      const validTab = q.tab && ["changes", "specs", "archive", "beads"].includes(q.tab) ? q.tab : null;
+      if (dirChanged) {
+        directoryRef.current = nextDir;
+        projectReqIdRef.current += 1;
+        detailReqIdRef.current += 1;
+        specReqIdRef.current += 1;
+        beadsReqIdRef.current += 1;
+        setDirectory(nextDir);
+        setProject(null);
+        setError(null);
+        setErrorStatus(null);
+        setDetail(null);
+        setDetailLoading(false);
+        setSpecDetail(null);
+        setSpecLoading(false);
+        setBeads(null);
+        setBeadsError(null);
+        setConflictBanner(null);
+        setSearch("");
+        const nextSel = q.change || null;
+        selectedIdRef.current = nextSel;
+        setSelectedId(nextSel);
+        setSelectedArchived(validTab === "archive");
+      } else if (q.change) {
+        selectedIdRef.current = q.change;
+        setSelectedId(q.change);
+        setSelectedArchived(validTab === "archive");
+      }
+      if (validTab) {
+        setTab(validTab);
+      } else if (q.change || dirChanged) {
+        setTab("changes");
       }
     };
     syncFromHash();
@@ -199,34 +238,46 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
   }, [embedded]);
 
   const loadOverview = async (refresh = false) => {
+    const reqId = ++overviewReqIdRef.current;
     setOverviewLoading(true);
     setOverviewError(null);
     try {
       const r = await apiClient.specsOverview({ refresh });
+      if (!mountedRef.current || reqId !== overviewReqIdRef.current) return;
       setOverview(r);
     } catch (err) {
+      if (!mountedRef.current || reqId !== overviewReqIdRef.current) return;
       setOverviewError(explainApiError(err, t("specs.err.loadOverview")));
     } finally {
-      setOverviewLoading(false);
+      if (mountedRef.current && reqId === overviewReqIdRef.current) setOverviewLoading(false);
     }
   };
 
   const loadProject = async (dir, { keepSelection = true } = {}) => {
-    if (!dir) return;
+    const reqId = ++projectReqIdRef.current;
+    if (!dir) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     setErrorStatus(null);
     try {
       const r = await apiClient.specsList(dir, { drift: true });
+      if (!mountedRef.current || reqId !== projectReqIdRef.current) return;
       setProject(r);
       if (!keepSelection) {
-        setSelectedId(r.changes?.[0]?.id ?? null);
+        const first = r.changes?.[0]?.id ?? null;
+        selectedIdRef.current = first;
+        setSelectedId(first);
         setSelectedArchived(false);
-      } else if (!selectedId && r.changes?.length) {
+      } else if (!selectedIdRef.current && r.changes?.length) {
+        selectedIdRef.current = r.changes[0].id;
         setSelectedId(r.changes[0].id);
         setSelectedArchived(false);
       }
     } catch (err) {
+      if (!mountedRef.current || reqId !== projectReqIdRef.current) return;
       const msg = err?.status === 403
         ? t("specs.err.forbidden")
         : explainApiError(err, t("specs.err.loadProject"));
@@ -234,64 +285,79 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
       setErrorStatus(err?.status ?? null);
       setProject(null);
     } finally {
-      setLoading(false);
+      if (mountedRef.current && reqId === projectReqIdRef.current) setLoading(false);
     }
   };
 
   const loadChangeDetail = async (id, dir, archived = false) => {
+    const reqId = ++detailReqIdRef.current;
     if (!id || !dir) {
       setDetail(null);
+      setDetailLoading(false);
       return;
     }
     setDetailLoading(true);
     setConflictBanner(null);
     try {
       const r = await apiClient.specChange(id, dir, { archived });
+      if (!mountedRef.current || reqId !== detailReqIdRef.current) return;
       setDetail(r);
     } catch (err) {
+      if (!mountedRef.current || reqId !== detailReqIdRef.current) return;
       setDetail(null);
       setNotice(explainApiError(err, t("specs.err.loadChange")), 7000);
     } finally {
-      setDetailLoading(false);
+      if (mountedRef.current && reqId === detailReqIdRef.current) setDetailLoading(false);
     }
   };
 
   const loadCanonicalSpec = async (id, dir) => {
+    const reqId = ++specReqIdRef.current;
     if (!id || !dir) {
       setSpecDetail(null);
+      setSpecLoading(false);
       return;
     }
     setSpecLoading(true);
     try {
       const r = await apiClient.specCanonical(id, dir);
+      if (!mountedRef.current || reqId !== specReqIdRef.current) return;
       setSpecDetail(r);
     } catch (err) {
+      if (!mountedRef.current || reqId !== specReqIdRef.current) return;
       setSpecDetail({ error: explainApiError(err, t("specs.err.loadSpec")) });
     } finally {
-      setSpecLoading(false);
+      if (mountedRef.current && reqId === specReqIdRef.current) setSpecLoading(false);
     }
   };
 
   const loadBeads = async (dir) => {
-    if (!dir) return;
+    const reqId = ++beadsReqIdRef.current;
+    if (!dir) {
+      setBeadsLoading(false);
+      return;
+    }
     if (!isAdmin) {
       setBeadsError(t("specs.beads.adminOnly"));
       setBeads(null);
+      setBeadsLoading(false);
       return;
     }
     setBeadsLoading(true);
     setBeadsError(null);
     try {
       const r = await apiClient.beadsList(dir);
+      if (!mountedRef.current || reqId !== beadsReqIdRef.current) return;
       setBeads(r);
     } catch (err) {
+      if (!mountedRef.current || reqId !== beadsReqIdRef.current) return;
       const msg = err?.status === 403
         ? t("specs.beads.adminOnly")
         : explainApiError(err, t("specs.beads.checkFailed"));
       setBeadsError(msg);
       setBeads(null);
     } finally {
-      setBeadsLoading(false);
+      if (mountedRef.current && reqId === beadsReqIdRef.current) setBeadsLoading(false);
     }
   };
 
@@ -314,6 +380,11 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
       void loadBeads(directory);
     }
   }, [embedded, directory, tab, isAdmin]);
+
+  // BUG-439: reset internal scroll of sticky detail pane when switching items
+  useEffect(() => {
+    if (detailPaneRef.current) detailPaneRef.current.scrollTop = 0;
+  }, [detail?.id, specDetail?.id]);
 
   const filteredChanges = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -818,10 +889,18 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
             <div class={"sp-layout" + (detail || detailLoading ? " has-detail" : "")}>
               <div class="sp-list">
                 {(tab === "changes" ? filteredChanges : filteredArchive).length === 0 ? (
-                  <div class="sp-empty">
-                    <h3>{tab === "changes" ? t("specs.empty.changesTitle") : t("specs.empty.archiveTitle")}</h3>
-                    <p>{tab === "changes" ? t("specs.empty.changesText") : t("specs.empty.archiveText")}</p>
-                  </div>
+                  search.trim() && (tab === "changes" ? project.changes : project.archive)?.length > 0 ? (
+                    <div class="sp-empty" data-empty-kind="search">
+                      <h3>{t("pickers.nothingFound", { query: search.trim() })}</h3>
+                      <p>{t("temporal.cmd.notFoundText")}</p>
+                      <button type="button" class="sp-btn" onClick={() => setSearch("")}>{t("home.resetSearch")}</button>
+                    </div>
+                  ) : (
+                    <div class="sp-empty">
+                      <h3>{tab === "changes" ? t("specs.empty.changesTitle") : t("specs.empty.archiveTitle")}</h3>
+                      <p>{tab === "changes" ? t("specs.empty.changesText") : t("specs.empty.archiveText")}</p>
+                    </div>
+                  )
                 ) : (
                   (tab === "changes" ? filteredChanges : filteredArchive).map((c) => {
                     const isArch = tab === "archive";
@@ -860,7 +939,7 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
                   <div class="sk sk-meta" />
                 </div>
               ) : detail ? (
-                <section class="sp-detail" aria-label={t("specs.detail.aria", { id: detail.id })}>
+                <section class="sp-detail" ref={detailPaneRef} aria-label={t("specs.detail.aria", { id: detail.id })}>
                   <div class="sp-detail-head">
                     <div class="sp-detail-head-row">
                       <h2 class="sp-detail-title">{detail.title}</h2>
@@ -1033,10 +1112,18 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
             <div class={"sp-layout" + (specDetail || specLoading ? " has-detail" : "")}>
               <div class="sp-list">
                 {filteredSpecs.length === 0 ? (
-                  <div class="sp-empty">
-                    <h3>{t("specs.empty.canonicalTitle")}</h3>
-                    <p>{t("specs.empty.canonicalBefore")} <code>openspec/specs/*/spec.md</code>.</p>
-                  </div>
+                  search.trim() && (project.specs?.length ?? 0) > 0 ? (
+                    <div class="sp-empty" data-empty-kind="search">
+                      <h3>{t("pickers.nothingFound", { query: search.trim() })}</h3>
+                      <p>{t("temporal.cmd.notFoundText")}</p>
+                      <button type="button" class="sp-btn" onClick={() => setSearch("")}>{t("home.resetSearch")}</button>
+                    </div>
+                  ) : (
+                    <div class="sp-empty">
+                      <h3>{t("specs.empty.canonicalTitle")}</h3>
+                      <p>{t("specs.empty.canonicalBefore")} <code>openspec/specs/*/spec.md</code>.</p>
+                    </div>
+                  )
                 ) : (
                   filteredSpecs.map((s) => (
                     <button
@@ -1061,7 +1148,7 @@ export default function SpecsView({ embedded = false, apiClient = api } = {}) {
               {specLoading ? (
                 <div class="sp-detail" role="status"><div class="sk sk-title" /></div>
               ) : specDetail ? (
-                <section class="sp-detail">
+                <section class="sp-detail" ref={detailPaneRef}>
                   {specDetail.error ? (
                     <div class="sp-banner is-err"><span class="sp-banner-body">{specDetail.error}</span></div>
                   ) : (

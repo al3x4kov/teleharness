@@ -31,11 +31,11 @@
 /* buttons */
 .t-btn { font: inherit; font-weight: 500; min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text) !important; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; text-decoration: none; white-space: nowrap; max-width: 100%; }
 .t-btn:disabled, .t-btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+.t-ghost { border-color: transparent; background: transparent; color: var(--accent) !important; }
 .t-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink) !important; }
 .t-danger { color: var(--error) !important; border-color: color-mix(in srgb, var(--error) 45%, var(--border)); }
 .t-danger-fill { background: var(--error); border-color: var(--error); color: var(--on-accent) !important; }
-.t-danger-text { color: var(--error) !important; }
-.t-ghost { border-color: transparent; background: transparent; color: var(--accent) !important; }
+.t-danger-text, .t-ghost.t-danger-text { color: var(--error) !important; }
 .t-tight { min-height: 40px; padding: 0 10px; }
 .t-block { width: 100%; }
 .t-dashed { border-style: dashed; margin-top: 12px; }
@@ -455,4 +455,13 @@ textarea.t-input { min-height: 96px; resize: vertical; }
 .t-out.md { white-space: normal; max-height: 420px; margin-bottom: 14px; }
 .t-out.is-expanded { max-height: none; overflow: visible; }
 .t-files-h { margin: 16px 0 8px; font-size: 14px; }
+
+/* BUG-419: visually indicate dependency chips disabled to prevent cycles */
+.t-chip:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* BUG-482: align worktree checkbox inline with its label (prevent .t-field grid or .wt-check wrap) */
+.t-check.wt-check, .t-field.wt-check { display: flex; align-items: flex-start; flex-wrap: nowrap; gap: 8px; margin: 0 0 14px; min-height: 44px; font-size: 14px; cursor: pointer; }
+.t-check.wt-check input, .t-field.wt-check input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; }
+.t-check.wt-check > span, .t-field.wt-check > span { flex: 1 1 auto; min-width: 0; font-weight: 500; }
+.t-check.wt-check .t-help, .t-field.wt-check .t-help { font-weight: 400; margin-top: 2px; }
 

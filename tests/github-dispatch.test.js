@@ -348,12 +348,12 @@ test("FEAT-20.3 1.14: Починить CI — логи во вход ci_log, п�
   } finally { store.close(); rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("FEAT-20.3 2.5: eventFace — источник запуска словами и ссылка на событие (кр. 19)", () => {
+test("FEAT-20.3 2.5: eventFace — источник запуска словами и ссылка на событие (кр. 19); BUG-462: без кириллицы (default EN)", () => {
   assert.deepEqual(eventFace({ kind: "issue_labeled", repo: "octo/teleharness", number: 142, label: "agent", url: "https://github.com/octo/teleharness/issues/142" }),
-    { ref: "octo/teleharness#142 · метка agent", url: "https://github.com/octo/teleharness/issues/142" });
+    { ref: "octo/teleharness#142 · label agent", url: "https://github.com/octo/teleharness/issues/142" });
   assert.equal(eventFace({ kind: "comment_command", repo: "octo/teleharness", number: 139, command: "agent", url: "u" }).ref, "octo/teleharness#139 · /agent");
-  assert.equal(eventFace({ kind: "pr_opened", repo: "o/r", number: 7, url: "u" }).ref, "o/r#7 · новый PR");
-  assert.equal(eventFace({ kind: "issue_opened", repo: "o/r", number: 7, url: "u" }).ref, "o/r#7 · новая задача");
+  assert.equal(eventFace({ kind: "pr_opened", repo: "o/r", number: 7, url: "u" }).ref, "o/r#7 · new PR");
+  assert.equal(eventFace({ kind: "issue_opened", repo: "o/r", number: 7, url: "u" }).ref, "o/r#7 · new issue");
   // красный CI в ветке PR: ссылка — на PR, источник называет ветку и workflow (T-17, D-4)
   assert.deepEqual(eventFace({ kind: "ci_failed", repo: "o/r", branch: "feature/upload", workflow: "test", prNumber: 320, url: "https://github.com/o/r/actions/runs/5" }),
     { ref: "o/r · PR #320 · feature/upload · CI «test»", url: "https://github.com/o/r/pull/320" });
@@ -362,7 +362,7 @@ test("FEAT-20.3 2.5: eventFace — источник запуска словам�
     { ref: "o/r · main · CI «build»", url: "https://github.com/o/r/actions/runs/6" });
   // не github.com — ссылку на PR не собираем
   assert.equal(eventFace({ kind: "ci_failed", repo: "o/r", branch: "b", workflow: "w", prNumber: 3, url: "https://ghe.local/o/r/actions/runs/1" }).url, "https://ghe.local/o/r/actions/runs/1");
-  assert.deepEqual(eventFace(null), { ref: "событие", url: null });
+  assert.deepEqual(eventFace(null), { ref: "event", url: null });
 });
 
 test("FEAT-20.3: uuidv5(namespace, name) различает разные события одного триггера и соответствует RFC 4122 (регресс стенда)", () => {
@@ -603,6 +603,44 @@ test("BUG-319 + BUG-320: default_user_per_day из настроек ограни
     assert.equal(await deliver({ issue: { number: 11, title: "B", body: "B", html_url: "u", user: { login: "octo" }, labels: [{ name: "agent" }] } }, "d-lim-2"), "rate_limited");
     assert.equal(launches.length, 1);
   } finally { store.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("BUG-411: push агента с <agents@teleharness.local> и refs/heads/teleharness/ даёт agent_loop и не сбрасывает ciAttempts", async () => {
+  const { store, dispatcher, trigger, dir } = rig();
+  try {
+    const ci = (id, shaVal) => JSON.stringify({
+      action: "completed", repository: { full_name: "octo/hello" }, sender: { login: "octo" },
+      workflow_run: { id, name: "CI", conclusion: "failure", head_branch: "feature/th-fix", head_sha: shaVal, html_url: "u", pull_requests: [] },
+    });
+    const push = (ref, after, message) => JSON.stringify({
+      ref, after, repository: { full_name: "octo/hello" },
+      pusher: { name: "octo" }, head_commit: { id: after, message }, commits: [{ id: after, message }],
+    });
+    const sKey = subjectKey(trigger.id, { kind: "ci_failed", repo: "octo/hello", branch: "feature/th-fix" });
+
+    assert.equal(await dispatcher.processDelivery({ deliveryId: "th-ci-1", triggerId: trigger.id, event: "workflow_run", body: ci(101, "s101") }), "started");
+    store.clearActive(trigger.id, sKey);
+    assert.equal(
+      await dispatcher.processDelivery({
+        deliveryId: "th-p-1",
+        triggerId: trigger.id,
+        event: "push",
+        body: push("refs/heads/feature/th-fix", "a".repeat(40), "Fix\n\nCo-Authored-By: opencode <agents@teleharness.local>"),
+      }),
+      "agent_loop",
+    );
+    assert.equal(store.subjectOf(trigger.id, sKey).ciAttempts, 1, "teleharness trailer must not reset ciAttempts");
+
+    assert.equal(
+      await dispatcher.processDelivery({
+        deliveryId: "th-p-2",
+        triggerId: trigger.id,
+        event: "push",
+        body: push("refs/heads/teleharness/auto-branch", "b".repeat(40), "Automated branch commit"),
+      }),
+      "agent_loop",
+    );
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 

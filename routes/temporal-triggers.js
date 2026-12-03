@@ -73,8 +73,8 @@ export function validateSpec(spec = {}) {
   if (typeof spec.definitionId !== "string" || !/^[a-f0-9-]{36}$/.test(spec.definitionId)) throw new TriggerError(422, "Укажите пайп");
   if (spec.version != null && (!Number.isInteger(spec.version) || spec.version < 1)) throw new TriggerError(422, "Версия пайпа — целое число или пусто (последняя опубликованная)");
   if (typeof spec.repo !== "string" || !REPO_RE.test(spec.repo)) throw new TriggerError(422, "Репозиторий — в виде owner/name");
-  if (spec.kinds != null) {
-    if (!Array.isArray(spec.kinds) || spec.kinds.some((k) => !KINDS.includes(k))) throw new TriggerError(422, `Виды событий: ${KINDS.join(", ")}`);
+  if (!Array.isArray(spec.kinds) || spec.kinds.length === 0 || spec.kinds.some((k) => !KINDS.includes(k))) {
+    throw new TriggerError(422, `Выберите хотя бы один вид события: ${KINDS.join(", ")}`);
   }
   const filters = spec.filters ?? {};
   if (typeof filters !== "object" || Array.isArray(filters)) throw new TriggerError(422, "Фильтры — объект");
@@ -86,7 +86,10 @@ export function validateSpec(spec = {}) {
   }
   if (spec.delivery != null && !["auto", "webhook", "poll"].includes(spec.delivery)) throw new TriggerError(422, "Доставка: auto, webhook или poll");
   if (spec.pollSeconds != null && (!Number.isInteger(spec.pollSeconds) || spec.pollSeconds < 60 || spec.pollSeconds > 900)) throw new TriggerError(422, "Опрос — 60–900 секунд");
-  if (spec.limits != null) {
+  if (spec.limits !== undefined) {
+    if (spec.limits === null || typeof spec.limits !== "object" || Array.isArray(spec.limits)) {
+      throw new TriggerError(400, "Поле limits должно быть объектом { perHour, queue }");
+    }
     const l = spec.limits;
     for (const [k, min, max] of [["perHour", 1, 60], ["queue", 1, 100]]) {
       if (l[k] != null && (!Number.isInteger(l[k]) || l[k] < min || l[k] > max)) throw new TriggerError(422, `Лимит ${k}: ${min}–${max}`);
@@ -138,6 +141,15 @@ export function triggerRoutes(deps) {
     const row = store.get(user.id, id);
     if (!row) throw fail(404, "Триггер не найден");
     return row;
+  };
+  const detailFace = (row) => {
+    const storm = store.setting?.(`storm:${row.id}`, null);
+    return {
+      ...face(row),
+      activeCount: activeWorkflows(store, row.id).length,
+      queuedCount: store.queuedCount?.(row.id) ?? 0,
+      stormAt: Number.isFinite(storm?.at) ? storm.at : null,
+    };
   };
   const hookUrl = (key) => (publicUrl ? `${publicUrl}/hooks/github/${key}` : null);
 
@@ -201,11 +213,12 @@ export function triggerRoutes(deps) {
       if (!pipelinesEnabled()) throw fail(503, "Temporal-пайпы не подключены — триггеры недоступны");
       const spec = await readJsonBody(req, 16384);
       if (!spec || typeof spec !== "object" || Array.isArray(spec)) throw fail(400, "Ожидается JSON-объект");
-      validateSpec(spec);
+      if (typeof spec.definitionId !== "string" || !/^[a-f0-9-]{36}$/.test(spec.definitionId)) throw fail(422, "Укажите пайп");
       const pipe = await pipeOf(user, spec.definitionId);
       if (!pipe) throw fail(404, "Пайп не найден");
-      // BUG-322: решение владельца Q1-а — фоновый триггер на пайп с Claude только для администратора.
-      // Check the specifically requested version (or latest when null) for Claude usage.
+      validateSpec(spec);
+      // BUG-322 / BUG-330 (ISSUE-001): решение владельца Q1-а — фоновый триггер на пайп с Claude только для администратора.
+      // Check the specifically requested version (spec.version ?? null), not only latest.
       const pipeUsesClaude = deps.usesClaude
         ? Boolean(await deps.usesClaude({ owner: user.id, definitionId: spec.definitionId, version: spec.version ?? null }))
         : Boolean(pipe.usesClaude);
@@ -226,7 +239,7 @@ export function triggerRoutes(deps) {
         definitionId: spec.definitionId,
         version: spec.version ?? null,
         repo: spec.repo,
-        kinds: spec.kinds ?? [],
+        kinds: spec.kinds,
         filters: spec.filters ?? {},
         delivery: spec.delivery ?? "auto",
         pollSeconds: spec.pollSeconds ?? 120,
@@ -244,28 +257,30 @@ export function triggerRoutes(deps) {
 
     route("GET", new RegExp(`^${base}/([a-f0-9-]{36})$`), async ({ res, user, match }) => {
       const row = own(user, match[1]);
-      const storm = store.setting?.(`storm:${row.id}`, null);
-      sendJson(res, 200, {
-        ...face(row),
-        activeCount: activeWorkflows(store, row.id).length,
-        queuedCount: store.queuedCount?.(row.id) ?? 0,
-        stormAt: Number.isFinite(storm?.at) ? storm.at : null,
-      });
+      sendJson(res, 200, detailFace(row));
     }),
 
     route("PATCH", new RegExp(`^${base}/([a-f0-9-]{36})$`), async ({ req, res, user, match }) => {
       const body = await readJsonBody(req, 16384);
       if (!body || typeof body !== "object" || Array.isArray(body)) throw fail(400, "Ожидается JSON-объект");
+      // BUG-401: enforce strict boolean enabled BEFORE BUG-330 Claude check and store update.
+      if (body.enabled !== undefined && typeof body.enabled !== "boolean") {
+        throw fail(400, "Поле enabled должно быть логическим значением");
+      }
       const row = own(user, match[1]);
       const patch = {};
       for (const k of ["kinds", "filters", "delivery", "pollSeconds", "limits", "enabled"]) {
         if (body[k] !== undefined) patch[k] = body[k];
       }
       validateSpec({
-        definitionId: row.definitionId, version: row.version, repo: row.repo,
-        kinds: patch.kinds ?? row.kinds, filters: patch.filters ?? row.filters,
-        delivery: patch.delivery ?? row.delivery, pollSeconds: patch.pollSeconds ?? row.pollSeconds,
-        limits: patch.limits ?? row.limits,
+        definitionId: row.definitionId,
+        version: row.version,
+        repo: row.repo,
+        kinds: "kinds" in patch ? patch.kinds : row.kinds,
+        filters: "filters" in patch ? patch.filters : row.filters,
+        delivery: "delivery" in patch ? patch.delivery : row.delivery,
+        pollSeconds: "pollSeconds" in patch ? patch.pollSeconds : row.pollSeconds,
+        limits: "limits" in patch ? patch.limits : row.limits,
       });
       // Enabling a trigger via PATCH enforces the same admin-only Claude restriction as POST /enable.
       if (patch.enabled === true && user.role !== "admin") {
@@ -338,13 +353,7 @@ export function triggerRoutes(deps) {
         store.update(user.id, match[1], { enabled: true });
       }
       const cur = store.get(user.id, match[1]);
-      const storm = store.setting?.(`storm:${cur.id}`, null);
-      sendJson(res, 200, {
-        ...face(cur),
-        activeCount: activeWorkflows(store, cur.id).length,
-        queuedCount: store.queuedCount?.(cur.id) ?? 0,
-        stormAt: Number.isFinite(storm?.at) ? storm.at : null,
-      });
+      sendJson(res, 200, detailFace(cur));
     }),
 
     route("GET", new RegExp(`^${base}/([a-f0-9-]{36})/journal$`), async ({ res, user, match, url }) => {
@@ -411,7 +420,7 @@ export function triggerRoutes(deps) {
       let pinged = true;
       try { await pingRepoWebhook(token, row.repo, hook.id, { apiBase }); } catch { pinged = false; }
       log?.(`github: webhook ${hook.id} создан для ${row.repo} (триггер ${row.id}, ping ${pinged ? "принят" : "не подтверждён"})`);
-      sendJson(res, 200, { ...face(store.get(user.id, row.id)), hookId: hook.id, pinged, hookUrl: url });
+      sendJson(res, 200, { ...detailFace(store.get(user.id, row.id)), hookId: hook.id, pinged, hookUrl: url });
     }),
 
     // Проверка webhook (design §routes): активен ли; исчез → сброс hook_id.
@@ -422,11 +431,11 @@ export function triggerRoutes(deps) {
       if (!token) throw fail(422, "Нет подключения GitHub");
       try {
         const hook = await getRepoWebhook(token, row.repo, row.hookId, { apiBase });
-        sendJson(res, 200, { ...face(store.get(user.id, row.id)), active: !!hook?.active, url: hook?.config?.url ?? null });
+        sendJson(res, 200, { ...detailFace(store.get(user.id, row.id)), active: !!hook?.active, url: hook?.config?.url ?? null });
       } catch (e) {
         if (e instanceof GhError && e.kind === "not_found") {
           store.setHookId(user.id, row.id, null);
-          sendJson(res, 200, { ...face(store.get(user.id, row.id)), active: false, note: "Webhook удалён на стороне GitHub — создайте заново" });
+          sendJson(res, 200, { ...detailFace(store.get(user.id, row.id)), active: false, note: "Webhook удалён на стороне GitHub — создайте заново" });
           return;
         }
         throw e;
@@ -443,7 +452,7 @@ export function triggerRoutes(deps) {
         catch (e) { if (!(e instanceof GhError && e.kind === "not_found")) throw e; }
       }
       store.setHookId(user.id, row.id, null);
-      sendJson(res, 200, face(store.get(user.id, row.id)));
+      sendJson(res, 200, detailFace(store.get(user.id, row.id)));
     }),
 
     // Ротация секрета webhook: старые доставки перестают приниматься сразу;
@@ -456,7 +465,7 @@ export function triggerRoutes(deps) {
         try { await updateRepoWebhookSecret(token, row.repo, row.hookId, secret, { apiBase }); githubUpdated = true; }
         catch (e) { githubUpdated = false; errLog?.("github", e); }
       }
-      sendJson(res, 200, { ...face(store.get(user.id, match[1])), secret, githubUpdated, note: "Секрет заменён" + (githubUpdated === false ? " локально — обновите его в настройках webhook GitHub" : "") });
+      sendJson(res, 200, { ...detailFace(store.get(user.id, match[1])), secret, githubUpdated, note: "Секрет заменён" + (githubUpdated === false ? " локально — обновите его в настройках webhook GitHub" : "") });
     }),
     // FEAT-20.3 (2.6, D-6, кр. 20; BUG-319): общий выключатель, лимиты и подключения пользователей без токенов.
     route("GET", "/teleharness/api/admin/background", async ({ res }) => {
@@ -466,38 +475,59 @@ export function triggerRoutes(deps) {
     route("PUT", "/teleharness/api/admin/background", async ({ req, res, user }) => {
       const body = await readJsonBody(req, 4096);
       if (!body || typeof body !== "object" || Array.isArray(body)) throw fail(400, "Ожидается JSON-объект");
+      // BUG-444: validate ALL fields before persisting any setting to DB (atomic validation).
+      const pending = [];
       if (body.adminStopped !== undefined) {
         if (typeof body.adminStopped !== "boolean") throw fail(422, "adminStopped должен быть логическим значением");
-        store.setSetting("adminStopped", body.adminStopped);
-        log?.(`github: admin ${user.id} ${body.adminStopped ? "остановил все триггеры" : "возобновил триггеры"}`);
+        pending.push({
+          key: "adminStopped",
+          value: body.adminStopped,
+          msg: `github: admin ${user.id} ${body.adminStopped ? "остановил все триггеры" : "возобновил триггеры"}`,
+        });
       }
       if (body.claudePerDay !== undefined) {
         if (!Number.isInteger(body.claudePerDay) || body.claudePerDay < 0 || body.claudePerDay > 500) {
           throw fail(422, "Суточный лимит Claude — целое число от 0 до 500");
         }
-        store.setSetting("claude_background_per_day", body.claudePerDay);
-        log?.(`github: admin ${user.id} задал суточный лимит Claude в фоне = ${body.claudePerDay}`);
+        pending.push({
+          key: "claude_background_per_day",
+          value: body.claudePerDay,
+          msg: `github: admin ${user.id} задал суточный лимит Claude в фоне = ${body.claudePerDay}`,
+        });
       }
       if (body.userPerDay !== undefined) {
         if (!Number.isInteger(body.userPerDay) || body.userPerDay < 1 || body.userPerDay > 500) {
           throw fail(422, "Лимит запусков пользователя в сутки — целое число от 1 до 500");
         }
-        store.setSetting("default_user_per_day", body.userPerDay);
-        log?.(`github: admin ${user.id} задал суточный лимит пользователя = ${body.userPerDay}`);
+        pending.push({
+          key: "default_user_per_day",
+          value: body.userPerDay,
+          msg: `github: admin ${user.id} задал суточный лимит пользователя = ${body.userPerDay}`,
+        });
       }
       if (body.defaultPerHour !== undefined) {
         if (!Number.isInteger(body.defaultPerHour) || body.defaultPerHour < 1 || body.defaultPerHour > 60) {
           throw fail(422, "Дефолтный лимит запусков в час — целое число от 1 до 60");
         }
-        store.setSetting("default_per_hour", body.defaultPerHour);
-        log?.(`github: admin ${user.id} задал дефолтный лимит в час = ${body.defaultPerHour}`);
+        pending.push({
+          key: "default_per_hour",
+          value: body.defaultPerHour,
+          msg: `github: admin ${user.id} задал дефолтный лимит в час = ${body.defaultPerHour}`,
+        });
       }
       if (body.defaultQueue !== undefined) {
         if (!Number.isInteger(body.defaultQueue) || body.defaultQueue < 1 || body.defaultQueue > 100) {
           throw fail(422, "Дефолтная длина очереди — целое число от 1 до 100");
         }
-        store.setSetting("default_queue", body.defaultQueue);
-        log?.(`github: admin ${user.id} задал дефолтную очередь = ${body.defaultQueue}`);
+        pending.push({
+          key: "default_queue",
+          value: body.defaultQueue,
+          msg: `github: admin ${user.id} задал дефолтную очередь = ${body.defaultQueue}`,
+        });
+      }
+      for (const item of pending) {
+        store.setSetting(item.key, item.value);
+        log?.(item.msg);
       }
       sendJson(res, 200, await adminBackgroundFace(store, deps.connections, deps.usesClaude));
     }, "admin"),

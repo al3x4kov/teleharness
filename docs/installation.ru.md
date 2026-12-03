@@ -56,10 +56,10 @@ git --version     # 2.20 или новее
 
 ## 2. Установка и сборка портала
 
-Клонируйте релизный тег (`v2.24.4`), поставьте dev-зависимости сборки, соберите фронтенд и создайте `.env`:
+Клонируйте релизный тег (`v2.24.8`), поставьте dev-зависимости сборки, соберите фронтенд и создайте `.env`:
 
 ```bash
-git clone --branch v2.24.4 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.24.8 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci
 TELEHARNESS_BUILD_PROD=1 npm run build
@@ -69,7 +69,7 @@ cp .env.example .env
 В Windows PowerShell:
 
 ```powershell
-git clone --branch v2.24.4 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.24.8 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci
 $env:TELEHARNESS_BUILD_PROD = "1"; npm run build
@@ -189,7 +189,7 @@ Ollama/LM Studio), субагентам `oh-my-opencode-slim` и скиллам.
 ### Демо-режим (без движков и ключей)
 
 ```bash
-git clone --branch v2.24.4 https://github.com/al3x4kov/teleharness.git && cd teleharness
+git clone --branch v2.24.8 https://github.com/al3x4kov/teleharness.git && cd teleharness
 docker compose up
 # → http://127.0.0.1:4180/teleharness/  (токен: demo-demo-demo-demo)
 ```
