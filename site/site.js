@@ -289,13 +289,36 @@
   var inspTitle = document.querySelector("[data-insp-title]");
   var inspDesc = document.querySelector("[data-insp-desc]");
 
+  var ALLOWED_INSP_SRCS = [
+    "assets/desktop-light-board.png",
+    "assets/desktop-light-review.png",
+    "assets/desktop-light-worktrees.png",
+    "assets/desktop-light-relay.png",
+    "assets/desktop-light-terminal.png",
+    "assets/desktop-light-telegram.png",
+    "assets/desktop-light-security.png",
+    "../assets/ru/desktop-light-board.png",
+    "../assets/ru/desktop-light-review.png",
+    "../assets/ru/desktop-light-worktrees.png",
+    "../assets/ru/desktop-light-relay.png",
+    "../assets/ru/desktop-light-terminal.png",
+    "../assets/ru/desktop-light-telegram.png",
+    "../assets/ru/desktop-light-security.png"
+  ];
+
+  function resolveInspectorSrc(raw) {
+    if (typeof raw !== "string") return "";
+    var idx = ALLOWED_INSP_SRCS.indexOf(raw);
+    return idx >= 0 ? ALLOWED_INSP_SRCS[idx] : "";
+  }
+
   function selectInspector(index) {
     var tab = inspTabs[index];
     if (!tab || !inspImg) return;
     inspTabs.forEach(function (t, i) {
       t.setAttribute("aria-selected", String(i === index));
     });
-    var nextSrc = tab.getAttribute("data-src");
+    var nextSrc = resolveInspectorSrc(tab.getAttribute("data-src"));
     var nextAlt = tab.getAttribute("data-alt") || "";
     var nextTitle = tab.getAttribute("data-title") || "";
     var nextDesc = tab.getAttribute("data-desc") || "";

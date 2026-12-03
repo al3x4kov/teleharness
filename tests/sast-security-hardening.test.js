@@ -14,6 +14,10 @@ import { buildUpstreamOptions } from "../lib/proxy.js";
 import { parseQuery } from "../src/lib/router.js";
 import { cleanForSpeech } from "../src/lib/voice-text.js";
 import { newId } from "../lib/review.js";
+import vm from "node:vm";
+import { discoverSkills } from "../lib/security/skill-mcp-firewall.js";
+import { inspectProjectDir } from "../lib/workspace-registry.js";
+import { DICTIONARIES, loadDict, registerDict, t as i18nT } from "../src/lib/i18n.js";
 
 test("github/secrets enforces 16-byte GCM auth tag and 12-byte IV", () => {
   const key = randomBytes(32);
@@ -200,4 +204,130 @@ test("ops/sandbox/linux/Dockerfile.sandbox pins base image by sha256 digest and 
   assert.match(df, /^FROM debian:bookworm-slim@sha256:[0-9a-f]{64}$/m);
   assert.match(df, /^HEALTHCHECK\s+/m);
   assert.match(df, /^USER 65534:65534$/m);
+});
+
+
+test("skill-mcp-firewall discoverSkills reads files via single descriptor without stat-then-read race (#108)", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "th-sast-fw-"));
+  try {
+    const skillDir = path.join(dir, "demo-skill");
+    mkdirSync(path.join(skillDir, "nested"), { recursive: true });
+    writeFileSync(path.join(skillDir, "SKILL.md"), "---\nname: Demo Skill\n---\n# Demo\n", "utf8");
+    writeFileSync(path.join(skillDir, "nested", "helper.txt"), "hello\n", "utf8");
+    writeFileSync(path.join(skillDir, "oversize.bin"), Buffer.alloc(2 * 1024 * 1024 + 16, 0x41));
+    if (process.platform !== "win32") {
+      symlinkSync(path.join(dir, "does-not-exist"), path.join(skillDir, "dangling.txt"));
+    }
+
+    const found = discoverSkills([{ source: "custom", dir }]);
+    assert.equal(found.length, 1);
+    const rels = found[0].files.map((f) => f.relPath);
+    assert.deepEqual(rels, ["nested/helper.txt", "SKILL.md"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+
+  const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const fwSrc = readFileSync(path.join(repoRoot, "lib/security/skill-mcp-firewall.js"), "utf8");
+  assert.match(fwSrc, /fs\.openSync\(full,\s*fs\.constants\.O_RDONLY\)/);
+  assert.match(fwSrc, /fs\.fstatSync\(fd\)/);
+  assert.match(fwSrc, /fs\.readFileSync\(fd\)/);
+  assert.doesNotMatch(fwSrc, /fs\.statSync\(full\)/);
+});
+
+test("workspace-registry inspectProjectDir opens .git via O_NOFOLLOW handle without TOCTOU (#109)", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "th-sast-ws-"));
+  try {
+    // 1. Standard .git directory
+    const repo = path.join(dir, "main-repo");
+    mkdirSync(path.join(repo, ".git", "worktrees", "wt1"), { recursive: true });
+    writeFileSync(path.join(repo, ".git", "HEAD"), "ref: refs/heads/main\n", "utf8");
+    writeFileSync(path.join(repo, ".git", "worktrees", "wt1", "HEAD"), "ref: refs/heads/feat/secure\n", "utf8");
+
+    const mainMeta = await inspectProjectDir(repo);
+    assert.equal(mainMeta.isGit, true);
+    assert.equal(mainMeta.isWorktree, false);
+    assert.equal(mainMeta.branch, "main");
+
+    // 2. Worktree .git file
+    const wt = path.join(dir, "wt-repo");
+    mkdirSync(wt, { recursive: true });
+    writeFileSync(path.join(wt, ".git"), `gitdir: ${path.join(repo, ".git", "worktrees", "wt1")}\n`, "utf8");
+
+    const wtMeta = await inspectProjectDir(wt);
+    assert.equal(wtMeta.isGit, true);
+    assert.equal(wtMeta.isWorktree, true);
+    assert.equal(wtMeta.branch, "feat/secure");
+
+    // 3. Symlink .git rejected on POSIX via O_NOFOLLOW
+    if (process.platform !== "win32") {
+      const symRepo = path.join(dir, "sym-repo");
+      mkdirSync(symRepo, { recursive: true });
+      symlinkSync(path.join(repo, ".git"), path.join(symRepo, ".git"));
+      const symMeta = await inspectProjectDir(symRepo);
+      assert.equal(symMeta.isGit, false);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("i18n and TurnPreloader use Map caches immune to remote property injection (#110-#113)", async () => {
+  registerDict("__proto__", { polluted: "yes" });
+  registerDict("constructor", { polluted: "yes" });
+  assert.equal(({}).polluted, undefined);
+  assert.equal("__proto__" in DICTIONARIES, false);
+  assert.equal("constructor" in DICTIONARIES, false);
+  assert.ok(DICTIONARIES.en && DICTIONARIES.ru);
+  await assert.rejects(() => loadDict("__proto__"), /unsupported language/);
+  assert.equal(i18nT("toString"), "toString");
+  assert.equal(i18nT("constructor"), "constructor");
+
+  const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const i18nSrc = readFileSync(path.join(repoRoot, "src/lib/i18n.js"), "utf8");
+  assert.match(i18nSrc, /const DICTS = new Map\(/);
+  assert.match(i18nSrc, /const pluralRules = new Map\(\)/);
+  assert.doesNotMatch(i18nSrc, /DICTS\[id\]\s*=/);
+  assert.doesNotMatch(i18nSrc, /pluralRules\[id\]/);
+
+  const preloaderSrc = readFileSync(path.join(repoRoot, "src/components/chat/TurnPreloader.jsx"), "utf8");
+  assert.match(preloaderSrc, /const variantCache = new Map\(\)/);
+  assert.doesNotMatch(preloaderSrc, /variantCache\[/);
+});
+
+test("site/site.js inspector only assigns allowlisted static asset paths to img.src (#114)", () => {
+  const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const siteJs = readFileSync(path.join(repoRoot, "site/site.js"), "utf8");
+  const enHtml = readFileSync(path.join(repoRoot, "site/index.html"), "utf8");
+  const ruHtml = readFileSync(path.join(repoRoot, "site/ru/index.html"), "utf8");
+
+  const htmlSrcs = [];
+  for (const html of [enHtml, ruHtml]) {
+    for (const m of html.matchAll(/data-src="([^"]+)"/g)) {
+      htmlSrcs.push(m[1]);
+    }
+  }
+  assert.ok(htmlSrcs.length >= 14, `expected at least 14 data-src attributes, got ${htmlSrcs.length}`);
+
+  // Extract ALLOWED_INSP_SRCS and resolveInspectorSrc from site/site.js and test them directly
+  const m = siteJs.match(/(var ALLOWED_INSP_SRCS = \[[\s\S]*?\];[\s\S]*?function resolveInspectorSrc\(raw\)[\s\S]*?\})/);
+  assert.ok(m, "site/site.js must define ALLOWED_INSP_SRCS and resolveInspectorSrc");
+  const sandbox = {};
+  vm.runInNewContext(m[1] + "\nthis.resolve = resolveInspectorSrc;", sandbox);
+
+  for (const s of htmlSrcs) {
+    assert.equal(sandbox.resolve(s), s, `HTML data-src must be allowlisted: ${s}`);
+  }
+  for (const bad of [
+    "javascript:alert(1)",
+    "data:image/svg+xml,<svg onload=alert(1)>",
+    "https://evil.example/x.png",
+    "//evil.example/x.png",
+    "../../etc/passwd",
+    "assets/../../evil.png",
+    "",
+    null,
+  ]) {
+    assert.equal(sandbox.resolve(bad), "", `malicious data-src must be rejected: ${bad}`);
+  }
 });

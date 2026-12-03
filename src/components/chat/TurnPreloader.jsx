@@ -26,12 +26,19 @@ const captioned = (svg) => {
   const cap = t("preloader.caption");
   return cap === ru ? svg : svg.replace(`>${ru}</text>`, `>${cap.replace(/[<&]/g, "")}</text>`);
 };
-const variantCache = {};
-const variants = () =>
-  (variantCache[lang.value] ??= [lightSvg, darkSvg].map((raw, i) => {
-    const svg = captioned(raw);
-    return { theme: i === 0 ? "light" : "dark", anim: dataUrl(svg), still: dataUrl(stillSvg(svg)) };
-  }));
+const variantCache = new Map();
+const variants = () => {
+  const key = lang.value;
+  let cached = variantCache.get(key);
+  if (!cached) {
+    cached = [lightSvg, darkSvg].map((raw, i) => {
+      const svg = captioned(raw);
+      return { theme: i === 0 ? "light" : "dark", anim: dataUrl(svg), still: dataUrl(stillSvg(svg)) };
+    });
+    variantCache.set(key, cached);
+  }
+  return cached;
+};
 
 // FEAT-01.77 / TASK-01.79 (кадр 4 макета subagents.html): при подписи
 // вместо рисунка — вращающийся знак-звёздочка (i-star из макета, 30 px,

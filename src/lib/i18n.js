@@ -15,7 +15,7 @@ import ru from "./i18n/ru.js";
 export { DEFAULT_LANG, LANGS, LANG_IDS, LANG_MAP, isLang, langMeta };
 export const LANG_KEY = "teleharness.lang";
 
-const DICTS = { en, ru };
+const DICTS = new Map([["en", en], ["ru", ru]]);
 const inflight = new Map();
 
 // Pure detection (exported for tests): pinned > stored > headless("ru") > strict DEFAULT_LANG ("en").
@@ -51,7 +51,7 @@ function initialLang() {
     stored: readStoredLang(),
     headless: isHeadless(),
   });
-  return DICTS[detected] ? detected : (isHeadless() ? "ru" : DEFAULT_LANG);
+  return DICTS.has(detected) ? detected : (isHeadless() ? "ru" : DEFAULT_LANG);
 }
 
 export const lang = signal(initialLang());
@@ -75,7 +75,7 @@ syncDocument(lang.value);
 
 export function registerDict(id, dict) {
   if (!isLang(id) || !dict || typeof dict !== "object") return;
-  DICTS[id] = dict;
+  DICTS.set(id, dict);
   dictTick.value += 1;
 }
 
@@ -85,14 +85,14 @@ function localeUrl(id) {
 
 export async function loadDict(id) {
   if (!isLang(id)) throw new Error(`unsupported language: ${id}`);
-  if (DICTS[id]) return DICTS[id];
+  if (DICTS.has(id)) return DICTS.get(id);
   if (inflight.has(id)) return inflight.get(id);
 
   const p = (async () => {
     if (typeof globalThis.__TELEHARNESS_LOAD_DICT__ === "function") {
       const d = await globalThis.__TELEHARNESS_LOAD_DICT__(id);
       if (d && typeof d === "object") {
-        DICTS[id] = d;
+        DICTS.set(id, d);
         dictTick.value += 1;
         return d;
       }
@@ -104,7 +104,7 @@ export async function loadDict(id) {
     if (!res.ok) throw new Error(`HTTP ${res.status} loading locale ${id}`);
     const data = await res.json();
     if (!data || typeof data !== "object") throw new Error(`invalid locale payload for ${id}`);
-    DICTS[id] = data;
+    DICTS.set(id, data);
     dictTick.value += 1;
     return data;
   })();
@@ -139,7 +139,7 @@ async function pushLangToServer(id) {
 export async function setLang(id, { sync = true, persist = true } = {}) {
   if (!isLang(id)) return false;
   langError.value = null;
-  if (!DICTS[id]) {
+  if (!DICTS.has(id)) {
     langLoading.value = id;
     try {
       await loadDict(id);
@@ -169,7 +169,7 @@ export async function initLang() {
     stored: readStoredLang(),
     headless: isHeadless(),
   });
-  if (DICTS[wanted]) {
+  if (DICTS.has(wanted)) {
     lang.value = wanted;
     syncDocument(wanted);
     return wanted;
@@ -205,14 +205,19 @@ export function dir(id = lang.value) {
   return langMeta(id).dir;
 }
 
-const pluralRules = {};
+const pluralRules = new Map();
 function pluralCategory(id, n) {
-  const pr = (pluralRules[id] ??= new Intl.PluralRules(langMeta(id).bcp47));
+  let pr = pluralRules.get(id);
+  if (!pr) {
+    pr = new Intl.PluralRules(langMeta(id).bcp47);
+    pluralRules.set(id, pr);
+  }
   return pr.select(Number(n) || 0);
 }
 
 function lookup(id, key) {
-  return DICTS[id]?.[key];
+  const dict = DICTS.get(id);
+  return dict && Object.prototype.hasOwnProperty.call(dict, key) ? dict[key] : undefined;
 }
 
 export function t(key, params) {
@@ -251,4 +256,20 @@ export function L(enText, ruText) {
   return lang.value === "ru" ? ruText : enText;
 }
 
-export const DICTIONARIES = DICTS;
+export const DICTIONARIES = new Proxy(Object.create(null), {
+  get(_target, prop) {
+    return typeof prop === "string" ? DICTS.get(prop) : undefined;
+  },
+  has(_target, prop) {
+    return typeof prop === "string" && DICTS.has(prop);
+  },
+  ownKeys() {
+    return [...DICTS.keys()];
+  },
+  getOwnPropertyDescriptor(_target, prop) {
+    if (typeof prop === "string" && DICTS.has(prop)) {
+      return { configurable: true, enumerable: true, value: DICTS.get(prop), writable: false };
+    }
+    return undefined;
+  },
+});

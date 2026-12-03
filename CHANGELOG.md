@@ -6,6 +6,15 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.24.4] — 2026-12-03
+
+Security hardening resolving all 7 open CodeQL alerts across filesystem access, i18n/preloader caches, and landing-page inspector asset selection.
+
+### Security
+- **Eliminated TOCTOU filesystem races (`lib/security/skill-mcp-firewall.js`, `lib/workspace-registry.js`).** Replaced path-based `stat`-then-`readFile` sequences with single-descriptor reads (`fs.openSync` + `fs.fstatSync` + `fs.readFileSync(fd)` in skill discovery, and `fsp.open(..., O_RDONLY | O_NOFOLLOW)` + `fh.stat()` + `fh.readFile()` in Git worktree metadata inspection).
+- **Eliminated remote property injection in i18n and preloader caches (`src/lib/i18n.js`, `src/components/chat/TurnPreloader.jsx`).** Migrated `DICTS`, `pluralRules`, and `variantCache` from plain objects to `Map` (with a read-only `Proxy` for `DICTIONARIES` and own-property dictionary lookup).
+- **Hardened landing-page subsystem inspector against DOM XSS (`site/site.js`).** Restricted `inspImg.src` assignments to a static allowlist of verified screenshot asset paths via `resolveInspectorSrc`.
+
 ## [2.24.3] — 2026-12-02
 
 English default UI language across all fresh sessions and demos, plus cleaner mobile PWA file sharing without duplicate filename text.
