@@ -18,7 +18,7 @@ import { DefinitionStore } from "../lib/temporal/definitions.js";
 import { dirAllowed } from "../lib/auth.js";
 import { dirProblem, isUnderAny } from "../lib/paths.js";
 
-const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "th-ws-reg-"));
+const tmpRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "th-ws-reg-")));
 after(() => fs.rmSync(tmpRoot, { recursive: true, force: true }));
 
 function mkDir(...parts) {

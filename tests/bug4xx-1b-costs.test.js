@@ -4,7 +4,7 @@
 // Run: node --test tests/bug4xx-1b-costs.test.js
 import { test, before, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, symlinkSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, realpathSync, symlinkSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { CostLedger } from "../lib/cost/ledger.js";
@@ -102,7 +102,8 @@ test("BUG-409: project filter matches turns recorded under symlinked path across
 
     const period = resolvePeriod({}, ledger.tz(), T0);
     const full = rep.summary({ period });
-    const projEntry = full.byProject.find((p) => p.project === realProj);
+    const canonProj = realpathSync(realProj);
+    const projEntry = full.byProject.find((p) => p.project === canonProj);
     assert.ok(projEntry, "unfiltered byProject merges symlink into canonical dir");
     assert.equal(projEntry.turns, 2);
 

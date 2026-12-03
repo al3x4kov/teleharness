@@ -12,6 +12,7 @@ import {
   toggleTaskCheckbox,
 } from "../lib/openspec.js";
 import { listBeads } from "../lib/beads.js";
+import { isUnderAny } from "../lib/paths.js";
 import { canonicalDir, disambiguateProjects, normDirKey } from "../lib/workspace-registry.js";
 
 const OVERVIEW_CACHE_TTL_MS = 5000;
@@ -163,12 +164,26 @@ export function specsRoutes(deps) {
             }
           });
 
+          const rawUserRoots =
+            !admin && Array.isArray(user?.directories)
+              ? user.directories.filter((d) => typeof d === "string" && d.trim())
+              : [];
+          const realUserRoots = await Promise.all(
+            rawUserRoots.map((r) => fsp.realpath(r).catch(() => path.resolve(r))),
+          );
+
           const seen = new Set();
           const dirs = [];
           for (const entry of resolvedList) {
             if (!entry) continue;
             const { raw, canon } = entry;
-            if (!dirAllowed(user, canon) || (!admin && !dirAllowed(user, raw))) continue;
+            if (admin) {
+              if (!dirAllowed(user, canon)) continue;
+            } else {
+              if (!dirAllowed(user, raw)) continue;
+              const canonOk = dirAllowed(user, canon) || (realUserRoots.length > 0 && isUnderAny(canon, realUserRoots));
+              if (!canonOk) continue;
+            }
             const norm = normDirKey(canon);
             if (seen.has(norm)) continue;
             seen.add(norm);
