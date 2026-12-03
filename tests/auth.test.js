@@ -221,6 +221,7 @@ const srv = await spawnPortal({
     TELEHARNESS_LOG_DIR: path.join(TMP, "logs"),
     TELEHARNESS_ACCESS_LOG: "1", // TASK-12.20 test reads the access log
     TELEHARNESS_FILE_ROOTS: TMP,
+    TELEHARNESS_LEGACY_COOKIE_UNTIL: "2099-12-31", // ADR-009 migration test stays deterministic after default 2026-12-02 sunset
   },
 });
 // Same teardown contract as claude-server.test.js: kill the portal FIRST,
