@@ -6,6 +6,17 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.24.9] — 2026-12-04
+
+Security hardening and cross-platform CI/macOS/Windows compatibility fixes.
+
+### Security
+- **Eliminate CodeQL TOCTOU alerts (`lib/openspec.js`, `lib/temporal/verify-step.js`).** Replaced `stat`/`lstat` followed by `readFile`/`open` with descriptor-based `open(..., O_RDONLY | O_NOFOLLOW)` + `fh.stat()` / `fh.readFile()` in `.git` worktree detection and untracked diff formatting to eliminate symlink/file-system race conditions (#115, #116).
+
+### Fixed
+- **macOS symlinked tenant roots in Workspace & Specs authorization (`lib/workspace-registry.js`, `routes/specs.js`).** Canonicalized tenant root directories via `realpath` alongside lexical roots so macOS `/var -> /private/var` symlinked roots pass workspace and specs authorization checks consistently.
+- **Windows CI & path handling compatibility (`routes/files.js`, `lib/host.js`, `tests/bug4xx-*.test.js`, `tests/github-dispatch.test.js`).** Walked parent path segments on `ENOENT` in file existence checks to detect non-directory ancestors reliably on Windows, accepted optional `v` prefix in `parseClaudeVersion`, and updated cross-platform test fixtures.
+
 ## [2.24.8] — 2026-12-03
 
 Major portal performance overhaul (~89% smaller initial JS bundle, ~8.4× smaller heavy chat history payloads, fast SWR HomeView) plus 100 reliability, localization, accessibility, and RTL fixes across server, hub, Temporal, GitHub, Review, Workspaces, and UI (`v2.24.5`–`v2.24.8`).
