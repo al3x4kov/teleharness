@@ -409,6 +409,7 @@ test("Security CI (SAST, OSS, Gitleaks, Dependabot), SHA-pinned workflows, and D
   assert.ok(dockerfile.includes("--allow-scripts=@anthropic-ai/claude-code"), "full stage must allow claude-code postinstall under npm>=11");
   assert.ok(dep.includes("groups:"), "dependabot.yml must group updates to avoid flooding Actions");
   assert.ok(dep.includes('dependency-name: "node"') && dep.includes("version-update:semver-major"), "dependabot.yml must ignore major Node jumps (stay on LTS)");
+  assert.ok(dep.includes('dependency-name: "python"') && dep.includes("version-update:semver-minor"), "dependabot.yml must ignore minor/major Python jumps (stay on 3.12)");
   assert.ok(dep.includes('dependency-name: "nexus-rpc"'), "dependabot.yml must ignore nexus-rpc pinned by temporalio");
 
   for (const rel of ["README.md", "README.ru.md"]) {

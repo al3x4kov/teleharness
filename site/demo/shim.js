@@ -17,7 +17,7 @@ if (typeof globalThis.Buffer === "undefined") {
 }
 
 const DEMO_VERSION =
-  typeof __TELEHARNESS_DEMO_VERSION__ === "string" ? __TELEHARNESS_DEMO_VERSION__ : "2.24.9";
+  typeof __TELEHARNESS_DEMO_VERSION__ === "string" ? __TELEHARNESS_DEMO_VERSION__ : "2.24.10";
 
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 

@@ -32,6 +32,9 @@ updates:
       # Stay on Node 22 LTS (avoid unrequested jumps to Node 26+)
       - dependency-name: "node"
         update-types: ["version-update:semver-major"]
+      # Stay on Python 3.12 (matches temporal-worker contract & docs; digest/patch updates still allowed)
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     groups:
       docker-all:
         patterns:

@@ -6,6 +6,17 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.24.10] — 2026-12-06
+
+Routine dependency and CI maintenance updates.
+
+### Security
+- **Update `dompurify` to `3.5.1` (`package-lock.json`, PR #19).** Applied DOMPurify 3.5.1 hardening fixes (including `IN_PLACE` + `<selectedcontent>` sanitization edge cases) alongside `marked` `18.3.0` → `18.4.0`.
+
+### Changed
+- **Update `actions/setup-node` to `v7.2.0` (`.github/workflows/{ci,pages,publish-npm,security}.yml`, PR #20).** Bumped SHA-pinned `actions/setup-node` across all GitHub Actions workflows.
+- **Pin Python 3.12 minor series in Dependabot (`.github/dependabot.yml`, `tests/public-onboarding.test.js`).** Ignored `semver-minor` and `semver-major` bumps for Docker `python` images (analogous to Node 22 LTS) so `temporal-worker` stays on `python:3.12-slim-trixie` while continuing to receive security digest/patch updates.
+
 ## [2.24.9] — 2026-12-04
 
 Security hardening and cross-platform CI/macOS/Windows compatibility fixes.
