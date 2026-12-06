@@ -330,3 +330,19 @@ test("site/site.js inspector only assigns allowlisted static asset paths to img.
     assert.equal(sandbox.resolve(bad), "", `malicious data-src must be rejected: ${bad}`);
   }
 });
+
+test("acp-registry acpContextLimit avoids mixed anchored/unanchored regex alternations (#117)", async () => {
+  const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const src = readFileSync(path.join(repoRoot, "lib/acp-registry.js"), "utf8");
+  assert.doesNotMatch(src, /\/\^gemini\\b\|/);
+  assert.doesNotMatch(src, /\/\^\(gpt-5\|o3\|o4\)\|/);
+
+  const { acpContextLimit } = await import("../lib/acp-registry.js");
+  assert.equal(acpContextLimit("custom", { modelId: "gemini" }), 1_000_000);
+  assert.equal(acpContextLimit("custom", { modelId: "google/gemini-2.5-pro" }), 1_000_000);
+  assert.equal(acpContextLimit("custom", { modelId: "antigravity-preview" }), 1_000_000);
+  assert.equal(acpContextLimit("custom", { modelId: "gpt-5.2" }), 258_000);
+  assert.equal(acpContextLimit("custom", { modelId: "openai/codex-mini" }), 258_000);
+  assert.equal(acpContextLimit("custom", { modelId: "claude-sonnet-4-6" }), 200_000);
+});
+
