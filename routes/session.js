@@ -16,6 +16,8 @@ export function sessionRoutes(h) {
     { method: "*", path: /^\/teleharness\/api\/session\/([^/]+)\/(message|prompt|abort)$/, scope: "user", handler: h.action },
     // Current turn plan from hub memory (desktop right panel) — before catch-all PATCH/DELETE /session/:id.
     { method: "GET", path: /^\/teleharness\/api\/session\/([^/]+)\/plan$/, scope: "user", handler: h.plan },
+    // Token Efficiency: кросс-движковая компакция / handoff контекста чата.
+    ...(h.compact ? [{ method: "POST", path: /^\/teleharness\/api\/session\/([^/]+)\/compact$/, scope: "user", handler: h.compact }] : []),
     // FEAT-01.57/01.58: GET revert?messageID= (what rolls back), POST revert
     // {messageID}, POST unrevert — the prompt's scope and engine rules inside.
     { method: ["GET", "POST"], path: /^\/teleharness\/api\/session\/([^/]+)\/(revert|unrevert)$/, scope: "user", handler: h.revert },

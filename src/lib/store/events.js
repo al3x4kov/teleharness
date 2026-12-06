@@ -243,6 +243,20 @@ function reduce(evt) {
       setNotice(p.text, 10_000);
       return;
     }
+    case "teleharness.compacted": {
+      // BUG-503: немедленный сброс contextUsed/compacted в списке сессий после in-place сжатия.
+      const id = p.sessionID;
+      if (typeof id !== "string" || !id || p.mode !== "compact") return;
+      const est = Number.isFinite(Number(p.estTokens)) && Number(p.estTokens) >= 0 ? Number(p.estTokens) : 0;
+      const win = Number.isFinite(Number(p.contextWindow)) && Number(p.contextWindow) > 0 ? Number(p.contextWindow) : 0;
+      if (sessions.value.some((s) => s.id === id)) {
+        sessions.value = sessions.value.map((s) =>
+          s.id === id ? { ...s, contextUsed: est, compacted: true, ...(win > 0 ? { contextWindow: win } : {}) } : s,
+        );
+      }
+      patchActive(id, (act) => (act.turnError || act.incomplete ? { ...act, turnError: null, incomplete: null } : act));
+      return;
+    }
     case "session.deleted": {
       const id = p.sessionID ?? p.info?.id;
       if (id) forgetPlan(id);

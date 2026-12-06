@@ -16,10 +16,11 @@ export function RunCost({ workflowId, steps = [] }) {
   }, [workflowId, tick]);
   if (!data || data.turns === 0) return null;
   const name = (id) => steps.find((s) => s.id === id)?.name ?? id;
+  const allNoData = data.turns > 0 && (data.noData ?? 0) >= data.turns;
   return (
     <section class="t-card" aria-labelledby="t-cost-h" data-req="FEAT-20.6">
       <h2 id="t-cost-h">{t("costs.run.title")}</h2>
-      <p class="cost-big">{fmtCost(data.totalMicro, { approx: true })}</p>
+      <p class="cost-big">{fmtCost(allNoData ? null : data.totalMicro, { approx: true })}</p>
       <p class="cost-muted cost-small">{t("costs.run.meta", { turns: turnsWord(data.turns) })}{data.retries ? ` · ${t("costs.retries", { count: data.retries })}` : ""}{data.noData ? t("costs.chat.noDataCount", { n: data.noData }) : ""}</p>
       <ul class="cost-rows">
         {data.steps.map((s) => (

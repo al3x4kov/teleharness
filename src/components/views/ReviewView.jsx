@@ -11,9 +11,9 @@ import "../views.css";
 import "../board.css";
 import "../review.css";
 import {
-  MODE_REASON, STATUS, STATUS_LETTER, anchorRow, commentLabel, commentsWord, engineTitle, filesWord, hhmm, hunksOfPatch, lineRows,
+  MODE_REASON, STATUS, STATUS_LETTER, anchorRow, cancelVerifyJob, commentLabel, commentsWord, dismissVerifyJob, engineTitle, filesWord, getVerifyJob, hhmm, hunksOfPatch, lineRows,
   localDrafts, newCommentId, newKey, plural, reviewApi, reviewTick, saveLocalDraft, selectLines, selectionComment,
-  selectionLabel, shortModel, turnsWord, verifyBadgeOf,
+  selectionLabel, shortModel, startVerifyJob, turnsWord, verifyBadgeOf, verifyJobsTick,
 } from "../../lib/review-client.js";
 import { giveReviewSelection } from "../../lib/git-client.js";
 import { me, setNotice } from "../../lib/store.js";
@@ -31,14 +31,16 @@ function splitPath(p) {
 
 export function Sheet({ title, children, onClose, labelId = "rv-sheet-title", wide = false }) {
   const ref = useRef(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useModalFocus(ref, { inertShell: true });
   useEffect(() => {
-    const k = (e) => e.key === "Escape" && onClose?.();
+    const k = (e) => e.key === "Escape" && closeRef.current?.();
     document.addEventListener("keydown", k);
     return () => document.removeEventListener("keydown", k);
   }, []);
   return createPortal(
-    <div class="rv-scrim" onClick={(e) => e.target === e.currentTarget && onClose?.()}>
+    <div class="rv-scrim" onClick={(e) => e.target === e.currentTarget && closeRef.current?.()}>
       <div class={"rv-sheet" + (wide ? " is-wide" : "")} role="dialog" aria-modal="true" aria-labelledby={labelId} ref={ref}>
         <h2 id={labelId}>{title}</h2>
         {children}
@@ -215,6 +217,10 @@ export default function ReviewView({ id }) {
   const [wide, setWide] = useState(() => typeof matchMedia !== "undefined" && matchMedia("(min-width: 768px)").matches);
   const saveTimer = useRef(0);
   const tick = reviewTick.value;
+  void verifyJobsTick.value;
+  const localVerifyJob = getVerifyJob(id);
+  const [serverBannerDismissed, setServerBannerDismissed] = useState(false);
+  const [verifyElapsed, setVerifyElapsed] = useState(0);
 
   async function load({ quiet = false } = {}) {
     try {
@@ -243,7 +249,7 @@ export default function ReviewView({ id }) {
       else if (!quiet) setErr(e.message);
     }
   }
-  useEffect(() => { load(); }, [id]);
+  useEffect(() => { setServerBannerDismissed(false); load(); }, [id]);
   useEffect(() => { if (tick) load({ quiet: true }); }, [tick]);
   useEffect(() => {
     if (typeof matchMedia === "undefined") return;
@@ -252,6 +258,35 @@ export default function ReviewView({ id }) {
     m.addEventListener?.("change", f);
     return () => m.removeEventListener?.("change", f);
   }, []);
+
+  const verifyRunning = localVerifyJob?.state === "running"
+    ? localVerifyJob
+    : (d?.verifying ? { state: "running", ...d.verifying, dismissed: serverBannerDismissed, remote: true } : null);
+
+  useEffect(() => {
+    if (!d?.verifying) setServerBannerDismissed(false);
+  }, [Boolean(d?.verifying)]);
+
+  useEffect(() => {
+    if (!verifyRunning) { setVerifyElapsed(0); return; }
+    const upd = () => setVerifyElapsed(Math.max(0, Math.floor((Date.now() - (verifyRunning.startedAt ?? Date.now())) / 1000)));
+    upd();
+    const iv = setInterval(upd, 1000);
+    return () => clearInterval(iv);
+  }, [verifyRunning?.startedAt, Boolean(verifyRunning)]);
+
+  useEffect(() => {
+    if (!verifyRunning?.remote) return;
+    const iv = setInterval(() => { load({ quiet: true }); }, 2500);
+    return () => clearInterval(iv);
+  }, [verifyRunning?.remote, id]);
+
+  useEffect(() => {
+    if (localVerifyJob?.state !== "done") return;
+    const b = verifyBadgeOf(localVerifyJob.result?.verification, d?.revision ?? null);
+    flash(b ? t("review.verify.doneWith", { icon: b.icon, word: b.word }) : t("review.verify.done"));
+    dismissVerifyJob(id);
+  }, [localVerifyJob?.state, localVerifyJob?.result, id]);
 
   const files = d?.fileList ?? [];
   const shown = since && d?.sinceFiles ? files.filter((f) => d.sinceFiles.includes(f.path)) : files;
@@ -491,6 +526,22 @@ export default function ReviewView({ id }) {
     }
   }
 
+  async function handleCancelVerify() {
+    await cancelVerifyJob(id);
+    setServerBannerDismissed(false);
+    flash(t("review.verify.cancelled"));
+    load({ quiet: true });
+  }
+  function handleDismissVerifyStatus() {
+    if (localVerifyJob) dismissVerifyJob(id);
+    else setServerBannerDismissed(true);
+  }
+  function handleStartVerify(payload) {
+    setSheet(null);
+    setServerBannerDismissed(false);
+    startVerifyJob(id, payload);
+  }
+
   const chipStatus = d.state === "accepted" || d.state === "dismissed" ? d.state : d.status;
   const list = (
     <section class="rv-files" aria-label={t("review.filesAria")}>
@@ -500,8 +551,21 @@ export default function ReviewView({ id }) {
         <span>{t("review.viewed", { viewed, total: files.length })}</span>
         <span>{commentsWord(drafts.length)}</span>
         {!closed && (
-          <button type="button" class="bd-btn rv-verify-btn" data-action="open-verify" disabled={busyAct} onClick={() => setSheet({ kind: "verify" })}>
-            🛡 {d.latestVerification ? t("review.verify.btnAgain") : t("review.verify.btn")}
+          <button
+            type="button"
+            class="bd-btn rv-verify-btn"
+            data-action="open-verify"
+            disabled={busyAct || Boolean(verifyRunning && !verifyRunning.dismissed)}
+            onClick={() => {
+              if (verifyRunning?.dismissed) {
+                if (localVerifyJob) startVerifyJob(id, localVerifyJob.payload);
+                else setServerBannerDismissed(false);
+              } else {
+                setSheet({ kind: "verify" });
+              }
+            }}
+          >
+            🛡 {verifyRunning ? t("review.verify.running") : d.latestVerification ? t("review.verify.btnAgain") : t("review.verify.btn")}
           </button>
         )}
       </div>
@@ -580,6 +644,40 @@ export default function ReviewView({ id }) {
       {!closed && d.status === "chat-deleted" && <div class="bd-banner" role="status"><b>{t("review.chatDeletedTitle")}</b>{t("review.chatDeletedDesc")}<button type="button" class="bd-btn" onClick={() => setSheet({ kind: "dismiss" })}>{t("review.chatDeletedDismiss")}</button></div>}
       {!closed && d.busy && <div class="bd-banner" role="status"><b>{t("review.banner.busyTitle")}</b> — {t("review.banner.busyHint")}</div>}
       {!closed && d.status === "returned" && !d.busy && <div class="bd-banner" role="status">{t("review.banner.returned")}</div>}
+      {!closed && verifyRunning && !verifyRunning.dismissed && (
+        <div class="bd-banner rv-verify-banner" role="status" data-req="BUG-398" data-testid="review-verify-status">
+          <span class="rv-verify-banner-text">
+            <b>{t("review.verify.runningBanner")}</b>
+            {verifyRunning.engine ? ` · ${engineTitle(verifyRunning.engine)}${verifyRunning.model ? " · " + shortModel(verifyRunning.model) : ""}` : ""}
+            {verifyElapsed > 0 ? ` (${verifyElapsed}s)` : ""}
+          </span>
+          <span class="rv-verify-banner-actions">
+            <button type="button" class="bd-btn is-danger" data-action="cancel-verify" onClick={handleCancelVerify}>
+              {t("review.verify.cancelRunning")}
+            </button>
+            <button type="button" class="bd-btn rv-verify-dismiss" data-action="dismiss-verify-status" aria-label={t("review.verify.dismissStatus")} onClick={handleDismissVerifyStatus}>
+              ×
+            </button>
+          </span>
+        </div>
+      )}
+      {!closed && !verifyRunning && localVerifyJob?.state === "error" && (
+        <div class="bd-banner rv-verify-banner is-error" role="alert" data-req="BUG-398" data-testid="review-verify-error">
+          <span class="rv-verify-banner-text">
+            <b>{t("review.verify.errorBanner")}</b> — {localVerifyJob.error}
+          </span>
+          <span class="rv-verify-banner-actions">
+            {localVerifyJob.payload && (
+              <button type="button" class="bd-btn bd-primary" data-action="retry-verify" onClick={() => startVerifyJob(id, localVerifyJob.payload)}>
+                {t("review.verify.retry")}
+              </button>
+            )}
+            <button type="button" class="bd-btn rv-verify-dismiss" data-action="dismiss-verify-status" aria-label={t("review.verify.dismissStatus")} onClick={() => dismissVerifyJob(id)}>
+              ×
+            </button>
+          </span>
+        </div>
+      )}
       {!closed && d.stale && (
         <div class="bd-banner" role="status" data-req="FEAT-20.1 кр. 9">
           <b>{t("review.banner.staleTitle")}</b> {t("review.banner.staleHint", { files: filesWord(d.stale.files), rev: d.revision })}
@@ -651,12 +749,7 @@ export default function ReviewView({ id }) {
         <VerifySheet
           item={d}
           onClose={() => setSheet(null)}
-          onVerified={(res) => {
-            setSheet(null);
-            const b = verifyBadgeOf(res?.verification, d.revision);
-            flash(b ? t("review.verify.doneWith", { icon: b.icon, word: b.word }) : t("review.verify.done"));
-            load();
-          }}
+          onStart={handleStartVerify}
         />
       )}
     </div>
@@ -798,16 +891,15 @@ function VerificationCard({ v, item, closed, busy, fileSet, onOpenFile, onRerun,
   );
 }
 
-// FEAT-22.1: лист запуска независимой кросс-модельной верификации.
-function VerifySheet({ item, onClose, onVerified }) {
+// FEAT-22.1 / BUG-398: лист выбора параметров независимой кросс-модельной верификации.
+// После «Запустить проверку» лист сразу закрывается; прогресс, отмена и ошибки — в неблокирующем баннере.
+function VerifySheet({ item, onClose, onStart }) {
   const [opts, setOpts] = useState(null);
   const [loadErr, setLoadErr] = useState(null);
   const [engine, setEngine] = useState("");
   const [model, setModel] = useState("");
   const [change, setChange] = useState("");
   const [criteria, setCriteria] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [runErr, setRunErr] = useState(null);
 
   useEffect(() => {
     let alive = true;
@@ -832,29 +924,20 @@ function VerifySheet({ item, onClose, onVerified }) {
   const chosen = engList.find((e) => e.id === engine) ?? null;
   const changes = opts?.openspecChanges ?? [];
 
-  async function run() {
+  function run() {
     if (!engine) return;
-    setBusy(true);
-    setRunErr(null);
-    try {
-      const res = await reviewApi.verify(item.id, {
-        engine,
-        ...(model ? { model } : {}),
-        ...(change ? { openspecChange: change } : {}),
-        ...(criteria.trim() ? { criteria: criteria.trim() } : {}),
-        revision: item.revision,
-        lang: lang.value === "ru" ? "ru" : "en",
-      });
-      onVerified(res);
-    } catch (e) {
-      setRunErr(!e.status ? t("review.verify.offline") : (e.body?.error || e.message));
-    } finally {
-      setBusy(false);
-    }
+    onStart({
+      engine,
+      ...(model ? { model } : {}),
+      ...(change ? { openspecChange: change } : {}),
+      ...(criteria.trim() ? { criteria: criteria.trim() } : {}),
+      revision: item.revision,
+      lang: lang.value,
+    });
   }
 
   return (
-    <Sheet title={t("review.verify.sheetTitle")} onClose={() => !busy && onClose()} wide>
+    <Sheet title={t("review.verify.sheetTitle")} onClose={onClose} wide>
       <p class="rv-hint">
         {t("review.verify.sheetHint")}
         {item.engine ? t("review.verify.sheetAuthor", { engine: engineTitle(item.engine) }) : ""}
@@ -872,7 +955,6 @@ function VerifySheet({ item, onClose, onVerified }) {
             <select
               class="bd-select"
               aria-label={t("review.verify.engineLabel")}
-              disabled={busy}
               value={engine}
               onChange={(e) => {
                 const nextId = e.currentTarget.value;
@@ -891,7 +973,7 @@ function VerifySheet({ item, onClose, onVerified }) {
           {chosen?.models?.length > 0 && (
             <label class="rv-vfield">
               <span>{t("review.verify.modelLabel")}</span>
-              <select class="bd-select" aria-label={t("review.verify.modelLabel")} disabled={busy} value={model} onChange={(e) => setModel(e.currentTarget.value)}>
+              <select class="bd-select" aria-label={t("review.verify.modelLabel")} value={model} onChange={(e) => setModel(e.currentTarget.value)}>
                 {chosen.models.map((m) => <option key={m} value={m}>{shortModel(m)}</option>)}
               </select>
             </label>
@@ -902,7 +984,7 @@ function VerifySheet({ item, onClose, onVerified }) {
           {changes.length > 0 && (
             <label class="rv-vfield">
               <span>{t("review.verify.openspecLabel")}</span>
-              <select class="bd-select" aria-label={t("review.verify.openspecAria")} disabled={busy} value={change} onChange={(e) => setChange(e.currentTarget.value)}>
+              <select class="bd-select" aria-label={t("review.verify.openspecAria")} value={change} onChange={(e) => setChange(e.currentTarget.value)}>
                 <option value="">{t("review.verify.openspecNone")}</option>
                 {changes.map((c) => <option key={c.id} value={c.id}>{c.id}{c.title ? ` — ${c.title}` : ""}</option>)}
               </select>
@@ -914,7 +996,6 @@ function VerifySheet({ item, onClose, onVerified }) {
               class="rv-textarea"
               rows={3}
               maxLength={4000}
-              disabled={busy}
               aria-label={t("review.verify.criteriaAria")}
               placeholder={t("review.verify.criteriaPlaceholder")}
               value={criteria}
@@ -923,17 +1004,16 @@ function VerifySheet({ item, onClose, onVerified }) {
           </label>
         </div>
       )}
-      {runErr && <p class="rv-error" role="alert">{runErr}</p>}
       <div class="bd-dialog-actions">
-        <button type="button" class="bd-btn" disabled={busy} onClick={onClose}>{t("review.verify.cancel")}</button>
+        <button type="button" class="bd-btn" onClick={onClose}>{t("review.verify.cancel")}</button>
         <button
           type="button"
           class="bd-btn bd-primary"
           data-action="run-verify"
-          disabled={!opts || engList.length === 0 || !engine || busy || opts.busy}
+          disabled={!opts || engList.length === 0 || !engine || opts.busy}
           onClick={run}
         >
-          {busy ? t("review.verify.running") : runErr ? t("review.verify.retry") : t("review.verify.run")}
+          {t("review.verify.run")}
         </button>
       </div>
     </Sheet>

@@ -6,6 +6,9 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import "../costs.css";
 import { NO_DATA_TEXT, costApi, costBudgetEvent, costTick, dayTitle, fmtCost, fmtTokens, plural, turnsWord } from "../../lib/costs.js";
+import { fmtExactNum } from "../../lib/context-cost.js";
+import { api, explainApiError } from "../../lib/api.js";
+import { busyMap, handleEvent, refreshMessages, saveDraft, setNotice } from "../../lib/store.js";
 import { navigate } from "../../lib/router.js";
 import { locale, t } from "../../lib/i18n.js";
 import { useModalFocus } from "../Pickers.jsx";
@@ -45,7 +48,7 @@ export function ChatCostSheet({ sid, onClose }) {
           <h2 class="sheet-title" id="chat-cost-title">{t("costs.chat.title")}</h2>
           <button type="button" class="icon-btn" aria-label={t("common.close")} onClick={onClose}>✕</button>
         </div>
-        <div class="chat-cost">{err ? <ChatCostError err={err} /> : !data ? <p class="cost-muted" role="status">{t("costs.chat.loading")}</p> : <ChatCostBody data={data} onClose={onClose} />}</div>
+        <div class="chat-cost">{err ? <ChatCostError err={err} /> : !data ? <p class="cost-muted" role="status">{t("costs.chat.loading")}</p> : <ChatCostBody data={data} sid={sid} onClose={onClose} />}</div>
       </div>
     </div>
   );
@@ -58,20 +61,118 @@ function ChatCostError({ err }) {
   return <p class="cost-banner" role="alert">{t("costs.chat.errGeneric")}</p>;
 }
 
-export function ChatCostBody({ data, onClose }) {
+function ChatTurnsWaterfall({ sid }) {
+  const [items, setItems] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState(null);
+  function onToggle(e) {
+    if (!e.currentTarget.open || items !== null || loading || !sid) return;
+    setLoading(true);
+    costApi.turns({ sid, limit: 50 }).then(
+      (r) => { setItems(Array.isArray(r?.items) ? r.items : []); setLoading(false); },
+      (e2) => { setErr(e2); setLoading(false); },
+    );
+  }
+  return (
+    <details class="cost-more" onToggle={onToggle}>
+      <summary>{t("costs.chat.byTurns")}</summary>
+      {loading && <p class="cost-muted cost-small">{t("costs.chat.loading")}</p>}
+      {err && <p class="cost-muted cost-small">{t("costs.chat.errGeneric")}</p>}
+      {items && items.length === 0 && <p class="cost-muted cost-small">{t("costs.chat.empty")}</p>}
+      {items && items.length > 0 && (
+        <ul class="cost-rows cost-turns-list">
+          {items.map((item) => {
+            const tok = item.tokens || {};
+            const readDenom = (tok.in || 0) + (tok.cacheRead || 0) + (tok.w5m || 0) + (tok.w1h || 0);
+            const cachePct = readDenom > 0 && tok.cacheRead > 0 ? Math.round((tok.cacheRead / readDenom) * 100) : 0;
+            const ctxTok = tok.context || readDenom;
+            return (
+              <li key={`${item.engine}:${item.answerId}`} class="cost-row cost-turn-row">
+                <span class="cost-row-main">
+                  <span class="cost-row-title">
+                    {item.completedAt ? hhmm(item.completedAt) + " · " : ""}{item.model || item.engine}
+                    {item.longCtx && <span class="cost-tag is-warn">⚠ &gt;200K</span>}
+                  </span>
+                  <span class="cost-muted cost-small">
+                    {t("costs.chat.turnMeta", { ctx: fmtTokens(ctxTok), out: fmtTokens(tok.out || 0), cache: cachePct })}
+                  </span>
+                </span>
+                <span class="cost-num">
+                  {item.costMicro == null ? <span class="cost-tag is-nodata">?</span> : fmtCost(item.costMicro)}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </details>
+  );
+}
+
+export function ChatCostBody({ data, sid = null, onClose }) {
+  const [compactBusy, setCompactBusy] = useState(null); // "compact" | "fork" | null
+  const busy = Boolean(sid && busyMap.value[sid]);
+  async function runCompact(mode) {
+    if (!sid || compactBusy || busy) return;
+    setCompactBusy(mode);
+    try {
+      const r = await api.compactSession(sid, { mode });
+      onClose?.();
+      if (r?.mode === "fork" && r?.sid) {
+        if (r.handoffPrompt) saveDraft(r.sid, r.handoffPrompt);
+        setNotice(t("ctx.compactedFork"));
+        navigate(`/chat/${encodeURIComponent(r.sid)}`);
+      } else {
+        handleEvent({ type: "teleharness.compacted", properties: { sessionID: sid, mode: "compact", summaryChars: r?.summaryChars, estTokens: r?.estTokens, contextWindow: r?.contextWindow } });
+        refreshMessages(sid).catch(() => {});
+        setNotice(t("ctx.compactedDone"));
+      }
+    } catch (err) {
+      setNotice(explainApiError(err, t("ctx.compactFailed")));
+    } finally {
+      setCompactBusy(null);
+    }
+  }
   if (data.turns === 0) return <p class="cost-muted">{t("costs.chat.empty")}</p>;
   const nd = data.noData;
   const total = data.totalMicro;
   const sub = data.billing === "subscription";
   const pv = data.priceVersion;
+  const tok = data.tokens ?? {};
+  const totalTokens =
+    Number(tok.total) > 0
+      ? Number(tok.total)
+      : (Number(tok.in) || 0) + (Number(tok.out) || 0) + (Number(tok.reason) || 0) + (Number(tok.cacheRead) || 0) + (Number(tok.w5m) || 0) + (Number(tok.w1h) || 0);
   const allNoData = data.turns > 0 && (nd?.count ?? 0) >= data.turns;
+  const tokensHeadline = allNoData && totalTokens > 0;
   return (
     <>
       <div>
-        <p class="cost-big">{allNoData ? fmtCost(null) : fmtCost(total, { approx: true })}</p>
-        <p class="cost-muted">{t("costs.chat.apiPricesMeta", { turns: turnsWord(data.turns) })}{sub ? t("costs.chat.subNote") : ""}</p>
-        {nd.count > 0 && <p class="cost-small cost-warn-text"><span aria-hidden="true">? </span>{t("costs.chat.incomplete")}</p>}
+        <p class="cost-big" title={tokensHeadline ? fmtExactNum(totalTokens) : undefined}>
+          {tokensHeadline
+            ? t("costs.chat.tokensHeadline", { n: fmtTokens(totalTokens) })
+            : allNoData
+              ? fmtCost(null)
+              : fmtCost(total, { approx: true })}
+        </p>
+        <p class="cost-muted">
+          {tokensHeadline
+            ? t("costs.chat.noPriceMeta", { turns: turnsWord(data.turns) })
+            : t("costs.chat.apiPricesMeta", { turns: turnsWord(data.turns) })}
+          {sub ? t("costs.chat.subNote") : ""}
+        </p>
+        {nd.count > 0 && !tokensHeadline && <p class="cost-small cost-warn-text"><span aria-hidden="true">? </span>{t("costs.chat.incomplete")}</p>}
       </div>
+      {sid && (
+        <div class="cost-actions">
+          <button type="button" class="btn" disabled={busy || Boolean(compactBusy)} onClick={() => runCompact("compact")}>
+            {compactBusy === "compact" ? "…" : t("ctx.compactAction")}
+          </button>
+          <button type="button" class="btn" disabled={busy || Boolean(compactBusy)} onClick={() => runCompact("fork")}>
+            {compactBusy === "fork" ? "…" : t("ctx.forkAction")}
+          </button>
+        </div>
+      )}
       {data.byModel.length > 1 && (
         <div class="chat-cost-shares" aria-hidden="true">
           {data.byModel.filter((m) => m.micro > 0).map((m) => <span key={m.model} class={ENGINE_CLASS[m.engine] ?? ""} style={`width:${total > 0 ? (m.micro / total) * 100 : 0}%`} />)}
@@ -81,7 +182,7 @@ export function ChatCostBody({ data, onClose }) {
         {data.byModel.map((m) => (
           <li key={m.model} class="cost-row">
             <span class="cost-row-main"><span class="cost-row-title" title={m.model}>{m.title}</span><span class="cost-muted cost-small">{t("costs.chat.modelMeta", { turns: turnsWord(m.turns), tokens: fmtTokens(m.tokens) })}{m.noData ? t("costs.chat.noDataCount", { n: m.noData }) : ""}</span></span>
-            <span class="cost-num">{m.turns > 0 && m.noData >= m.turns ? <span class="cost-tag is-nodata"><span aria-hidden="true">? </span>{t("costs.noDataShort")}</span> : fmtCost(m.micro)}</span>
+            <span class="cost-num">{m.turns > 0 && m.noData >= m.turns ? <span class="cost-tag is-nodata"><span aria-hidden="true">? </span>{m.tokens > 0 ? t("costs.overview.noPriceTag") : t("costs.noDataShort")}</span> : fmtCost(m.micro)}</span>
           </li>
         ))}
         {data.subagents.count > 0 && (
@@ -101,6 +202,7 @@ export function ChatCostBody({ data, onClose }) {
         </ul>
         {data.cacheSavingPct > 0 && <p class="cost-muted cost-small">{t("costs.chat.cacheSaved", { pct: data.cacheSavingPct })}</p>}
       </section>
+      {sid && <ChatTurnsWaterfall sid={sid} />}
       {nd.count > 0 && (
         <p class="cost-banner"><span class="cost-tag is-nodata"><span aria-hidden="true">? </span>{t("costs.noDataShort")}</span> {t("costs.chat.noDataLabel", { turns: turnsWord(nd.count), reason: Object.keys(nd.byReason).length === 1 ? (REASON_LONG[Object.keys(nd.byReason)[0]] ?? (() => NO_DATA_TEXT[Object.keys(nd.byReason)[0]]))(nd.last) : Object.entries(nd.byReason).map(([k, n]) => `${NO_DATA_TEXT[k] ?? k}: ${n}`).join(", ") })}</p>
       )}

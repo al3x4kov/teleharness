@@ -1852,7 +1852,8 @@
   min-width: 0;
 }
 .model-pill,
-.perm-pill {
+.perm-pill,
+.tune-pill {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -1872,12 +1873,16 @@
   transition: border-color var(--t), background var(--t);
 }
 .model-pill:hover,
-.perm-pill:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.perm-pill:hover,
+.tune-pill:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
 .model-pill:focus-visible,
-.perm-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.perm-pill:focus-visible,
+.tune-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* FEAT-18.4: режим прав — короткая пилюля в конце строки, не сжимается */
-.perm-pill { flex: 0 0 auto; gap: 5px; color: var(--text-2); }
-.perm-pill.is-ask { color: var(--accent); }
+.perm-pill,
+.tune-pill { flex: 0 0 auto; gap: 5px; color: var(--text-2); }
+.perm-pill.is-ask,
+.tune-pill.is-active { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
 .model-pill:disabled { cursor: default; opacity: 0.6; }
 .model-pill.is-static { cursor: default; color: var(--text-2); background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .model-pill.is-static:hover { border-color: var(--border); }

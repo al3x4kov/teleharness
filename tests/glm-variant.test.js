@@ -45,11 +45,11 @@ test("Buffer body: rewritten only when needed; non-JSON passes through", () => {
   assert.equal(withGlmVariantBody(junk, "max"), junk);
 });
 
-test("config: TELEHARNESS_GLM_VARIANT defaults to max, accepts low|high|max|off, rejects others", () => {
+test("config: TELEHARNESS_GLM_VARIANT defaults to high, accepts low|high|max|off, rejects others", () => {
   assert.deepEqual(GLM_VARIANTS, ["off", "low", "high", "max"]);
-  assert.equal(loadConfig({}).config.TELEHARNESS_GLM_VARIANT, "max");
+  assert.equal(loadConfig({}).config.TELEHARNESS_GLM_VARIANT, "high");
   for (const v of ["low", "high", "max", "off"]) assert.equal(loadConfig({ TELEHARNESS_GLM_VARIANT: v }).config.TELEHARNESS_GLM_VARIANT, v);
   const bad = loadConfig({ TELEHARNESS_GLM_VARIANT: "medium" });
   assert.ok(bad.errors.some((e) => /TELEHARNESS_GLM_VARIANT/.test(e)), JSON.stringify(bad.errors));
-  assert.equal(bad.config.TELEHARNESS_GLM_VARIANT, "max", "falls back to the default");
+  assert.equal(bad.config.TELEHARNESS_GLM_VARIANT, "high", "falls back to the default");
 });

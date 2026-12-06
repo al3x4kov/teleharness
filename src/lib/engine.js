@@ -96,6 +96,16 @@ export function permModeAvailable({ engine, admin = false } = {}) {
   return isRunnerEngine(engine) || (engine === "opencode" && admin); // FEAT-18.7: Codex — как Claude
 }
 
+export const EFFORT_LEVELS = Object.freeze(["off", "low", "medium", "high", "max"]);
+export function effortOf(session) {
+  const v = session?.teleharness?.effort;
+  return EFFORT_LEVELS.includes(v) ? v : null;
+}
+export function mcpProfileOf(session) {
+  const v = session?.teleharness?.mcpProfile;
+  return typeof v === "string" && v.trim() ? v.trim() : null;
+}
+
 // A new chat's binding from the Settings defaults (prefs {model, agent,
 // claudeAgent}): a Claude model takes the Claude agent default (null =
 // «Без агента» unless the user picked one, FEAT-13.17).

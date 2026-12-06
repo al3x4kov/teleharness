@@ -29,13 +29,58 @@ export function periodQuery(p = {}) {
   }
   if (p.user) q.set("user", p.user);
   if (p.project) q.set("project", p.project);
+  if (p.engine) q.set("engine", p.engine);
+  if (p.model) q.set("model", p.model);
   const s = q.toString();
   return s ? "?" + s : "";
 }
+const chatCache = new Map();
+const CHAT_TTL_MS = 3000;
+function cachedChat(sid) {
+  const key = String(sid ?? "");
+  const now = Date.now();
+  const fn = globalThis.fetch;
+  const hit = chatCache.get(key);
+  if (hit && hit.fn === fn && (hit.inflight || now - hit.at < CHAT_TTL_MS)) {
+    return hit.promise;
+  }
+  const promise = call("GET", `/chat/${enc(key)}`).then(
+    (data) => {
+      chatCache.set(key, { at: Date.now(), inflight: false, fn, promise: Promise.resolve(data) });
+      return data;
+    },
+    (err) => {
+      chatCache.delete(key);
+      throw err;
+    },
+  );
+  chatCache.set(key, { at: now, inflight: true, fn, promise });
+  return promise;
+}
+export function invalidateChatCostCache(sid = null) {
+  if (sid == null) chatCache.clear();
+  else chatCache.delete(String(sid));
+}
 export const costApi = {
   summary: (p) => call("GET", "/summary" + periodQuery(p)),
-  chat: (sid) => call("GET", `/chat/${enc(sid)}`),
-  bannerSeen: (sid) => call("POST", `/chat/${enc(sid)}/banner-seen`, {}),
+  chat: (sid) => cachedChat(sid),
+  turns: (p = {}) => {
+    const q = new URLSearchParams();
+    if (p.sid) q.set("sid", p.sid);
+    if (p.run) q.set("run", p.run);
+    if (p.period) q.set("period", p.period);
+    if (p.from) q.set("from", p.from);
+    if (p.to) q.set("to", p.to);
+    if (p.user) q.set("user", p.user);
+    if (p.project) q.set("project", p.project);
+    if (p.limit) q.set("limit", String(p.limit));
+    const s = q.toString();
+    return call("GET", "/turns" + (s ? "?" + s : ""));
+  },
+  bannerSeen: (sid) => {
+    chatCache.delete(String(sid ?? ""));
+    return call("POST", `/chat/${enc(sid)}/banner-seen`, {});
+  },
   run: (id) => call("GET", `/run/${enc(id)}`),
   project: (dir) => call("GET", `/project?project=${enc(dir)}`),
   users: (p) => call("GET", "/users" + periodQuery(p)),
@@ -60,8 +105,11 @@ export const costFilterHint = signal(null);
 export const costTick = signal(0);
 export const costBudgetEvent = signal(null);
 export function onCostEvent(evt) {
-  if (evt?.type === "teleharness.cost.updated") costTick.value += 1;
-  else if (evt?.type === "teleharness.cost.budget") {
+  if (evt?.type === "teleharness.cost.updated") {
+    invalidateChatCostCache(evt?.properties?.sid ?? null);
+    costTick.value += 1;
+  } else if (evt?.type === "teleharness.cost.budget") {
+    invalidateChatCostCache();
     costBudgetEvent.value = { ...evt.properties, at: Date.now() };
     costTick.value += 1;
   }

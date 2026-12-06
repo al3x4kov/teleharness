@@ -987,12 +987,18 @@ export async function setSessionBinding(id, patch) {
   const nextAgent = "agent" in (patch ?? {}) ? patch.agent : cur?.agent;
   // claudeAgent: the same agent when the chat is (or becomes) a Claude chat.
   const optimistic = defaultBinding({ model, agent: nextAgent, claudeAgent: nextAgent, codexAgent: nextAgent });
-  // FEAT-18.4: the permission mode rides the binding too.
+  // FEAT-18.4: the permission mode rides the binding too (+ effort & mcpProfile).
   const permMode = "permMode" in (patch ?? {}) ? patch.permMode : prev?.permMode ?? null;
+  const effort = "effort" in (patch ?? {}) ? patch.effort : prev?.effort ?? null;
+  const mcpProfile = "mcpProfile" in (patch ?? {}) ? patch.mcpProfile : prev?.mcpProfile ?? null;
   if (optimistic) {
     const nextTh = { ...(prev ?? {}), ...optimistic, prompted: cur?.prompted ?? false };
     if (permMode) nextTh.permMode = permMode;
     else delete nextTh.permMode;
+    if (effort) nextTh.effort = effort;
+    else delete nextTh.effort;
+    if (mcpProfile) nextTh.mcpProfile = mcpProfile;
+    else delete nextTh.mcpProfile;
     sessions.value = upsertSession(sessions.value, { id, teleharness: nextTh });
   }
   try {

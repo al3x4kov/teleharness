@@ -111,8 +111,12 @@ export function costRoutes(deps) {
         if (proj.bad) return sendJson(ctx.res, 400, { error: "bad project" });
         const { period, status } = periodOf(ctx.url);
         if (!period) return sendJson(ctx.res, status, { error: "Неверный период", field: "period" });
-        const withSubs = ctx.admin && !who.userId;
-        const s = reports.summary({ period, userId: who.userId, project: proj.project, withSubs });
+        const engineRaw = ctx.url.searchParams.get("engine") || null;
+        const engine = engineRaw && ["claude", "codex", "opencode", "acp"].includes(engineRaw) ? engineRaw : null;
+        const modelRaw = ctx.url.searchParams.get("model") || null;
+        const model = modelRaw && modelRaw.length <= 160 ? modelRaw : null;
+        const withSubs = ctx.admin && !who.userId && !engine && !model;
+        const s = reports.summary({ period, userId: who.userId, project: proj.project, engine, model, withSubs });
         // тенант: без подписок, «сэкономлено», чужих и прайса (кр. 11; P-9)
         const out = { ...s, admin: ctx.admin, ledger: ledgerState(ctx.admin), backfill: ctx.admin ? (deps.backfill?.state() ?? []) : [] };
         if (!ctx.admin) {
@@ -184,9 +188,19 @@ export function costRoutes(deps) {
         const proj = projectOf(ctx);
         if (who.deny || proj.deny) return sendJson(ctx.res, 403, DENY);
         if (proj.bad) return sendJson(ctx.res, 400, { error: "bad project" });
+        const sid = ctx.url.searchParams.get("sid") || null;
+        if (sid) {
+          if (!SID_RE.test(sid)) return sendJson(ctx.res, 400, { error: "bad sid" });
+          if (!ownsAll(ctx, "(sid = ? OR parent_sid = ?)", [sid, sid])) return sendJson(ctx.res, 403, DENY);
+        }
+        const limitRaw = Number(ctx.url.searchParams.get("limit"));
+        const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(200, Math.floor(limitRaw)) : 100;
+        if (sid) {
+          return sendJson(ctx.res, 200, reports.turns({ userId: who.userId, sid, cursor: ctx.url.searchParams.get("cursor"), limit }));
+        }
         const { period, status } = periodOf(ctx.url);
         if (!period) return sendJson(ctx.res, status, { error: "Неверный период", field: "period" });
-        return sendJson(ctx.res, 200, reports.turns({ period, userId: who.userId, project: proj.project, cursor: ctx.url.searchParams.get("cursor") }));
+        return sendJson(ctx.res, 200, reports.turns({ period, userId: who.userId, project: proj.project, cursor: ctx.url.searchParams.get("cursor"), limit }));
       }),
     },
     {

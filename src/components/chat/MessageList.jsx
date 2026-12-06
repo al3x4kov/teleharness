@@ -13,7 +13,7 @@ import MessageBubble from "./MessageBubble.jsx";
 import { RelayMark } from "./Relay.jsx";
 import { placeRelayMarks } from "../../lib/relay.js";
 import { RevertedRow } from "./TurnActions.jsx";
-import { livenessLine } from "../../lib/turn.js";
+import { isTmp, livenessLine } from "../../lib/turn.js";
 import { loadTurnFiles } from "../../lib/turn-files.js";
 import { activeSessionDir, execDetailOn, prefs, sessions } from "../../lib/store.js";
 import { compactFeed, revealTarget } from "../../lib/exec-detail.js";
@@ -56,6 +56,28 @@ const findByMid = (el, id) => {
   return null;
 };
 
+// BUG-504 (BUG-01.114): distinguish a real upward user scroll from an async
+// browser `scroll` event delivered after our own programmatic scrollTop write
+// or a layout growth (fast multistep Gemini/ACP steps, auto-opening error
+// ToolCard, --chat-bottom-h measurement, mobile keyboard resize).
+export function resolveScrollPin({ prev, cur, wasPinned, anchored = false, threshold = 80 }) {
+  const curTop = Number.isFinite(cur?.top) ? cur.top : 0;
+  const curH = Number.isFinite(cur?.h) ? cur.h : 0;
+  const curCh = Number.isFinite(cur?.ch) ? cur.ch : 0;
+  const dist = curH - curTop - curCh;
+  if (dist < threshold) return { pinned: true, catchUp: false };
+  if (anchored || !wasPinned) return { pinned: false, catchUp: false };
+  const prevTop = Number.isFinite(prev?.top) ? prev.top : 0;
+  const prevH = Number.isFinite(prev?.h) ? prev.h : 0;
+  const prevCh = Number.isFinite(prev?.ch) ? prev.ch : 0;
+  const movedUp = curTop < prevTop - 1;
+  if (movedUp) return { pinned: false, catchUp: false };
+  const layoutGrew = prevH > 0 && (curH > prevH || curCh < prevCh);
+  const sameAsAuto = Boolean(prev?.fromAuto) && prevH > 0 && Math.abs(curTop - prevTop) <= 1;
+  if (layoutGrew || sameAsAuto) return { pinned: true, catchUp: true };
+  return { pinned: false, catchUp: false };
+}
+
 export function followTop(el, revealId) {
   const bottom = el.scrollHeight;
   if (!revealId) return bottom;
@@ -95,13 +117,40 @@ export default function MessageList({ sessionId, messages, streamingId, busy = f
   const renderSid = useRef(sessionId);
   const revealRef = useRef(null);
   const [, setRevealTick] = useState(0);
+  const [windowSize, setWindowSize] = useState(PAGE);
+  const [exhausted, setExhausted] = useState(false);
+  const [pinned, setPinned] = useState(true);
+  const scrollRef = useRef(null);
+  const pinnedRef = useRef(true);
+  // BUG-504: track last scroller geometry so async `scroll` events fired after
+  // content growth or our own programmatic scrollTop write never falsely unpin.
+  const scrollStateRef = useRef({ top: 0, h: 0, ch: 0, fromAuto: false });
+  const lastSentTmpRef = useRef(null);
+  // A server page asked for (BUG-08.8): {firstId, h0, top} — the first
+  // message on screen and the scroll geometry before the prepend.
+  const anchorRef = useRef(null);
+  // FEAT-01.60: переход к найденному сообщению (автодогрузка истории + подсветка).
+  const [highlightMid, setHighlightMid] = useState(null);
+  const jumpDoneRef = useRef(null);
+  const jumpPagesRef = useRef(0);
+
+  const applyScrollTop = (el, top, fromAuto = true) => {
+    el.scrollTop = top;
+    scrollStateRef.current = {
+      top: el.scrollTop,
+      h: el.scrollHeight,
+      ch: el.clientHeight,
+      fromAuto,
+    };
+  };
+
   // Pinned feed: to the bottom, or — while an answer is revealed — no further
   // than its start. Reaching that cap un-pins explicitly: scrollTop stops
   // changing there, so no scroll event would ever do it, and the end of the
   // reveal would then snap the feed to the bottom (stand dogfood 2026-11-05).
   const follow = (el) => {
     const top = followTop(el, revealRef.current);
-    el.scrollTop = top;
+    applyScrollTop(el, top, true);
     if (revealRef.current && top < el.scrollHeight - el.clientHeight - 80) {
       pinnedRef.current = false;
       setPinned(false);
@@ -111,18 +160,9 @@ export default function MessageList({ sessionId, messages, streamingId, busy = f
     revealRef.current = null;
     setRevealTick((n) => n + 1);
   };
-  const [windowSize, setWindowSize] = useState(PAGE);
-  const [exhausted, setExhausted] = useState(false);
-  const [pinned, setPinned] = useState(true);
-  const scrollRef = useRef(null);
-  const pinnedRef = useRef(true);
-  // A server page asked for (BUG-08.8): {firstId, h0, top} — the first
-  // message on screen and the scroll geometry before the prepend.
-  const anchorRef = useRef(null);
-  // FEAT-01.60: переход к найденному сообщению (автодогрузка истории + подсветка).
-  const [highlightMid, setHighlightMid] = useState(null);
-  const jumpDoneRef = useRef(null);
-  const jumpPagesRef = useRef(0);
+
+  const detail = execDetailOn(prefs.value);
+  const liveKey = live ? `${live.lastAction?.label ?? ""}:${live.activeTasks?.length ?? 0}:${live.queuedCount ?? 0}` : "";
 
   useLayoutEffect(() => {
     // new session: drop local history window, snap to bottom before paint
@@ -130,12 +170,13 @@ export default function MessageList({ sessionId, messages, streamingId, busy = f
     revealRef.current = null;
     setExhausted(false);
     anchorRef.current = null;
+    lastSentTmpRef.current = null;
     pinnedRef.current = true;
     setPinned(true);
     jumpDoneRef.current = null;
     jumpPagesRef.current = 0;
     setHighlightMid(null);
-    if (scrollRef.current && !targetMid) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    if (scrollRef.current && !targetMid) applyScrollTop(scrollRef.current, scrollRef.current.scrollHeight, true);
   }, [sessionId]);
 
   useEffect(() => {
@@ -150,11 +191,22 @@ export default function MessageList({ sessionId, messages, streamingId, busy = f
     loadTurnFiles(sessionId, activeSessionDir(), messages);
   }, [sessionId, messages]);
 
-  useEffect(() => {
-    if (pinnedRef.current && scrollRef.current) {
+  // BUG-504: run synchronously before paint (`useLayoutEffect`) and also follow
+  // busy/live/detail/reverted height changes; sending a new optimistic user
+  // message (`tmp_`) re-pins a previously unpinned feed to the new turn.
+  useLayoutEffect(() => {
+    const lastMsg = messages[messages.length - 1];
+    const sentTmpId = lastMsg?.info?.role === "user" && isTmp(lastMsg) ? lastMsg.info.id : null;
+    if (sentTmpId && sentTmpId !== lastSentTmpRef.current) {
+      lastSentTmpRef.current = sentTmpId;
+      revealRef.current = null;
+      pinnedRef.current = true;
+      setPinned(true);
+    }
+    if (pinnedRef.current && scrollRef.current && !anchorRef.current) {
       follow(scrollRef.current);
     }
-  }, [messages]);
+  }, [messages, busy, liveKey, detail, reverted]);
 
   // BUG-08.8: an older page landed in front — widen the window by exactly the
   // prepended count (they would sit outside the last-N window otherwise)…
@@ -176,7 +228,7 @@ export default function MessageList({ sessionId, messages, streamingId, busy = f
     const el = scrollRef.current;
     if (!a?.grown || !el) return;
     anchorRef.current = null;
-    el.scrollTop = a.top + (el.scrollHeight - a.h0);
+    applyScrollTop(el, a.top + (el.scrollHeight - a.h0), false);
   }, [windowSize]);
 
   // The bottom overlay (stall banner, dialog card, composer growth) changes
@@ -187,7 +239,7 @@ export default function MessageList({ sessionId, messages, streamingId, busy = f
     const el = scrollRef.current;
     if (!el || typeof ResizeObserver === "undefined") return undefined;
     const ro = new ResizeObserver(() => {
-      if (pinnedRef.current) follow(el);
+      if (pinnedRef.current && !anchorRef.current) follow(el);
     });
     ro.observe(el);
     if (el.firstElementChild) ro.observe(el.firstElementChild);
@@ -203,9 +255,20 @@ export default function MessageList({ sessionId, messages, streamingId, busy = f
   const onScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
-    const pin = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-    pinnedRef.current = pin;
-    setPinned((prev) => (prev === pin ? prev : pin));
+    const cur = { top: el.scrollTop, h: el.scrollHeight, ch: el.clientHeight };
+    const res = resolveScrollPin({
+      prev: scrollStateRef.current,
+      cur,
+      wasPinned: pinnedRef.current,
+      anchored: Boolean(anchorRef.current),
+    });
+    scrollStateRef.current = { ...cur, fromAuto: false };
+    pinnedRef.current = res.pinned;
+    setPinned((prev) => (prev === res.pinned ? prev : res.pinned));
+    if (res.catchUp && !revealRef.current) {
+      follow(el);
+      return;
+    }
     // BUG-08.8: reaching the top reveals / fetches the older messages by itself.
     if (el.scrollTop < TOP_EDGE && hasMore && !older.loading && !older.error && !anchorRef.current) loadOlder();
   };
@@ -213,12 +276,12 @@ export default function MessageList({ sessionId, messages, streamingId, busy = f
   const jumpLatest = () => {
     const el = scrollRef.current;
     if (!el) return;
+    revealRef.current = null;
     pinnedRef.current = true;
     setPinned(true);
-    el.scrollTop = el.scrollHeight; // instant: smooth scrolls get cancelled by pill remounts mid-flight
+    applyScrollTop(el, el.scrollHeight, true); // instant: smooth scrolls get cancelled by pill remounts mid-flight
   };
 
-  const detail = execDetailOn(prefs.value);
   const compact = detail ? null : compactFeed(messages, { busy });
   // FEAT-03.19 (уточнение владельца 2026-11-04 ~23:00): the turn that has just
   // finished in front of the user is revealed gradually from its start, like a
@@ -264,7 +327,7 @@ export default function MessageList({ sessionId, messages, streamingId, busy = f
     const h0 = el?.scrollHeight ?? 0;
     apply();
     requestAnimationFrame(() => {
-      if (el) el.scrollTop += el.scrollHeight - h0;
+      if (el) applyScrollTop(el, el.scrollTop + (el.scrollHeight - h0), false);
     });
   }
 
@@ -315,7 +378,7 @@ export default function MessageList({ sessionId, messages, streamingId, busy = f
     const relTop = el.scrollTop + (rect.top - wrapRect.top);
     const centerOff = Math.max(head + 16, (el.clientHeight - rect.height) / 3);
     const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
-    el.scrollTop = Math.min(maxScroll, Math.max(0, relTop - centerOff));
+    applyScrollTop(el, Math.min(maxScroll, Math.max(0, relTop - centerOff)), true);
     const pin = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
     pinnedRef.current = pin;
     setPinned(pin);

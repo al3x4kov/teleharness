@@ -232,10 +232,22 @@ export function kbSplice(m) {
 // чтобы они не попали в видимое сообщение пользователя. Модель видит
 // «текст + подсказка» только в исходящем запросе — история не меняется.
 export const HIDDEN_KEY = "teleharnessHidden"
+export const USER_REMINDER_MARK = "<system-reminder>\nИнструкции пользователя из настроек портала"
+
+/** Удаляет из hidden только блок повторения пользовательского system-промпта (чтобы не копить O(N^2) в истории). */
+export function stripUserPromptReminder(hidden) {
+  if (typeof hidden !== "string" || !hidden.includes(USER_REMINDER_MARK)) return hidden
+  const cleaned = hidden
+    .replace(/<system-reminder>\nИнструкции пользователя из настроек портала[\s\S]*?<\/system-reminder>/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+  return cleaned || null
+}
 
 /** Плоское v2-сообщение в context: скрытая подсказка из metadata — в конец text. */
-export function hiddenSplice(m) {
-  const hidden = m?.metadata?.[HIDDEN_KEY]
+export function hiddenSplice(m, { isLastUser = true } = {}) {
+  const rawHidden = m?.metadata?.[HIDDEN_KEY]
+  const hidden = isLastUser ? rawHidden : stripUserPromptReminder(rawHidden)
   if (m?.type !== "user" || typeof hidden !== "string" || !hidden || typeof m.text !== "string") return m
   m.text = `${m.text}\n\n${hidden}`
   return m
@@ -256,11 +268,12 @@ export function metaById(raw) {
   return map
 }
 
-/** Сообщение запроса к модели: снапшот — в начало первого текста, подсказка — в конец. */
-export function spliceModelMessage(m, md) {
+/** Сообщение запроса к модели: снапшот — в начало первого текста, подсказка — в конец (напоминание промпта — только на последнем user-сообщении). */
+export function spliceModelMessage(m, md, { isLastUser = true } = {}) {
   if (!m || m.role !== "user" || !md || typeof md !== "object") return m
   const snap = typeof md[KB_CONTEXT_KEY] === "string" && md[KB_CONTEXT_KEY] ? md[KB_CONTEXT_KEY] : null
-  const hidden = typeof md[HIDDEN_KEY] === "string" && md[HIDDEN_KEY] ? md[HIDDEN_KEY] : null
+  const rawHidden = typeof md[HIDDEN_KEY] === "string" && md[HIDDEN_KEY] ? md[HIDDEN_KEY] : null
+  const hidden = isLastUser ? rawHidden : stripUserPromptReminder(rawHidden)
   if (!snap && !hidden) return m
   const wrap = (t) => {
     let out = t
@@ -277,6 +290,54 @@ export function spliceModelMessage(m, md) {
   if (first) first.text = wrap(first.text)
   else if (hidden) m.content.push({ type: "text", text: hidden })
   return m
+}
+
+/**
+ * Token Efficiency: сворачивает раздутые выводы инструментов в старых ходах
+ * (старше keepRecentUserTurns последних сообщений пользователя), не трогая свежие ходы.
+ */
+export function pruneOldToolOutputs(messages, { keepRecentUserTurns = 6, maxToolChars = 4000 } = {}) {
+  if (!Array.isArray(messages) || messages.length === 0 || maxToolChars <= 0) return 0
+  const userIdx = []
+  for (let i = 0; i < messages.length; i++) {
+    if (messages[i]?.role === "user") userIdx.push(i)
+  }
+  if (userIdx.length <= keepRecentUserTurns) return 0
+  const cutoff = userIdx[userIdx.length - keepRecentUserTurns]
+  const headLen = Math.floor(maxToolChars * 0.65)
+  const tailLen = Math.max(200, maxToolChars - headLen)
+  let pruned = 0
+  const trim = (str) => {
+    if (typeof str !== "string" || str.length <= maxToolChars) return null
+    const omitted = str.length - headLen - tailLen
+    if (omitted <= 200) return null
+    return `${str.slice(0, headLen)}\n… [old tool output pruned: ${omitted} chars omitted] …\n${str.slice(-tailLen)}`
+  }
+  for (let i = 0; i < cutoff; i++) {
+    const m = messages[i]
+    if (!m) continue
+    if (m.role === "tool" && typeof m.content === "string") {
+      const next = trim(m.content)
+      if (next) { m.content = next; pruned++ }
+    } else if (Array.isArray(m.content)) {
+      for (const p of m.content) {
+        if (!p || typeof p !== "object") continue
+        if (p.type === "tool_result" || p.type === "tool-result" || m.role === "tool") {
+          if (typeof p.content === "string") {
+            const next = trim(p.content)
+            if (next) { p.content = next; pruned++ }
+          } else if (typeof p.output === "string") {
+            const next = trim(p.output)
+            if (next) { p.output = next; pruned++ }
+          } else if (typeof p.result === "string") {
+            const next = trim(p.result)
+            if (next) { p.result = next; pruned++ }
+          }
+        }
+      }
+    }
+  }
+  return pruned
 }
 
 /**

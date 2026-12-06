@@ -286,7 +286,7 @@ async function buildSnapshot(s: Sess, z: Zone): Promise<string | null> {
   const slug = slugOf(s.directory)
   const parts: string[] = []
   const who = z.tenant ? `пользователя «${z.tenant}»` : `проекта «${slug}»`
-  parts.push(`[obsidian-cache] Активный кэш ${who} (${s.directory}), собран ${ymd()} ${hm()}.`)
+  parts.push(`[obsidian-cache] Активный кэш ${who} (${s.directory}), дата ${ymd()}.`)
 
   const proj = await readIfExists(`${root}/projects/${slug}.md`)
   if (proj) {
@@ -1260,9 +1260,29 @@ export default (async ({ client, platform = process.platform, linuxRunner = exis
     // never mutated). Legacy messages (snapshot already inside the text) pass.
     "experimental.chat.messages.transform": async (_input: {}, output: { messages: { info: any; parts: any[] }[] }) => {
       try {
-        for (const m of output.messages ?? []) {
+        const msgs = output.messages ?? []
+        let lastUserIdx = -1
+        for (let i = msgs.length - 1; i >= 0; i--) {
+          if (msgs[i]?.info?.role === "user") {
+            lastUserIdx = i
+            break
+          }
+        }
+        const USER_REMINDER_MARK = "Инструкции пользователя из настроек портала"
+        for (let i = 0; i < msgs.length; i++) {
+          const m = msgs[i]
           if (!Array.isArray(m?.parts)) continue
-          if (m.info?.role === "user") m.parts = m.parts.map((p) => withKbContext(p))
+          if (m.info?.role === "user") {
+            const isLastUser = i === lastUserIdx
+            const mapped = m.parts
+              .filter((p) => {
+                if (isLastUser) return true
+                if (p?.type === "text" && p.synthetic && typeof p.text === "string" && p.text.includes("<system-reminder>") && p.text.includes(USER_REMINDER_MARK)) return false
+                return true
+              })
+              .map((p) => withKbContext(p))
+            m.parts = mapped
+          }
           // FEAT-04.9: jailed tenant bash calls are shown to the model as typed
           else if (m.info?.role === "assistant") m.parts = m.parts.map((p) => unjailPart(p))
         }

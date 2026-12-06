@@ -3,15 +3,15 @@
    первого сообщения скрыта). Не кнопка: тап-цели не нужны. == */
 .ctx-meter {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 2px 6px;
   flex-basis: 100%;
   min-width: 0;
   padding: 2px 4px 0;
   font-size: 12px;
   line-height: 1.35;
   color: var(--text-3);
-  white-space: nowrap;
   overflow: hidden;
 }
 .ctx-bar {
@@ -29,9 +29,17 @@
   background: var(--accent);
 }
 .ctx-text,
+.ctx-tokens,
 .ctx-cost {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ctx-tokens {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
 }
 .ctx-cost {
   flex: 0 1 auto;
@@ -47,4 +55,30 @@
 }
 .ctx-meter.is-warn .ctx-fill {
   background: var(--warning);
+}
+.ctx-meter-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-basis: 100%;
+  min-width: 0;
+}
+.ctx-meter-row > .ctx-meter {
+  flex: 1 1 auto;
+  flex-basis: auto;
+}
+.ctx-compact-btn {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 4px 12px;
+  border: 1px solid color-mix(in srgb, var(--warning) 55%, var(--border));
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--warning) 12%, var(--surface));
+  color: var(--warning);
+  font: 500 12px/1.2 var(--font-ui);
+  cursor: pointer;
+}
+.ctx-compact-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
 }

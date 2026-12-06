@@ -35,6 +35,11 @@ export const EGRESS_REASON_LABELS = {
 const DOMAIN_LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const IPV4_RE = /^\d{1,3}(?:\.\d{1,3}){3}$/;
 
+const MULTI_PART_TLDS = new Set([
+  "co.uk", "org.uk", "ac.uk", "gov.uk", "com.au", "net.au", "org.au", "co.jp", "ne.jp", "or.jp",
+  "com.br", "com.cn", "com.tr", "com.ua", "com.ru", "org.ru", "net.ru", "msk.ru", "spb.ru", "co.nz", "co.in",
+]);
+
 export function validateDomainClient(raw, { allowWildcard = true } = {}) {
   const s = String(raw ?? "").trim().toLowerCase();
   if (!s) return { ok: false, error: t("secClient.domain.empty") };
@@ -43,14 +48,15 @@ export function validateDomainClient(raw, { allowWildcard = true } = {}) {
     return { ok: false, error: t("secClient.domain.pathOrSpaces") };
   }
   if (s.includes(":")) return { ok: false, error: t("secClient.domain.portOrIpv6") };
-  if (s === "*" || s === "*.*") return { ok: false, error: t("secClient.domain.starAll") };
+  if (s === "*" || s === "*.*" || s === "*.") return { ok: false, error: t("secClient.domain.starAll") };
   let host = s;
   let wildcard = false;
   if (host.startsWith("*.")) {
     if (!allowWildcard) return { ok: false, error: t("secClient.domain.wildcardForbidden") };
     wildcard = true;
     host = host.slice(2);
-  } else if (host.includes("*")) {
+  }
+  if (host.includes("*")) {
     return { ok: false, error: t("secClient.domain.wildcardFormat") };
   }
   if (host.endsWith(".")) host = host.slice(0, -1);
@@ -60,6 +66,10 @@ export function validateDomainClient(raw, { allowWildcard = true } = {}) {
   if (IPV4_RE.test(host)) return { ok: false, error: t("secClient.domain.ipv4") };
   const labels = host.split(".");
   if (labels.length < 2 || host.length > 253) return { ok: false, error: t("secClient.domain.invalid") };
+  if (/^\d+$/.test(labels[labels.length - 1])) return { ok: false, error: t("secClient.domain.ipv4") };
+  if (wildcard && labels.length === 2 && MULTI_PART_TLDS.has(host)) {
+    return { ok: false, error: t("secClient.domain.starAll") };
+  }
   for (const l of labels) {
     if (!DOMAIN_LABEL_RE.test(l)) return { ok: false, error: t("secClient.domain.chars") };
   }

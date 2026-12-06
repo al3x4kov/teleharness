@@ -176,7 +176,7 @@ test("ход v2: модель через POST /model ПЕРЕД prompt, без m
   const model = sidOps("ses_seed", "model").at(-1);
   const agent = sidOps("ses_seed", "agent").at(-1);
   const prompt = sidOps("ses_seed", "prompt").at(-1);
-  assert.deepEqual(model?.model, { providerID: FLASH.providerID, id: FLASH.modelID, variant: "max" }); // TELEHARNESS_GLM_VARIANT (BUG-180)
+  assert.deepEqual(model?.model, { providerID: FLASH.providerID, id: FLASH.modelID, variant: "high" }); // TELEHARNESS_GLM_VARIANT
   assert.equal(agent?.agent, "orchestrator");
   assert.equal(prompt?.text, "turn-A");
   assert.equal(prompt?.model, undefined);
@@ -265,7 +265,7 @@ test("слэш v2 [1]: admin «/as-spec текст» → binding на сесси
     return ops.length >= 3 ? ops : null;
   }, { what: "model+agent+command" });
   assert.deepEqual(seq.map((o) => o.kind), ["model", "agent", "command"], JSON.stringify(seq));
-  assert.deepEqual(seq[0].body.model, { providerID: FLASH.providerID, id: FLASH.modelID, variant: "max" }, "variant привязки — TELEHARNESS_GLM_VARIANT (BUG-180)");
+  assert.deepEqual(seq[0].body.model, { providerID: FLASH.providerID, id: FLASH.modelID, variant: "high" }, "variant привязки — TELEHARNESS_GLM_VARIANT");
   assert.equal(seq[1].body.agent, "orchestrator");
   assert.deepEqual(seq[2].body, { name: "as-spec", text: "утилита считает слова" }, "тело v2 {name, text} — agent/model команды не принимает");
   assert.equal(sidOps(s.id, "prompt").length, 0, "prompt не вызывался — команда ушла через /command");

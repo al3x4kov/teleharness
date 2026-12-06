@@ -22,7 +22,7 @@ docker run --rm -p 4180:4180 al3x4kov/teleharness
 Or via Docker Compose:
 
 ```bash
-git clone --depth 1 --branch v2.24.10 https://github.com/al3x4kov/teleharness.git
+git clone --depth 1 --branch v2.25.3 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 docker compose up
 ```
@@ -36,7 +36,7 @@ Open `http://127.0.0.1:4180/teleharness/` and sign in with `demo-demo-demo-demo`
 Pull pre-built multi-arch images from Docker Hub (add `--build` only if you want to build locally or enable `INSTALL_RENDER=1`):
 
 ```bash
-git clone --depth 1 --branch v2.24.10 https://github.com/al3x4kov/teleharness.git
+git clone --depth 1 --branch v2.25.3 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 docker compose --profile selfhosted up -d
 docker compose --profile selfhosted logs teleharness | grep "Admin token"
@@ -62,11 +62,11 @@ Every release publishes signed multi-arch images (`linux/amd64`, `linux/arm64`) 
 
 | Image | Target | Base image | Tags |
 |---|---|---|---|
-| `al3x4kov/teleharness` | `lite` (default) | `node:22-trixie-slim` | `latest`, `2.24.10`, `2.24`, `lite`, `2.24.10-lite` |
-| `al3x4kov/teleharness` | `full` | `node:22-trixie-slim` | `full`, `2.24.10-full`, `2.24-full` |
-| `al3x4kov/teleharness-opencode` | `opencode` | `node:22-trixie-slim` | `latest`, `2.24.10`, `2.24` |
-| `al3x4kov/teleharness-temporal` | `temporal-server` | `debian:trixie-slim` | `latest`, `2.24.10`, `2.24` |
-| `al3x4kov/teleharness-temporal-worker` | `temporal-worker` | `python:3.12-slim-trixie` | `latest`, `2.24.10`, `2.24` |
+| `al3x4kov/teleharness` | `lite` (default) | `node:22-trixie-slim` | `latest`, `2.25.3`, `2.25`, `lite`, `2.25.3-lite` |
+| `al3x4kov/teleharness` | `full` | `node:22-trixie-slim` | `full`, `2.25.3-full`, `2.25-full` |
+| `al3x4kov/teleharness-opencode` | `opencode` | `node:22-trixie-slim` | `latest`, `2.25.3`, `2.25` |
+| `al3x4kov/teleharness-temporal` | `temporal-server` | `debian:trixie-slim` | `latest`, `2.25.3`, `2.25` |
+| `al3x4kov/teleharness-temporal-worker` | `temporal-worker` | `python:3.12-slim-trixie` | `latest`, `2.25.3`, `2.25` |
 
 To pull the entire Compose stack from GHCR instead of Docker Hub, set `TELEHARNESS_IMAGE_REGISTRY`:
 

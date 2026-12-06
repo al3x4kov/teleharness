@@ -105,7 +105,7 @@ test("BUG-188 [1]: admin «/as-spec текст» → upstream /command из пр
     arguments: "утилита считает слова",
     agent: "orchestrator",
     model: "zai-coding-plan/glm-5.3-flash",
-    variant: "max", // BUG-180: GLM-5.3 без варианта → TELEHARNESS_GLM_VARIANT (дефолт max)
+    variant: "high", // TELEHARNESS_GLM_VARIANT default high
   });
   assert.equal(promptsOf(id).length, 0, "prompt_async не вызывался");
   // Список команд папки подгрузлен с папкой чата (кэш на 60 с).

@@ -180,14 +180,25 @@ const spec: Any = {
         // metadata хода — из карты prompt-хука, после рестарта serve — с диска (metaStore).
         if (Array.isArray(event.messages)) {
           const map = metaOf(event.sessionID)
+          let lastUserIdx = -1
+          for (let i = event.messages.length - 1; i >= 0; i--) {
+            const msg = event.messages[i]
+            if (msg?.role === "user" || msg?.type === "user") { lastUserIdx = i; break }
+          }
           let spliced = 0
-          for (const m of event.messages) {
-            hooks.hiddenSplice(hooks.kbSplice(m)) // плоская форма (совместимость)
+          for (let i = 0; i < event.messages.length; i++) {
+            const m = event.messages[i]
+            const isLastUser = i === lastUserIdx
+            hooks.hiddenSplice(hooks.kbSplice(m), { isLastUser }) // плоская форма (совместимость)
             const md = m?.role === "user" && m?.id ? map?.get(m.id) : undefined
             if (md) {
-              hooks.spliceModelMessage(m, md)
+              hooks.spliceModelMessage(m, md, { isLastUser })
               spliced++
             }
+          }
+          if (process.env.TELEHARNESS_PRUNE_OLD_TOOLS !== "0") {
+            const pruned = hooks.pruneOldToolOutputs(event.messages)
+            if (pruned) await core.log(`token-opt: pruned ${pruned} old tool outputs in ${String(event.sessionID).slice(0, 12)}`)
           }
           if (spliced) await core.log(`bug-194: kb/hidden в запросе к модели ${String(event.sessionID).slice(0, 12)}: ${spliced} сообщ.`)
         }

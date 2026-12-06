@@ -143,7 +143,7 @@ function CommandStepBox({ workflowId, step, meta, workerCmd, hasResult, onOpenFi
   );
 }
 
-const VERIFY_ENGINE_NAME = { claude: "Claude", codex: "Codex", acp: "Gemini", opencode: "OpenCode" };
+const VERIFY_ENGINE_NAME = { claude: "Claude", codex: "Codex", acp: "ACP", opencode: "OpenCode" };
 const VERIFY_CRIT_IC = { proven: ["✓", "t-ok-text"], unproven: ["○", "t-warn-text"], disputed: ["✕", "t-err-text"] };
 
 function VerifyStepBox({ workflowId, step, meta, detail, hasResult, modelLabels = {} }) {

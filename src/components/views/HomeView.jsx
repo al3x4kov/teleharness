@@ -132,14 +132,13 @@ export function metaText(s) {
   return fmtWhen(s?.time?.updated);
 }
 
-// Workload of a session in tokens (input+output+reasoning; cache reads are
-// noise). On a credit-based subscription the API-list price in $ is NOT money
-// the user pays (2026-11-01 feedback) — tokens are the honest heaviness
-// metric, they map to the credit windows shown in Настройки.
+// BUG-501: суммарные токены чата для всех движков (вход + выход + размышления + кэш).
+// Для Claude/Codex 99% объёма приходится на кэш — без него счётчик занижал расход на порядки.
 export function tokensTotal(s) {
   const t = s?.tokens;
   if (!t || typeof t !== "object") return 0;
-  return (t.input ?? 0) + (t.output ?? 0) + (t.reasoning ?? 0);
+  const sum = (t.input ?? 0) + (t.output ?? 0) + (t.reasoning ?? 0) + (t.cache?.read ?? 0) + (t.cache?.write ?? 0);
+  return sum > 0 ? sum : Number(t.total) || 0;
 }
 
 // "2,6M" / "34,5k" / "812" — compact; ru decimal comma, trailing ,0 trimmed.

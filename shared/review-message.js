@@ -124,11 +124,17 @@ export function reviewMarker(text) {
 }
 
 // Текст выполнения одобренного плана (ход «Выполни одобренный план»).
+// Когда пользователь не правил план, не дублируем до 60 КБ текста плана обратно в тот же чат.
 export function planExecText(plan, { lang = "ru", edited = false } = {}) {
   const en = langOf(lang) === "en";
+  if (!edited) {
+    return en
+      ? "The plan is approved as written. Implement it now, step by step. Do not re-plan."
+      : "План одобрен без правок. Выполни его сейчас, по шагам. Не составляй план заново.";
+  }
   const head = en
-    ? `The plan below is approved${edited ? " with my edits" : ""}. Implement it now, step by step. Do not re-plan.`
-    : `План ниже одобрен${edited ? " с моими правками" : ""}. Выполни его сейчас, по шагам. Не составляй план заново.`;
+    ? "The plan below is approved with my edits. Implement it now, step by step. Do not re-plan."
+    : "План ниже одобрен с моими правками. Выполни его сейчас, по шагам. Не составляй план заново.";
   return `${head}\n\n${String(plan ?? "").trim()}`;
 }
 

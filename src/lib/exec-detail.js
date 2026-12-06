@@ -38,17 +38,18 @@ export function mergeTurn(steps) {
 export function compactFeed(messages, { busy = false } = {}) {
   const list = Array.isArray(messages) ? messages : [];
   const turns = buildTurns(list, { busy });
+  const isCompacted = (m) => m?.info?.teleharness?.compacted === true;
   const out = [];
   let i = 0;
   while (i < list.length) {
     const m = list[i];
-    if (m?.info?.role !== "assistant") {
+    if (m?.info?.role !== "assistant" || isCompacted(m)) {
       out.push(m);
       i += 1;
       continue;
     }
     const steps = [];
-    while (i < list.length && list[i]?.info?.role === "assistant") steps.push(list[i++]);
+    while (i < list.length && list[i]?.info?.role === "assistant" && !isCompacted(list[i])) steps.push(list[i++]);
     const turn = turns.get(steps[0]?.info?.id);
     if (busy && !turn?.closed) continue; // being formed: the preloader shows instead
     out.push(mergeTurn(steps));

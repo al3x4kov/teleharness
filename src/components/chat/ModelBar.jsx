@@ -8,9 +8,10 @@
 // FEAT-18.4: the third pill — the chat's permission mode («Спрашивать»,
 // «Правки без вопросов», «Без вопросов» — the last one admin-only); it acts
 // from the next turn and cannot change while the chat is answering.
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { busyMap, claudeAgents, effectivePrefs, me, providerCfg, sessions, setSessionBinding } from "../../lib/store.js";
-import { PERM_MODES, bindingOf, claudeAgentName, defaultBinding, engineOf, modelName, permModeAvailable, permModeChoices, permModeOf } from "../../lib/engine.js";
+import { EFFORT_LEVELS, PERM_MODES, bindingOf, claudeAgentName, defaultBinding, effortOf, engineOf, mcpProfileOf, modelName, permModeAvailable, permModeChoices, permModeOf } from "../../lib/engine.js";
+import { api } from "../../lib/api.js";
 import { AgentPicker, ClaudeAgentPicker, Glyph, ModelPicker, PickerSheet } from "../Pickers.jsx";
 import { t } from "../../lib/i18n.js";
 import ContextMeter from "./ContextMeter.jsx";
@@ -20,7 +21,17 @@ const lockNote = () => t("modelBar.lockNote");
 
 // FEAT-18.5: messages — лента чата для строки контекста и расхода (ContextMeter).
 export default function ModelBar({ sessionId, hasMessages = false, messages = null }) {
-  const [sheet, setSheet] = useState(null); // "model" | "agent" | null
+  const [sheet, setSheet] = useState(null); // "model" | "agent" | "claude-agent" | "mode" | "effort" | "mcp-profile" | null
+  const [mcpProfiles, setMcpProfiles] = useState(null);
+  useEffect(() => {
+    if (sheet !== "mcp-profile" || mcpProfiles !== null) return;
+    let off = false;
+    api.getMcpProfiles().then(
+      (r) => { if (!off) setMcpProfiles(Array.isArray(r?.profiles) ? r.profiles : []); },
+      () => { if (!off) setMcpProfiles([]); },
+    );
+    return () => { off = true; };
+  }, [sheet, mcpProfiles]);
   const session = sessions.value.find((s) => s.id === sessionId);
   if (!session) return null;
   const bound = bindingOf(session);
@@ -48,6 +59,9 @@ export default function ModelBar({ sessionId, hasMessages = false, messages = nu
   const mode = PERM_MODES.find((x) => x.id === ((codex || acp) && rawModeId === "edits" ? "ask" : rawModeId));
   const busy = Boolean(busyMap.value[sessionId]);
   const planFirst = session?.teleharness?.planFirst === true; // FEAT-20.1
+  const effort = effortOf(session);
+  const mcpProfile = mcpProfileOf(session);
+  const showMcpProfile = admin && (claude || codex || acp);
 
   async function pickModel(m) {
     setSheet(null);
@@ -71,6 +85,18 @@ export default function ModelBar({ sessionId, hasMessages = false, messages = nu
     setSheet(null);
     if (a === b.agent) return;
     await setSessionBinding(sessionId, bound ? { agent: a } : { model: b.model, agent: a });
+  }
+
+  async function pickEffort(level) {
+    setSheet(null);
+    if (level === effort) return;
+    await setSessionBinding(sessionId, bound ? { effort: level } : { model: b.model, agent: b.agent, effort: level });
+  }
+
+  async function pickMcpProfile(profileId) {
+    setSheet(null);
+    if (profileId === mcpProfile) return;
+    await setSessionBinding(sessionId, bound ? { mcpProfile: profileId } : { model: b.model, agent: b.agent, mcpProfile: profileId });
   }
 
   return (
@@ -109,6 +135,17 @@ export default function ModelBar({ sessionId, hasMessages = false, messages = nu
             <span class="pill-label">{t("modelBar.planShort")}</span>
           </button>
         )}
+        <button class={"tune-pill" + (effort ? " is-active" : "")} type="button" aria-haspopup="dialog" onClick={() => setSheet("effort")}
+          aria-label={t("modelBar.effortLabel", { level: effort ?? t("modelBar.effortAuto") })} title={t("modelBar.effortTitle")}>
+          <span aria-hidden="true">⚡</span>
+          <span class="pill-label">{effort ? t(`modelBar.effort.${effort}`) : t("modelBar.effortShort")}</span>
+        </button>
+        {showMcpProfile && (
+          <button class={"tune-pill is-mcp" + (mcpProfile ? " is-active" : "")} type="button" aria-haspopup="dialog" onClick={() => setSheet("mcp-profile")}
+            aria-label={t("modelBar.mcpLabel", { name: mcpProfile ?? t("modelBar.mcpDefault") })} title={t("modelBar.mcpTitle")}>
+            <span class="pill-label">{mcpProfile === "none" ? t("modelBar.mcpNoneShort") : mcpProfile ? `MCP: ${mcpProfile}` : "MCP"}</span>
+          </button>
+        )}
       </div>
       {!locked && (
         <div class="model-bar-note">
@@ -119,7 +156,7 @@ export default function ModelBar({ sessionId, hasMessages = false, messages = nu
             : t("modelBar.note.opencode")}
         </div>
       )}
-      {locked && messages && <ContextMeter messages={messages} sid={sessionId} />}
+      {locked && messages && <ContextMeter messages={messages} sid={sessionId} session={session} />}
       {sheet === "model" && (
         <PickerSheet title={t("modelBar.modelSheet")} onClose={() => setSheet(null)}>
           <ModelPicker value={b.model} engine={locked ? b.engine : null} note={locked ? lockNote() : null} onPick={pickModel} />
@@ -153,6 +190,62 @@ export default function ModelBar({ sessionId, hasMessages = false, messages = nu
               );
             })}
             {showMode && <p class="picker-foot">{t("modelBar.modeFoot")}{admin ? "" : t("modelBar.modeFootTenant")}</p>}
+          </div>
+        </PickerSheet>
+      )}
+      {sheet === "effort" && (
+        <PickerSheet title={t("modelBar.effortSheet")} onClose={() => setSheet(null)}>
+          <div class="picker">
+            {[null, ...EFFORT_LEVELS].map((lvl) => {
+              const on = lvl === effort;
+              return (
+                <button key={lvl ?? "auto"} type="button" class={"picker-row" + (on ? " active" : "")} aria-pressed={on ? "true" : "false"} disabled={busy}
+                  onClick={() => pickEffort(lvl)}>
+                  <span class="picker-row-main">
+                    <span class="picker-row-title">{lvl ? t(`modelBar.effort.${lvl}`) : t("modelBar.effortAuto")}</span>
+                    <span class="picker-row-desc">{lvl ? t(`modelBar.effortDesc.${lvl}`) : t("modelBar.effortDesc.auto")}</span>
+                  </span>
+                  {on && <span class="picker-check"><Glyph name="check" size={18} /></span>}
+                </button>
+              );
+            })}
+            <p class="picker-foot">{t("modelBar.effortFoot")}</p>
+          </div>
+        </PickerSheet>
+      )}
+      {sheet === "mcp-profile" && showMcpProfile && (
+        <PickerSheet title={t("modelBar.mcpSheet")} onClose={() => setSheet(null)}>
+          <div class="picker">
+            <button type="button" class={"picker-row" + (!mcpProfile ? " active" : "")} aria-pressed={!mcpProfile ? "true" : "false"} disabled={busy}
+              onClick={() => pickMcpProfile(null)}>
+              <span class="picker-row-main">
+                <span class="picker-row-title">{t("modelBar.mcpDefault")}</span>
+                <span class="picker-row-desc">{t("modelBar.mcpDefaultDesc")}</span>
+              </span>
+              {!mcpProfile && <span class="picker-check"><Glyph name="check" size={18} /></span>}
+            </button>
+            <button type="button" class={"picker-row" + (mcpProfile === "none" ? " active" : "")} aria-pressed={mcpProfile === "none" ? "true" : "false"} disabled={busy}
+              onClick={() => pickMcpProfile("none")}>
+              <span class="picker-row-main">
+                <span class="picker-row-title">{t("modelBar.mcpNone")}</span>
+                <span class="picker-row-desc">{t("modelBar.mcpNoneDesc")}</span>
+              </span>
+              {mcpProfile === "none" && <span class="picker-check"><Glyph name="check" size={18} /></span>}
+            </button>
+            {(mcpProfiles ?? []).map((p) => {
+              const on = mcpProfile === p.id;
+              return (
+                <button key={p.id} type="button" class={"picker-row" + (on ? " active" : "")} aria-pressed={on ? "true" : "false"} disabled={busy}
+                  onClick={() => pickMcpProfile(p.id)}>
+                  <span class="picker-row-main">
+                    <span class="picker-row-title">{p.name || p.id}</span>
+                    <span class="picker-row-desc">{p.description || `${(p.enabledServers || []).length} MCP`}</span>
+                  </span>
+                  {on && <span class="picker-check"><Glyph name="check" size={18} /></span>}
+                </button>
+              );
+            })}
+            <p class="picker-foot">{t("modelBar.mcpFoot")}</p>
           </div>
         </PickerSheet>
       )}

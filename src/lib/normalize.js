@@ -1000,6 +1000,7 @@ export function dataUrlBytes(url) {
 export function buildTurns(messages, { busy = false } = {}) {
   const out = new Map();
   const list = Array.isArray(messages) ? messages : [];
+  const isCompacted = (m) => m?.info?.teleharness?.compacted === true;
   let i = 0;
   while (i < list.length) {
     const m = list[i];
@@ -1007,9 +1008,14 @@ export function buildTurns(messages, { busy = false } = {}) {
       i += 1;
       continue;
     }
-    const user = i > 0 && list[i - 1]?.info?.role === "user" ? list[i - 1] : null;
+    const compacted = isCompacted(m);
+    const user = !compacted && i > 0 && list[i - 1]?.info?.role === "user" ? list[i - 1] : null;
     const steps = [];
-    while (i < list.length && list[i]?.info?.role === "assistant") steps.push(list[i++]);
+    if (compacted) {
+      steps.push(list[i++]);
+    } else {
+      while (i < list.length && list[i]?.info?.role === "assistant" && !isCompacted(list[i])) steps.push(list[i++]);
+    }
     const tail = i >= list.length;
     const lastInfo = steps[steps.length - 1].info ?? {};
     const completedAt = parseTime(lastInfo.time?.completed);
@@ -1041,9 +1047,11 @@ export function buildTurns(messages, { busy = false } = {}) {
       }
     }
     turn.text = texts.join("\n\n");
-    const startAt = parseTime(user?.info?.time?.created ?? steps[0].info?.time?.created);
-    if (turn.completedAt != null && Number.isFinite(startAt) && turn.completedAt >= startAt) {
-      turn.durationMs = turn.completedAt - startAt;
+    if (!compacted) {
+      const startAt = parseTime(user?.info?.time?.created ?? steps[0].info?.time?.created);
+      if (turn.completedAt != null && Number.isFinite(startAt) && turn.completedAt >= startAt) {
+        turn.durationMs = turn.completedAt - startAt;
+      }
     }
     for (const s of steps) if (s.info?.id != null) out.set(s.info.id, turn);
   }

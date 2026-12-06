@@ -94,10 +94,11 @@ test("FEAT-03.22: too long → 400 in Russian, the stored prompt is unchanged; b
 });
 
 test("FEAT-03.22: opencode turns carry the user's prompt in `system`; a tenant cannot inject its own; others unaffected", async () => {
+  const stripJournal = (s) => String(s ?? "").replace(/\n\nЖурнал этого чата[^\n]*/g, "");
   let r = await api("/teleharness/api/session/ses_a/prompt", { method: "POST", token: alice.token, body: { parts: [{ type: "text", text: "hi" }], system: "SNEAKY" } });
   assert.ok(r.status < 300, `alice prompt ${r.status}`);
-  // FEAT-05.29: перед инструкциями пользователя — правило портала о файлах
-  assert.equal(lastPrompt("ses_a").body.system, PORTAL_FILE_RULE + "\n\nНачинай ответ со слова ПРОБА");
+  // FEAT-05.29 + FEAT-09.33: перед инструкциями пользователя — правило портала о файлах (и детерминированный путь журнала)
+  assert.equal(stripJournal(lastPrompt("ses_a").body.system), PORTAL_FILE_RULE + "\n\nНачинай ответ со слова ПРОБА");
   // the same text rides the turn as a hidden synthetic part (agents with long prompts follow it in existing chats)
   const rem = lastPrompt("ses_a").body.parts.filter((p) => p.synthetic && /<system-reminder>/.test(p.text));
   assert.equal(rem.length, 1);
@@ -105,14 +106,14 @@ test("FEAT-03.22: opencode turns carry the user's prompt in `system`; a tenant c
 
   r = await api("/teleharness/api/session/ses_b/prompt", { method: "POST", token: bob.token, body: { parts: [{ type: "text", text: "hi" }], system: "SNEAKY" } });
   assert.ok(r.status < 300, `bob prompt ${r.status}`);
-  assert.equal(lastPrompt("ses_b").body.system, PORTAL_FILE_RULE, "bob: only the portal rule (FEAT-05.29) — no prompt of his own, alice's never leaks, his injected one is dropped");
+  assert.equal(stripJournal(lastPrompt("ses_b").body.system), PORTAL_FILE_RULE, "bob: only the portal rule (FEAT-05.29) — no prompt of his own, alice's never leaks, his injected one is dropped");
   assert.equal(JSON.stringify(lastPrompt("ses_b").body).includes("ПРОБА"), false, "no reminder of alice's prompt in bob's turn");
 
   // cleared → the next turn goes with the built-in prompt only
   r = await api("/teleharness/api/me/system-prompt", { method: "PUT", token: alice.token, body: { text: "" } });
   assert.equal((await r.json()).text, "");
   await api("/teleharness/api/session/ses_a/prompt", { method: "POST", token: alice.token, body: { parts: [{ type: "text", text: "hi" }] } });
-  assert.equal(lastPrompt("ses_a").body.system, PORTAL_FILE_RULE, "cleared: only the portal rule stays");
+  assert.equal(stripJournal(lastPrompt("ses_a").body.system), PORTAL_FILE_RULE, "cleared: only the portal rule stays");
   assert.equal(lastPrompt("ses_a").body.parts.some((p) => p.synthetic), false, "no hidden part without a user prompt");
 });
 

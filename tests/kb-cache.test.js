@@ -41,7 +41,7 @@ test("zoneForUser: admin → admin root; tenant → own obsidianRoot or tenant v
 test("buildSnapshot admin: marker, project note, tasks, lessons, digest pointers, admin rules", () => {
   const zone = zoneForUser({}, { admin: true, adminRoot: ADMIN, tenantVault: TV, home: "C:\\Users\\dev" });
   const s = buildSnapshot({ dir: "D:\\Apps\\teleharness", sid: "ses_now", zone, now: new Date(2026, 10, 4, 9, 5) });
-  assert.match(s, /^\[obsidian-cache\] Активный кэш проекта «teleharness» \(D:\\Apps\\teleharness\), собран 2026-11-04 09:05\./);
+  assert.match(s, /^\[obsidian-cache\] Активный кэш проекта «teleharness» \(D:\\Apps\\teleharness\), дата 2026-11-04\./);
   for (const re of [/Портал teleharness/, /Задача администратора/, /Урок про рестарты \(area: ops\)/, /sessions\/2026-11-03-ses_prev\.md/, /Правила кэша: .*agents[\\/]_index\.md/]) assert.match(s, re);
   // BUG-169: a question about the user → search the admin vault first
   assert.match(s, /Вопрос о самом пользователе .*сначала поищи в базе знаний .*agents/)

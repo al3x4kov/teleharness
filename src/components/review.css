@@ -204,3 +204,10 @@
 .rv-vform { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
 .rv-vfield { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 600; min-width: 0; }
 .rv-vfield .bd-select { width: 100%; box-sizing: border-box; }
+.rv-verify-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.rv-verify-banner.is-error { border-color: color-mix(in srgb, var(--bd-err) 55%, var(--border)); }
+.rv-verify-banner-text { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.rv-verify-banner-actions { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rv-verify-banner-actions .bd-btn { min-height: 44px; }
+.rv-verify-dismiss { min-width: 44px; padding: 0 10px; font-size: 18px; line-height: 1; }
+

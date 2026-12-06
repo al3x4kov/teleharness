@@ -124,7 +124,14 @@ export function reviewRoutes(deps) {
         });
       },
     },
-    idRoute("", "GET", async ({ res, user, admin }, id) => sendJson(res, 200, await reviews.detail(user.id, id, { untrusted: untrustedOf(user, admin, id), admin }))),
+    idRoute("", "GET", async ({ res, user, admin }, id) => {
+      const detail = await reviews.detail(user.id, id, { untrusted: untrustedOf(user, admin, id), admin });
+      const active = runningVerify.get(`${user.id}:${id}`) ?? null;
+      return sendJson(res, 200, {
+        ...detail,
+        verifying: active ? { startedAt: active.startedAt, engine: active.engine, model: active.model } : null,
+      });
+    }),
     idRoute("/diff", "GET", async ({ res, url, user, admin }, id) => {
       const q = url.searchParams;
       const raw = q.get("raw") === "1";
@@ -144,11 +151,24 @@ export function reviewRoutes(deps) {
       const projectDir = projectDirOfItem(user, id);
       const allowedDir = projectDir && (!deps.dirAllowed || deps.dirAllowed(user, projectDir));
       const openspecChanges = allowedDir ? await listProjectOpenSpecChanges(projectDir) : [];
+      const active = runningVerify.get(`${user.id}:${id}`) ?? null;
       return sendJson(res, 200, {
         ...opts,
         openspecChanges,
-        busy: runningVerify.has(`${user.id}:${id}`),
+        busy: Boolean(active),
+        running: active ? { startedAt: active.startedAt, engine: active.engine, model: active.model } : null,
       });
+    }),
+    // BUG-398: отмена активной верификации и освобождение слота runningVerify
+    idRoute("/verify/cancel", "POST", async ({ res, user }, id) => {
+      const runKey = `${user.id}:${id}`;
+      const active = runningVerify.get(runKey);
+      if (!active) return sendJson(res, 200, { ok: true, cancelled: false });
+      runningVerify.delete(runKey);
+      try {
+        active.controller?.abort();
+      } catch {}
+      return sendJson(res, 200, { ok: true, cancelled: true });
     }),
     // FEAT-22.1: запуск независимой кросс-модельной верификации текущей ревизии
     idRoute("/verify", "POST", async ({ req, res, user, admin }, id) => {
@@ -189,9 +209,14 @@ export function reviewRoutes(deps) {
         specText = loaded.text;
       }
 
-      runningVerify.set(runKey, Date.now());
+      const controller = new AbortController();
+      const entry = { startedAt: Date.now(), controller, engine, model };
+      runningVerify.set(runKey, entry);
       try {
         const diffData = await reviews.collectDiffText(user.id, id, { untrusted: untrustedOf(user, admin, id) });
+        if (controller.signal.aborted) {
+          return sendJson(res, 499, { error: "Проверка отменена", code: "verify-cancelled", cancelled: true });
+        }
         const verdict = await deps.verifier.run({
           user,
           admin,
@@ -207,11 +232,20 @@ export function reviewRoutes(deps) {
           revision: diffData.revision,
           truncated: diffData.truncated,
           lang,
+          signal: controller.signal,
         });
+        if (controller.signal.aborted) {
+          return sendJson(res, 499, { error: "Проверка отменена", code: "verify-cancelled", cancelled: true });
+        }
         const saved = await reviews.recordVerification(user.id, id, verdict);
         return sendJson(res, 200, saved);
+      } catch (err) {
+        if (controller.signal.aborted) {
+          return sendJson(res, 499, { error: "Проверка отменена", code: "verify-cancelled", cancelled: true });
+        }
+        throw err;
       } finally {
-        runningVerify.delete(runKey);
+        if (runningVerify.get(runKey) === entry) runningVerify.delete(runKey);
       }
     }),
     // FEAT-22.1: идемпотентный перенос находок верификатора в черновики комментариев ревью

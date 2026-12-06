@@ -42,7 +42,8 @@ import { createOcClient } from "./lib/oc-client.js"; // FEAT-16.3 (3.3): кли�
 import { hostStats, opencodeVersion, harnessVersions, setOpencodeInfoSource } from "./lib/host.js";
 import { usageStats } from "./lib/usage.js";
 import { subscriptionCards } from "./lib/subscriptions.js";
-import { JournalWriter, isJournalAccess, journalRule } from "./lib/chat-journal.js";
+import { JournalWriter, buildCompactSummary, isJournalAccess, journalRule, renderJournal } from "./lib/chat-journal.js";
+import { resolveChatMcpConfig } from "./lib/mcp-control.js";
 import { ChatSearchIndex } from "./lib/chat-search.js"; // FEAT-01.60
 import { RelayStore, marksForJournal, mergeFeeds, missedTurns, planRelay, relayMark, relayRule, withCatchUp } from "./lib/relay.js";
 import { AUTO_RELAY_ORDER_MAX, cleanAutoRelay, createAutoRelay, readAutoRelay } from "./lib/auto-relay.js"; // FEAT-18.6
@@ -90,7 +91,7 @@ import { chatStepRunner } from "./lib/temporal/chat-step.js";
 import { prStepRunner } from "./lib/temporal/pr-step.js";
 import { projectCandidate } from "./lib/temporal/workspace.js";
 import { PORTAL_FILE_RULE, SYSTEM_PROMPT_MAX, cleanSystemPrompt, withUserSystem, withUserSystemBody } from "./lib/user-prompt.js";
-import { withGlmVariant, withGlmVariantBody } from "./lib/glm-variant.js";
+import { isGlm53, withGlmVariant, withGlmVariantBody } from "./lib/glm-variant.js";
 import { commandBody, parseSlash } from "./lib/slash.js";
 import { createInstanceHealth } from "./lib/instance-health.js";
 import { createInstanceReaper } from "./lib/instance-reaper.js";
@@ -644,6 +645,7 @@ const hub = new EventHub({
   maxPromptReplays: STALL_REPLAY_MAX,
   pendingStatePath: path.join(DATA_DIR, "hub-pending.json"), // BUG-07.12: replay counters survive restarts
   loopAbortCount: config.TELEHARNESS_LOOP_ABORT_COUNT, // BUG-07.7 (0 disables)
+  onLoopAbort: (sid) => { claude.abort(sid); },
   promptUnstickMs: config.TELEHARNESS_PROMPT_UNSTICK_MS, // BUG-07.10
   // FEAT-16.3 (tasks 3.3): все обращения хаба к opencode — через общий
   // клиент OC (TELEHARNESS_OC_API, пароль — только Authorization).
@@ -893,6 +895,16 @@ titler = new AutoTitler({
           model: config.TELEHARNESS_TITLE_MODEL,
           timeoutMs: config.TELEHARNESS_TITLE_TIMEOUT_MS,
           token: process.env.CLAUDE_CODE_OAUTH_TOKEN || null,
+          onResult: (rec) => {
+            try {
+              costRecorder?.service?.({
+                engine: "claude",
+                sid: rec.sid ?? null,
+                model: { providerID: CLAUDE_PROVIDER, modelID: rec.model || config.TELEHARNESS_TITLE_MODEL },
+                result: rec,
+              });
+            } catch {}
+          },
         })
       : null,
 });
@@ -975,11 +987,11 @@ function dropJournal(id, dir) {
     if (err?.code !== "ENOENT") errLog("journal.drop", err);
   }
 }
-// Правила портала для хода: показ файлов + (когда журнал уже есть) где лежит журнал чата.
+// Правила портала для хода: показ файлов + стабильный путь журнала чата с первого хода (кэш промпта).
 function portalRulesFor(sid, dir) {
   let file = null;
   try {
-    file = journal.fileOf(sid, kbZoneOfDir(dir)?.root ?? null);
+    file = journal.plannedFileOf(sid, kbZoneOfDir(dir)?.root ?? null);
   } catch {}
   return [PORTAL_FILE_RULE, file ? journalRule(file) : "", relayRule(relays.get(sid), file), worktreeNote(sid)].filter(Boolean).join("\n\n"); // FEAT-20.7
 }
@@ -2421,7 +2433,7 @@ if (process.env.TELEHARNESS_TEMPORAL_PIPELINES === "1") {
       bindings.set(created.id,binding);hub.syncDirectories();fetchSessionIndex(true).catch(()=>{});
       return created.id;
     },
-    dispatchTurn:async({res,sid,directory,project,user,text,engine=null,worktree=null})=>{
+    dispatchTurn:async({res,sid,directory,project,user,text,engine=null,worktree=null,includeKb=false,includeUserPrompt=false,mcpProfile="none"})=>{
       const admin=isAdmin(user),binding=bindings.get(sid);
       const effEngine=engine??binding?.engine??"claude";
       if(effEngine==="opencode") {
@@ -2435,7 +2447,7 @@ if (process.env.TELEHARNESS_TEMPORAL_PIPELINES === "1") {
         }
         const race=await markPrompted(sid,binding);if(race){res.writeHead(409);return res.end(race);}
         try { await instanceHealth.ready(dir); await instanceHealth.heal(dir); instanceHealth.warm(dir); } catch (err) { errLog("temporal.opencode.health", err); }
-        const sysTurn=withUserSystem({parts:[{type:"text",text}]},getSystemPrompt(user.id),{admin,portal:""});
+        const sysTurn=withUserSystem({parts:[{type:"text",text}]},includeUserPrompt?getSystemPrompt(user.id):"",{admin,portal:""});
         const sysMeta=typeof sysTurn?.system==="string" && sysTurn.system ? {system:sysTurn.system} : null;
         const modelRef=cleanModel(binding?.model);
         const variant=modelRef ? withGlmVariant({model:modelRef},config.TELEHARNESS_GLM_VARIANT).variant??null : null;
@@ -2459,11 +2471,13 @@ if (process.env.TELEHARNESS_TEMPORAL_PIPELINES === "1") {
       }
       const chatDir=admin||!project?directory:project,workDir=worktree?.path??(admin||!project?null:directory);
       const race=await markPrompted(sid,binding);if(race){res.writeHead(409);return res.end(race);}
+      const mcpOverride=admin && mcpProfile ? resolveChatMcpConfig({dataDir:DATA_DIR,home:HOME_DIR,claudeMcpConfig:config.TELEHARNESS_CLAUDE_MCP_CONFIG},mcpProfile,config.TELEHARNESS_CLAUDE_MCP_CONFIG) : null;
       return claude.dispatch({res,sid,dir:chatDir,body:Buffer.from(JSON.stringify(applyBinding({parts:[{type:"text",text}]},binding))),
-        access:admin?"admin":"tenant",acpOwner:engineAllowed(user,"acp")?acpAuthOwner(user):null,agent:null,
-        kbZone:kbZoneForUser(user,{admin,adminRoot:config.TELEHARNESS_KB_ROOT,tenantVault:config.TELEHARNESS_TENANT_VAULT,home:admin?HOME_DIR:null}),
-        jail:admin?null:tenantJailFor(chatDir,config.TELEHARNESS_TENANT_HOME),systemPrompt:getSystemPrompt(user.id),portalNote:"",workDir,permMode:null,
+        access:admin?"admin":"tenant",userId:user.id,acpOwner:engineAllowed(user,"acp")?acpAuthOwner(user):null,agent:null,
+        kbZone:includeKb?kbZoneForUser(user,{admin,adminRoot:config.TELEHARNESS_KB_ROOT,tenantVault:config.TELEHARNESS_TENANT_VAULT,home:admin?HOME_DIR:null}):null,
+        jail:admin?null:tenantJailFor(chatDir,config.TELEHARNESS_TENANT_HOME),systemPrompt:includeUserPrompt?getSystemPrompt(user.id):"",portalNote:"",workDir,permMode:null,
         nonInteractive:true,
+        mcpOverride,
         writableRoots:worktree?.commonDir?[worktree.commonDir]:null});
     },
     prepareWorktree:prepareRunWorktree,
@@ -2706,6 +2720,7 @@ const API_ROUTES = validateTable([
       acpOwner: acpAuthOwner,
       token: process.env.CLAUDE_CODE_OAUTH_TOKEN || null,
       oc: OC,
+      commitModel: config.TELEHARNESS_COMMIT_MODEL || "",
     },
   }),
   // FEAT-20.7: рабочие копии (routes/worktrees.js)
@@ -2800,7 +2815,8 @@ const API_ROUTES = validateTable([
     search: (c) => sessionSearchRoute(c),
     binding: (c) => sessionBindingRoute(c),
     action: (c) => sessionActionRoute(c),
-    plan: (c) => sessionPlanRoute(c),
+    plan: (c) => sessionPlanRoute(c), // FEAT-20.37: GET /teleharness/api/session/:id/plan
+    compact: (c) => sessionCompactRoute(c), // POST /teleharness/api/session/:id/compact
     revert: async (c) => {
       await sessionRevertRoute(c);
       // FEAT-01.60: откат/возврат хода меняет историю — обновляем поисковый индекс.
@@ -3045,6 +3061,9 @@ async function sessionBindingRoute({ req, res, url, user, admin, match }) {
       return sendJson(res, out.status, out.body);
     }
     // FEAT-13.17: Claude agents are admin-only and must exist in the catalog.
+    if (!admin && Object.prototype.hasOwnProperty.call(body, "mcpProfile") && body.mcpProfile !== null) {
+      return sendJson(res, 403, { error: "mcpProfile is admin-only", teleharness: current });
+    }
     const r = patchBinding(current, body, { claudeAgentOk: (a) => admin && claudeAgents.has(a) });
     if (r.error) return sendJson(res, r.status, { error: r.error, teleharness: current });
     // FEAT-18.4: the permission mode — acts from the next turn, never changes
@@ -3082,6 +3101,68 @@ async function sessionPlanRoute({ res, user, admin, match }) {
     if (!dirAllowed(user, dir)) return sendJson(res, 403, { error: "outside your scope" });
   }
   return sendJson(res, 200, { sessionID: id, todos: hub.planOf(id) ?? [] });
+}
+
+// Token Efficiency / BUG-503: POST /teleharness/api/session/:id/compact { mode?: "compact" | "fork", summary?: string }
+async function sessionCompactRoute({ req, res, user, admin, match }) {
+  const id = match[1];
+  const dir = claude.dirOf(id) ?? (await resolveSessionDir(id));
+  if (dir == null) return sendJson(res, 404, { error: "session not found" });
+  if (!admin && !dirAllowed(user, dir)) return sendJson(res, 403, { error: "outside your scope" });
+  const body = (await readJsonBody(req, 64 * 1024)) ?? {};
+  if (typeof body !== "object" || Array.isArray(body)) return sendJson(res, 400, { error: "bad json body" });
+  const mode = body.mode === "fork" ? "fork" : "compact";
+  if (hub.busySnapshot()[id] || claude.busySnapshot()[id]) {
+    return sendJson(res, 409, { error: "Дождитесь завершения текущего хода" });
+  }
+  return withSessionLock(id, async () => {
+    const rec = await sessionRecord(id, true).catch(() => null);
+    const binding = bindingFor(id, rec);
+    const own = claude.has(id) ? claude.messages(id) : null;
+    const up = await ocWholeMessages(id, dir).catch(() => null);
+    const messages = own && up ? mergeFeeds(own, up) : own ?? up ?? [];
+    if (!messages.length && !(typeof body.summary === "string" && body.summary.trim())) {
+      return sendJson(res, 400, { error: "В чате ещё нет сообщений для сжатия" });
+    }
+    const title = claude.titleInfo(id)?.title || rec?.title || "";
+    const zoneRoot = kbZoneOfDir(dir)?.root ?? null;
+    const jFile = journal.plannedFileOf(id, zoneRoot);
+    journal.flush(id).catch(() => {});
+    const summary = typeof body.summary === "string" && body.summary.trim()
+      ? body.summary.trim().slice(0, 6200)
+      : buildCompactSummary({ id, title, dir, messages, journalFile: jFile, relayMarks: marksForJournal(relays.get(id)) });
+
+    // In-place compaction on runner engines (Claude / Codex / ACP): reset CLI session ID + seed pendingHandoff.
+    if (mode === "compact" && isRunnerEngine(binding?.engine) && claude.has(id)) {
+      const r = claude.resetContext(id, summary, {
+        dir,
+        modelID: binding?.model?.modelID ?? null,
+        providerID: binding?.model?.providerID ?? null,
+      });
+      if (!r.ok) return sendJson(res, r.status || 400, { error: r.error });
+      sessionListCache.bump();
+      return sendJson(res, 200, { ...r, fromSid: id });
+    }
+
+    // Fork into a clean fresh session (works across ALL engines including OpenCode).
+    const created = await OC.createSession({ directory: dir, timeoutMs: DEFAULT_OPTS.timeoutMs });
+    if (!created?.id) return sendJson(res, 502, { error: "Не удалось создать новый чат" });
+    const newSid = created.id;
+    const newTitle = title ? `${title.replace(/\s*\(сжато\)$/, "")} (сжато)` : "Продолжение (сжато)";
+    await OC.patchSession(newSid, { directory: dir, title: newTitle, timeoutMs: DEFAULT_OPTS.timeoutMs }).catch(() => {});
+    if (binding) {
+      const nextBinding = makeBinding(
+        { model: binding.model, agent: binding.agent, permMode: binding.permMode, planFirst: binding.planFirst, effort: binding.effort, mcpProfile: binding.mcpProfile },
+        { prompted: false, claudeAgentOk: (a) => admin && claudeAgents.has(a) },
+      );
+      if (nextBinding) bindings.set(newSid, nextBinding);
+    }
+    hub.syncDirectories();
+    fetchSessionIndex(true).catch(() => {});
+    const handoffPrompt = `[Сжатый контекст из чата ${id}]\n${summary}\n[Конец сжатого контекста]\n\nПродолжаем работу. `;
+    hub.emit({ type: "teleharness.compacted", properties: { sessionID: id, mode: "fork", newSid, summaryChars: summary.length } }, dir);
+    return sendJson(res, 200, { ok: true, mode: "fork", sid: newSid, fromSid: id, title: newTitle, summaryChars: summary.length, handoffPrompt });
+  });
 }
 
 async function sessionActionRoute({ req, res, url, user, admin, match }) {
@@ -3351,7 +3432,12 @@ async function sessionActionRoute({ req, res, url, user, admin, match }) {
     // FEAT-13.9: the CLI permission profile follows the caller's role.
     // FEAT-13.17: the agent comes from the binding only (admin chats).
     const planTurn = notePlanTurn(id, binding, user, req);
-    if (isRunnerEngine(binding?.engine))
+    if (isRunnerEngine(binding?.engine)) {
+      const jFile = journal.plannedFileOf(id, kbZoneOfDir(dir)?.root ?? null);
+      const baseMcp = config.TELEHARNESS_CLAUDE_MCP_CONFIG || null;
+      const mcpOverride = admin && binding?.mcpProfile
+        ? resolveChatMcpConfig({ dataDir: DATA_DIR, home: HOME_DIR, claudeMcpConfig: baseMcp || "" }, binding.mcpProfile, baseMcp)
+        : null;
       return claude.dispatch({
         res, sid: id, dir, body: Buffer.isBuffer(out) ? out : Buffer.from(String(out)),
         access: admin ? "admin" : "tenant", acpOwner: engineAllowed(user, "acp") ? acpAuthOwner(user) : null,
@@ -3362,8 +3448,8 @@ async function sessionActionRoute({ req, res, url, user, admin, match }) {
         jail: admin ? null : tenantJailFor(dir, config.TELEHARNESS_TENANT_HOME),
         // FEAT-03.22: the user's own system prompt (added to the built-in one).
         systemPrompt: getSystemPrompt(user.id),
-        // FEAT-11.18: где лежит журнал этого чата (если он уже есть)
-        portalNote: [journalRule(journal.fileOf(id, kbZoneOfDir(dir)?.root ?? null)), relayRule(relays.get(id), journal.fileOf(id, kbZoneOfDir(dir)?.root ?? null)), worktreeNote(id)].filter(Boolean).join("\n\n"),
+        // FEAT-11.18: стабильный путь журнала с хода 1 (не ломает prompt cache между 1 и 2 ходом)
+        portalNote: [journalRule(jFile), relayRule(relays.get(id), jFile), worktreeNote(id)].filter(Boolean).join("\n\n"),
         // FEAT-04.12 stage B: a tenant chat with its own subfolder runs the CLI there.
         // FEAT-20.7: чат с рабочей копией — CLI в копии; Codex пишет в общий .git.
         workDir: wtDir ?? (admin ? null : existingChatFolder(dir, id)),
@@ -3371,7 +3457,10 @@ async function sessionActionRoute({ req, res, url, user, admin, match }) {
         // FEAT-18.4: the chat's permission mode (null = the role default, as before).
         // FEAT-20.1: «Сначала план» — ход без одобренного плана идёт в режиме plan (только чтение).
         permMode: planTurn ? "plan" : cleanPermMode(binding.permMode) ? effectivePermMode(binding, { admin }) : null,
+        effort: binding?.effort ?? null,
+        mcpOverride,
       });
+    }
     // BUG-07.10: a busy-but-silent hung run would swallow «Продолжай» —
     // the hub aborts it first so this prompt starts a fresh run.
     try {
@@ -3390,7 +3479,7 @@ async function sessionActionRoute({ req, res, url, user, admin, match }) {
     }
     // FEAT-03.22: the user's own system prompt rides `system` of every turn
     // (opencode adds it to the agent's prompt); a tenant cannot send its own.
-    // BUG-180: a GLM-5.3 turn without a variant runs on TELEHARNESS_GLM_VARIANT (default max).
+    // BUG-180: a GLM-5.3 turn without a variant runs on TELEHARNESS_GLM_VARIANT (default high).
     if (OC.api === "v2") {
       // FEAT-16.3 (tasks 3.5): модель/агент/вариант в v2 — состояние сессии
       // (POST /model, /agent ПЕРЕД ходом), system — плагин-мост (4.4, пока
@@ -3407,9 +3496,15 @@ async function sessionActionRoute({ req, res, url, user, admin, match }) {
       const sysMeta = typeof turn?.system === "string" && turn.system ? { system: turn.system } : null;
       const model = cleanModel(turn?.model);
       const agent = typeof turn?.agent === "string" && turn.agent ? turn.agent : null;
-      // BUG-180 в языке v2: вариант едет в POST /model (design §115), а не в
-      // тело хода — тот же withGlmVariant, только к паре модель+вариант.
-      const variant = turn?.variant ?? (model ? withGlmVariant({ model }, config.TELEHARNESS_GLM_VARIANT).variant ?? null : null);
+      // BUG-180 + per-chat effort: binding.effort overrides default TELEHARNESS_GLM_VARIANT
+      const rawEffort = binding?.effort ?? null;
+      const variant = turn?.variant ?? (
+        rawEffort === "off"
+          ? null
+          : rawEffort
+            ? (isGlm53(model) && rawEffort === "medium" ? "high" : rawEffort)
+            : (model ? withGlmVariant({ model }, config.TELEHARNESS_GLM_VARIANT).variant ?? null : null)
+      );
       const parts = Array.isArray(turn?.parts) ? turn.parts : [{ type: "text", text: String(out) }];
       try {
         await OC.enqueueTurn(id, async () => {
@@ -3442,7 +3537,10 @@ async function sessionActionRoute({ req, res, url, user, admin, match }) {
       return;
     }
     out = withUserSystemBody(out, getSystemPrompt(user.id), admin, portalRulesFor(id, dir)); // FEAT-05.29, FEAT-11.18
-    out = withGlmVariantBody(out, config.TELEHARNESS_GLM_VARIANT);
+    const v1Effort = binding?.effort ?? null;
+    if (v1Effort !== "off") {
+      out = withGlmVariantBody(out, v1Effort ? (v1Effort === "medium" ? "high" : v1Effort) : config.TELEHARNESS_GLM_VARIANT);
+    }
     return proxyRequest(req, res, withDir(`/session/${id}/prompt_async`, upQ), { ...PROMPT_OPTS, body: Buffer.isBuffer(out) ? out : Buffer.from(String(out)) });
   }
   if (action === "abort" && req.method === "POST") {
@@ -4005,6 +4103,40 @@ const withClaudeActivity = (list) =>
     return Number.isFinite(up) && up >= at ? s : { ...s, time: { ...s.time, updated: at } };
   });
 
+// BUG-501: upstream opencode returns tokens={0,...} for Claude, Codex, and ACP
+// shell sessions. Enrich every session in GET /api/session from usage-ledger
+// (epoch-cached) and claude-sessions.json so list & chat context work for all engines.
+const sumSessionTokens = (t) => {
+  if (!t || typeof t !== "object") return 0;
+  const n = (v) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
+  const sum = n(t.input) + n(t.output) + n(t.reasoning) + n(t.cache?.read) + n(t.cache?.write);
+  return sum > 0 ? sum : n(t.total);
+};
+const withSessionTokens = (list) => {
+  let ledgerMap = null;
+  try { ledgerMap = costReports?.sessionTokensMap?.() ?? null; } catch {}
+  return list.map((s) => {
+    if (!s || typeof s !== "object" || typeof s.id !== "string") return s;
+    const led = ledgerMap?.get(s.id) ?? null;
+    const cl = claude.tokensOf?.(s.id) ?? null;
+    if (!led && !cl) return s;
+    const upTotal = sumSessionTokens(s.tokens);
+    const best = (led?.total ?? 0) >= (cl?.total ?? 0) ? (led ?? cl) : cl;
+    const patch = {};
+    if (best && best.total > 0 && best.total > upTotal) patch.tokens = best.tokens;
+    if (cl?.compacted) {
+      patch.contextUsed = Number(cl.contextUsed) > 0 ? Number(cl.contextUsed) : 0;
+      patch.compacted = true;
+    } else {
+      const ctxUsed = (cl?.contextUsed > 0 ? cl.contextUsed : 0) || (led?.contextUsed > 0 ? led.contextUsed : 0);
+      if (ctxUsed > 0 && !(Number(s.contextUsed) > 0)) patch.contextUsed = ctxUsed;
+    }
+    const ctxWindow = cl?.contextWindow > 0 ? cl.contextWindow : 0;
+    if (ctxWindow > 0 && !(Number(s.contextWindow) > 0)) patch.contextWindow = ctxWindow;
+    return Object.keys(patch).length ? { ...s, ...patch } : s;
+  });
+};
+
 const sessionListCache = createListCache({ staleMs: config.TELEHARNESS_LIST_STALE_MS }); // BUG-260
 
 // FEAT-01.60: серверный полнотекстовый поиск по вопросам и ответам доступных пользователю чатов.
@@ -4111,7 +4243,7 @@ async function sessionListRoute({ req, res, url, user, admin, match }) {
     const out = (admin ? list : list.filter((s) => dirAllowed(user, s?.directory))).filter((s) => !isTempSessionDir(s?.directory));
     // FEAT-09.32: strip unused `permissions`/`permission` rulesets (~36% payload)
     // and emit weak ETag so repeat polls / reloads short-circuit with 304.
-    const payload = withClaudeActivity(titler.overlay(out)).map((s) => {
+    const payload = withSessionTokens(withClaudeActivity(titler.overlay(out))).map((s) => {
       const bound = withBinding(s);
       if (!bound || typeof bound !== "object" || (!("permissions" in bound) && !("permission" in bound))) return bound;
       const { permissions: _p1, permission: _p2, ...rest } = bound;

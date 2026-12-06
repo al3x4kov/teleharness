@@ -813,6 +813,8 @@ function UserNetworkTab({ users, offline, onReload }) {
     return () => { alive = false; };
   }, [selectedId]);
 
+  const [domainsTouched, setDomainsTouched] = useState(false);
+
   const validateLines = (rawText) => {
     const lines = rawText.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
     const errs = [];
@@ -825,9 +827,14 @@ function UserNetworkTab({ users, offline, onReload }) {
     return { errs, clean };
   };
 
+  const liveValidation = validateLines(domainsText);
+  const liveErrors = liveValidation.errs;
+  const shownErrors = fieldErrors.length > 0 ? fieldErrors : (domainsTouched ? liveErrors : []);
+
   const onSave = async (e) => {
     e.preventDefault();
     if (!selectedId) return;
+    setDomainsTouched(true);
     const { errs, clean } = validateLines(domainsText);
     setFieldErrors(errs);
     if (errs.length > 0) return;
@@ -836,6 +843,8 @@ function UserNetworkTab({ users, offline, onReload }) {
     try {
       await saveUserNetwork(selectedId, { mode, domains: clean });
       setDomainsText(clean.join("\n"));
+      setFieldErrors([]);
+      setDomainsTouched(false);
       setNotice({ tone: "ok", text: t("sec.networkSaved") });
       onReload?.();
     } catch (err) {
@@ -870,7 +879,7 @@ function UserNetworkTab({ users, offline, onReload }) {
               id="sec-net-user"
               class="sec-select"
               value={selectedId}
-              onChange={(e) => setSelectedId(e.currentTarget.value)}
+              onChange={(e) => { setSelectedId(e.currentTarget.value); setDomainsTouched(false); }}
             >
               {list.map((u) => (
                 <option key={u.id} value={u.id}>{u.name} ({u.role === "admin" ? t("sec.roleAdmin") : t("sec.roleMember")})</option>
@@ -903,21 +912,28 @@ function UserNetworkTab({ users, offline, onReload }) {
             <label htmlFor="sec-net-domains">{t("sec.allowedDomainsPerLine")}</label>
             <textarea
               id="sec-net-domains"
-              class={"sec-textarea" + (fieldErrors.length ? " is-invalid" : "")}
+              class={"sec-textarea" + (shownErrors.length ? " is-invalid" : "")}
+              aria-invalid={shownErrors.length ? "true" : undefined}
               placeholder={"api.example.com\n*.docs.example.com"}
               value={domainsText}
               disabled={loading || busy}
               onInput={(e) => {
-                setDomainsText(e.currentTarget.value);
-                if (fieldErrors.length) setFieldErrors(validateLines(e.currentTarget.value).errs);
+                const next = e.currentTarget.value;
+                setDomainsText(next);
+                setDomainsTouched(true);
+                setFieldErrors(validateLines(next).errs);
+              }}
+              onBlur={(e) => {
+                setDomainsTouched(true);
+                setFieldErrors(validateLines(e.currentTarget.value).errs);
               }}
             />
             <div class="set-hint">
               {t("sec.patternPrefix")}<code>*.example.com</code>{t("sec.patternMid1")}<b>{t("sec.patternNot")}</b>{t("sec.patternMid2")}<code>example.com</code>{t("sec.patternSuffix")}
             </div>
-            {fieldErrors.length > 0 && (
+            {shownErrors.length > 0 && (
               <div class="sec-field-err" role="alert">
-                {fieldErrors.map((fe) => (
+                {shownErrors.map((fe) => (
                   <div key={`${fe.value}-${fe.error}`}><b>{fe.value}:</b> {fe.error}</div>
                 ))}
               </div>
@@ -942,7 +958,7 @@ function UserNetworkTab({ users, offline, onReload }) {
           )}
 
           <div class="sec-actions">
-            <button class="access-btn is-primary" type="submit" disabled={busy || loading || offline}>
+            <button class="access-btn is-primary" type="submit" disabled={busy || loading || offline || liveErrors.length > 0}>
               {busy ? t("sec.saving") : t("sec.saveNetworkPolicy")}
             </button>
           </div>

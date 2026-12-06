@@ -193,10 +193,12 @@ async function main(prompt) {
     process.stderr.write("fake: expected -p --input-format text|stream-json\n");
     return exit(2);
   }
-  // Title generator mode (lib/title.js, BUG-13.14): plain text out.
+  // Title generator mode (lib/title.js, BUG-13.14, FEAT-20.40): plain text or JSON result out.
   //   prompt contains "TITLEFAIL" → exit 3; "TITLEHANG" → never answers;
   //   otherwise «Заголовок: «Тема <first 3 words>»» (exercises cleaning).
-  if (flagValue("--output-format") === "text") {
+  const outFmt = flagValue("--output-format");
+  const isTitleMode = outFmt === "text" || (outFmt === "json" && String(flagValue("--system-prompt") ?? "").includes("заголовок"));
+  if (isTitleMode) {
     if (prompt.includes("TITLEFAIL")) return exit(3);
     if (prompt.includes("TITLEHANG")) {
       setTimeout(() => process.exit(0), 60_000);
@@ -207,7 +209,19 @@ async function main(prompt) {
       process.stderr.write("fake: title mode expects --tools \"\"\n");
       return exit(4);
     }
-    process.stdout.write(`Заголовок: «Тема ${prompt.split(/\s+/).slice(0, 3).join(" ")}»\n`);
+    const titleOut = `Заголовок: «Тема ${prompt.split(/\s+/).slice(0, 3).join(" ")}»`;
+    if (outFmt === "json") {
+      process.stdout.write(JSON.stringify({
+        type: "result",
+        subtype: "success",
+        is_error: false,
+        result: titleOut,
+        usage: { input_tokens: 40, output_tokens: 8 },
+        total_cost_usd: 0.0001,
+      }) + "\n");
+    } else {
+      process.stdout.write(`${titleOut}\n`);
+    }
     return exit(0);
   }
   line({ type: "system", subtype: "init", session_id: sid });

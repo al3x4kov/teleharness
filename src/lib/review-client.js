@@ -15,8 +15,8 @@ export { reviewMarker };
 export const SELECT_MAX = 200;
 
 const BASE = "/teleharness/api";
-async function call(method, path, body) {
-  const res = await fetch(BASE + path, { method, ...(body !== undefined ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) });
+async function call(method, path, body, { signal } = {}) {
+  const res = await fetch(BASE + path, { method, ...(signal ? { signal } : {}), ...(body !== undefined ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) });
   let data = null;
   try {
     data = await res.json();
@@ -53,7 +53,8 @@ export const reviewApi = {
   plan: (id, action, body) => call("POST", `/plan/${enc(id)}/${action}`, body),
   setPlanFirst: (sid, on) => call("PATCH", `/session/${enc(sid)}/binding`, { planFirst: Boolean(on) }),
   verifyOptions: (id) => call("GET", `/review/${enc(id)}/verify/options`),
-  verify: (id, body) => call("POST", `/review/${enc(id)}/verify`, body),
+  verify: (id, body, opts) => call("POST", `/review/${enc(id)}/verify`, body, opts),
+  verifyCancel: (id) => call("POST", `/review/${enc(id)}/verify/cancel`, {}),
   verifyDrafts: (id, body) => call("POST", `/review/${enc(id)}/verify/drafts`, body),
 };
 
@@ -307,3 +308,94 @@ export function verifyBadgeOf(v, itemRevision = null) {
     detail: v.parseFallback ? t("review.verify.badge.parseFallback") : "",
   };
 }
+
+// BUG-398: фоновый трекер независимой верификации на уровне модуля — переживает уход
+// с экрана ревью и возврат, позволяет отменять запрос и повторять без блокирующей модали.
+const verifyJobs = new Map();
+export const verifyJobsTick = signal(0);
+function bumpVerifyJobs() {
+  verifyJobsTick.value += 1;
+}
+export function getVerifyJob(id) {
+  return verifyJobs.get(id) ?? null;
+}
+export function startVerifyJob(id, payload) {
+  const existing = verifyJobs.get(id);
+  if (existing?.state === "running") {
+    if (existing.dismissed) {
+      verifyJobs.set(id, { ...existing, dismissed: false });
+      bumpVerifyJobs();
+    }
+    return existing.promise;
+  }
+  const controller = new AbortController();
+  const entry = {
+    state: "running",
+    startedAt: Date.now(),
+    engine: payload?.engine ?? "",
+    model: payload?.model ?? "",
+    payload,
+    error: null,
+    result: null,
+    dismissed: false,
+    controller,
+    promise: null,
+  };
+  const promise = reviewApi.verify(id, payload, { signal: controller.signal }).then(
+    (res) => {
+      const cur = verifyJobs.get(id);
+      if (cur === entry) {
+        verifyJobs.set(id, { ...cur, state: "done", result: res, error: null, controller: null, dismissed: false });
+        bumpVerifyJobs();
+        reviewTick.value += 1;
+      }
+      return res;
+    },
+    (e) => {
+      const cur = verifyJobs.get(id);
+      if (cur !== entry) return null;
+      const cancelled = e?.name === "AbortError" || e?.status === 499 || e?.body?.code === "verify-cancelled";
+      if (cancelled) {
+        verifyJobs.delete(id);
+      } else {
+        const msg = !e?.status ? t("review.verify.offline") : (e?.body?.error || e?.message || t("review.verify.loadError"));
+        verifyJobs.set(id, { ...cur, state: "error", error: msg, controller: null, dismissed: false });
+      }
+      bumpVerifyJobs();
+      return null;
+    },
+  );
+  entry.promise = promise;
+  verifyJobs.set(id, entry);
+  bumpVerifyJobs();
+  return promise;
+}
+export async function cancelVerifyJob(id) {
+  const cur = verifyJobs.get(id);
+  verifyJobs.delete(id);
+  try {
+    cur?.controller?.abort();
+  } catch {}
+  bumpVerifyJobs();
+  try {
+    await reviewApi.verifyCancel(id);
+  } catch {}
+}
+export function dismissVerifyJob(id) {
+  const cur = verifyJobs.get(id);
+  if (!cur) return;
+  if (cur.state === "running") {
+    verifyJobs.set(id, { ...cur, dismissed: true });
+  } else {
+    verifyJobs.delete(id);
+  }
+  bumpVerifyJobs();
+}
+export function resetVerifyJobsForTest() {
+  for (const job of verifyJobs.values()) {
+    try { job.controller?.abort(); } catch {}
+  }
+  verifyJobs.clear();
+  bumpVerifyJobs();
+}
+

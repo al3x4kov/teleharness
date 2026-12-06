@@ -345,6 +345,7 @@ export const api = {
   getClaudeAgents: () => json("GET", "/claude/agents"),
   // Change the chat's own model/agent. 409 = engine locked (chat has messages).
   patchBinding: (id, body, { directory } = {}) => json("PATCH", `/session/${idPath(id)}/binding${withDir(directory)}`, body),
+  compactSession: (id, body = {}) => json("POST", `/session/${idPath(id)}/compact`, body ?? {}),
   patchSession: (id, body, { directory } = {}) => json("PATCH", `/session/${idPath(id)}${withDir(directory)}`, body),
   deleteSession: async (id, { directory } = {}) => {
     await request("DELETE", `/session/${idPath(id)}${withDir(directory)}`);

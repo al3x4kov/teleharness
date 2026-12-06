@@ -107,8 +107,8 @@ test("BUG-296: CostsSection → Подписки предлагает прова
   t$.click(byText(h.root, ".cost-tabs .seg-btn", "Подписки"));
   await t$.waitFor(() => byText(h.root, "button", "Новая подписка"));
   t$.click(byText(h.root, "button", "Новая подписка"));
-  await t$.waitFor(() => document.querySelector(".cost-form select"));
-  const options = [...document.querySelectorAll(".cost-form select option")].map((o) => o.value);
+  await t$.waitFor(() => document.querySelector('.cost-form input[type="checkbox"]'));
+  const options = [...document.querySelectorAll('.cost-form input[type="checkbox"]')].map((o) => o.value);
   assert.ok(options.includes("acp-antigravity"), "в списке провайдеров подписок должен быть acp-antigravity: " + options.join(", "));
   assert.ok(options.includes("acp-github-copilot-cli"), "в списке провайдеров подписок должен быть acp-github-copilot-cli");
 });

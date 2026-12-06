@@ -1,6 +1,6 @@
 // Chat: pushed screen wired to the store — header (back / title /
 // agent · model / stop), streaming message list, pinned composer.
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { chatBackTarget, lastSourceRoute, navigate, useRoute } from "../../lib/router.js";
 import {
   active,
@@ -117,7 +117,7 @@ export default function ChatView({ id }) {
   }, []);
   useEffect(() => setVoiceMode(null), [id]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const chat = headRef.current?.parentElement;
     if (!chat) return undefined;
     const apply = () => {

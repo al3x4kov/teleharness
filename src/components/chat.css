@@ -102,6 +102,7 @@
   min-width: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  overflow-anchor: none;
   /* Top/bottom reserve the glass overlays (header / .chat-bottom stack);
      the vars are live-measured by ChatView's ResizeObserver. */
   padding: calc(var(--chat-head-h, 57px) + 8px) 16px calc(var(--chat-bottom-h, 0px) + 10px);

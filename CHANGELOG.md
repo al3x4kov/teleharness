@@ -6,6 +6,26 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.25.3] — 2026-12-06
+
+Major token efficiency, cross-engine context control, per-model token analytics, and chat autoscroll stability release (`v2.25.0`–`v2.25.3`).
+
+### Added
+- **Cross-engine context compaction & handoff (`POST /api/session/:id/compact`, `lib/claude.js`, `lib/chat-journal.js`, `src/components/chat/{ContextMeter,ChatCost}.jsx`).** Compact long sessions in place or fork them into a fresh chat with a concise handoff summary across Claude Code, Codex, ACP (Gemini / Copilot), and opencode. Compaction writes a clean summary marker, immediately resets `ContextMeter` to the handoff token estimate while keeping cumulative chat totals intact, and isolates the marker from the preceding assistant turn.
+- **Per-chat reasoning effort & MCP profile selector (`lib/binding.js`, `lib/mcp-control.js`, `lib/claude.js`, `lib/codex-shim.mjs`, `src/components/chat/ModelBar.jsx`).** Override reasoning effort (`off` / `low` / `medium` / `high` / `max`) per chat and switch admin MCP server profiles (`none` or curated subsets) per chat to cut context overhead on routine tasks.
+- **Per-model & per-engine token analytics (`lib/cost/report.js`, `routes/costs.js`, `src/components/views/CostsSection.jsx`, `src/components/chat/ChatCost.jsx`, `src/components/chat/RightPanel.jsx`).** Added a `$ · API` ↔ `Tokens` mode toggle across all Costs slices (by model, engine, project, top chats, runs, and users), `Cache hit rate` and token breakdowns, per-turn drill-down (`GET /api/costs/turns?sid=`), engine/model filters, `MCP Budget` per-CLI breakdown in `RightPanel`, and 6-provider subscription presets. When a chat uses a model without an API price entry, `ChatCostSheet` leads with total tokens (plus a clear "no API price" pill) instead of *"no data"*.
+- **Optional fast commit-message model (`TELEHARNESS_COMMIT_MODEL`, `routes/git.js`, `lib/config.js`).** Configure a fast lightweight model (`providerID/modelID`) for Git commit message suggestions without switching the chat's primary model.
+
+### Performance & Token Efficiency
+- **Prompt cache preservation & duplicate injection elimination (`lib/claude.js`, `lib/chat-journal.js`, `lib/acp-chat.js`, `ops/opencode/plugin-v2/{hooks.mjs,index.ts}`).** Stabilized journal filenames before Turn 1 (`JournalWriter.plannedFileOf`), restricted `--system-prompt-snapshot off` to actual prompt changes, deduplicated `<system-reminder>` user prompts in OpenCode v2 history, skipped re-injecting static ACP system prompts and already-sent images on resumed turns, dropped `HH:MM` timestamps from Knowledge Base snapshots, omitted redundant full plan bodies on unedited plan approvals, pruned oversized legacy tool outputs in older turns, and defaulted Temporal model steps to lightweight mode (`includeKb: false`, `includeUserPrompt: false`, `mcpProfile: "none"`).
+- **Balanced default GLM reasoning effort (`lib/config.js`, `.env.example`).** Lowered default `TELEHARNESS_GLM_VARIANT` from `max` to `high` and added `glm-5.4` pricing to `shared/model-prices.json`.
+- **Managed-engine tool-loop protection (`lib/hub.js`, `server.js`).** Extended repeated-tool-call loop detection (`TELEHARNESS_LOOP_ABORT_COUNT`) to abort runaway turns in managed Claude/Codex/ACP sessions as well as opencode.
+
+### Fixed
+- **Multi-engine context & token reporting (`lib/acp-chat.js`, `lib/acp-models.js`, `lib/acp-registry.js`, `lib/claude.js`, `server.js`, `src/lib/context-cost.js`, `src/components/views/HomeView.jsx`).** Populated `limit.context` for ACP models, captured ACP `usage_update` and `session/prompt` token metrics, enriched `GET /api/session` from usage ledger and session journals for all engines, guarded multistep ACP turns without `usage_update` against overcounting `context_tokens` while keeping cumulative totals exact, and set `t_context` for opencode answers plus service usage accounting for `lib/title.js`.
+- **Chat autoscroll stability during fast tool/reasoning bursts (`src/components/chat/MessageList.jsx`, `src/components/views/ChatView.jsx`, `src/components/chat.css`).** Prevented browser scroll-anchoring (`overflow-anchor: none`) and synchronous layout growth (new tool steps, streaming deltas, composer height changes) from erroneously unpinning the bottom autoscroll, while preserving instant manual scroll-up unlock and the jump-to-latest pill.
+- **Adversarial Review, Costs, Security & Telegram fixes (`routes/review.js`, `src/components/views/{ReviewView,SecuritySection}.jsx`, `src/components/temporal/RunCost.jsx`, `lib/telegram-bridge.js`).** Made adversarial verification non-blocking with cancellation (`POST /api/review/:id/verify/cancel`) and fixed Escape key handling; validated network allowlist domains in Security settings; stopped displaying `$0.00` on Temporal runs with no cost data; fixed Telegram Temporal run deep-links (`/temporal/run/`).
+
 ## [2.24.10] — 2026-12-06
 
 Routine dependency and CI maintenance updates.

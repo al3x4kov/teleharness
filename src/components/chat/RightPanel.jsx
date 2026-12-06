@@ -19,8 +19,10 @@ import {
   refreshPanelEnvironment,
   retryPanelMcp,
   retryPanelSkills,
+  sessions,
   stopPanelEnvironment,
 } from "../../lib/store.js";
+import { bindingOf } from "../../lib/engine.js";
 import { api } from "../../lib/api.js";
 import DevServicesCard from "../DevServicesCard.jsx";
 import { navigate } from "../../lib/router.js";
@@ -229,6 +231,10 @@ export default function RightPanel({ id }) {
   const planShown = Array.isArray(plan) && plan.length > 0;
   const done = planShown ? plan.filter((item) => item.status === "completed").length : 0;
 
+  const session = Array.isArray(sessions.value) ? sessions.value.find((s) => s.id === id) : null;
+  const chatEngine = bindingOf(session)?.engine ?? null;
+  const activeBudget = (chatEngine && mcpBudget?.byCli?.[chatEngine]) ? mcpBudget.byCli[chatEngine] : mcpBudget;
+
   return (
     <>
       <aside class="right-panel" aria-label={planShown ? t("rightPanel.ariaWithPlan") : t("rightPanel.ariaBase")}>
@@ -257,19 +263,20 @@ export default function RightPanel({ id }) {
           title={t("rightPanel.mcpTitle")}
           count={filtering && mcpTotal > 0 ? `${filteredMcp.length}/${mcpTotal}` : null}
         >
-          {isAdmin && mcpBudget && mcpBudget.totalTokens > 0 && (
+          {isAdmin && activeBudget && activeBudget.totalTokens > 0 && (
             <button
               type="button"
-              class={"rp-mcp-budget" + (mcpBudget.level === "danger" ? " is-danger" : mcpBudget.level === "warn" ? " is-warn" : "")}
+              class={"rp-mcp-budget" + (activeBudget.level === "danger" ? " is-danger" : activeBudget.level === "warn" ? " is-warn" : "")}
               title={t("rightPanel.mcpBudgetTitle")}
               data-testid="rp-mcp-budget"
               onClick={() => navigate("/settings/mcp")}
             >
               <span>
-                {mcpBudget.level === "danger" ? "✕ " : mcpBudget.level === "warn" ? "⚠ " : ""}
+                {activeBudget.level === "danger" ? "✕ " : activeBudget.level === "warn" ? "⚠ " : ""}
                 {t("rightPanel.mcpBudget")}
+                {chatEngine && mcpBudget?.byCli?.[chatEngine] ? ` (${chatEngine})` : ""}
               </span>
-              <span class="rp-mcp-budget-val">{fmtTokens(mcpBudget.totalTokens)}</span>
+              <span class="rp-mcp-budget-val">{fmtTokens(activeBudget.totalTokens)}</span>
             </button>
           )}
           <McpBody

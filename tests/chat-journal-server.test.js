@@ -37,12 +37,14 @@ after(async () => {
   rmSync(TMP, { recursive: true, force: true });
 });
 
-test("FEAT-11.18: до первого хода строки о журнале нет; после конца хода журнал записан и строка появляется", async () => {
+test("FEAT-11.18 + FEAT-09.33: путь журнала стабилен с 1-го хода (не ломает prompt cache); после конца хода журнал записан", async () => {
   const prompts = () => up.requests.filter((r) => r.method === "POST" && r.path === "/session/ses_j/prompt_async");
   let r = await api(`/teleharness/api/session/ses_j/prompt?directory=${encodeURIComponent(DIR)}`, { method: "POST", body: { parts: [{ type: "text", text: "Собери отчёт" }], model } });
   assert.ok(r.status < 300, `prompt ${r.status} ${await r.text()}`);
   await waitFor(() => prompts().length === 1, { what: "первый prompt" });
-  assert.ok(!String(prompts()[0].body.system ?? "").includes("Журнал этого чата"), "журнала ещё нет — строки нет");
+  const sys1 = String(prompts()[0].body.system ?? "");
+  assert.match(sys1, /Журнал этого чата/, "FEAT-09.33: детерминированный путь журнала уже на 1-м ходе");
+  assert.ok(sys1.includes("-ses_j.md"), "в строке 1-го хода — детерминированный путь журнала");
 
   // ход идёт: движок записал его сообщения
   up.state.messages.ses_j.push(
@@ -68,6 +70,7 @@ test("FEAT-11.18: до первого хода строки о журнале н
   const sys = String(prompts()[1].body.system ?? "");
   assert.match(sys, /Журнал этого чата/);
   assert.ok(sys.includes(`-ses_j.md`), "в строке — путь к журналу этого чата");
+  assert.equal(sys, sys1, "FEAT-09.33: системный промпт не мутирует между 1-м и 2-м ходом");
   assert.match(sys, /Правило портала о файлах/, "правило о файлах на месте");
 });
 

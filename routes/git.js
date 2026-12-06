@@ -140,25 +140,41 @@ export function gitRoutes(deps) {
 
   const pushAllowedFor = (user, admin) => Boolean(admin && deps.getGitSettings(user.id).pushAllowed);
 
-  // The one-shot request to the model of chat `sid` → the message text.
+  // The one-shot request to the model of chat `sid` (or configured fast commitModel) → the message text.
   async function suggestFor(sid, user, admin, prompt) {
     const binding = await deps.bindingOf(sid);
-    const engine = binding?.engine ?? "opencode";
-    if (!deps.engineAllowed(user, engine)) throw Object.assign(new Error("engine not allowed"), { status: 403 });
     const s = deps.suggest;
+    let engine = binding?.engine ?? "opencode";
+    let model = binding?.model ?? null;
+    if (typeof s.commitModel === "string" && s.commitModel.includes("/")) {
+      const slash = s.commitModel.indexOf("/");
+      const providerID = s.commitModel.slice(0, slash).trim();
+      const modelID = s.commitModel.slice(slash + 1).trim();
+      if (providerID && modelID) {
+        const overrideEngine = providerID === "anthropic" ? "claude"
+          : providerID === "openai-codex" ? "codex"
+          : Object.hasOwn(ACP_PROVIDERS, providerID) ? "acp"
+          : "opencode";
+        if (deps.engineAllowed(user, overrideEngine)) {
+          engine = overrideEngine;
+          model = { providerID, modelID };
+        }
+      }
+    }
+    if (!deps.engineAllowed(user, engine)) throw Object.assign(new Error("engine not allowed"), { status: 403 });
     const opts = s.timeoutMs ? { timeoutMs: s.timeoutMs } : {};
     // FEAT-20.6: расход «Предложить сообщение» — служебный вызов чата sid в журнале расхода
-    const onResult = (rec) => deps.recordService?.({ engine, sid, user, model: binding?.model ?? null, result: rec });
-    if (engine === "claude") return runClaudeOneshot({ binPath: s.claudeBin, model: binding.model.modelID, prompt, token: s.token, onResult, ...opts });
-    if (engine === "codex") return runCodexOneshot({ shimPath: s.codexShim, model: binding.model.modelID, prompt, token: s.token, onResult, ...opts });
+    const onResult = (rec) => deps.recordService?.({ engine, sid, user, model, result: rec });
+    if (engine === "claude") return runClaudeOneshot({ binPath: s.claudeBin, model: model.modelID, prompt, token: s.token, onResult, ...opts });
+    if (engine === "codex") return runCodexOneshot({ shimPath: s.codexShim, model: model.modelID, prompt, token: s.token, onResult, ...opts });
     if (engine === "acp") {
-      const agent = ACP_PROVIDERS[binding?.model?.providerID];
+      const agent = ACP_PROVIDERS[model?.providerID];
       if (!agent) throw new OneshotError("неизвестный провайдер ACP");
-      const modelId = binding.model.modelID === binding.model.providerID ? null : binding.model.modelID;
+      const modelId = model.modelID === model.providerID ? null : model.modelID;
       return runAcpOneshot({ shimPath: s.acpShim, dataDir: s.dataDir, owner: s.acpOwner ? s.acpOwner(user) : user.id, agent, modelId, prompt, onResult, ...opts });
     }
     const agent = binding?.agent ?? (admin ? null : await deps.tenantAgent());
-    return runOpencodeOneshot({ oc: s.oc, model: binding?.model ?? null, agent, prompt, onAnswer: (info) => deps.recordService?.({ engine: "opencode", sid, user, info }), ...opts });
+    return runOpencodeOneshot({ oc: s.oc, model, agent, prompt, onAnswer: (info) => deps.recordService?.({ engine: "opencode", sid, user, info }), ...opts });
   }
 
   return [

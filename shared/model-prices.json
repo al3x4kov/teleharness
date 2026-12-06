@@ -422,6 +422,20 @@
    "checkedAt": "2026-11-20"
   },
   {
+   "id": "glm-5.4",
+   "title": "GLM-5.4",
+   "provider": "zai",
+   "usdPerMTok": {
+    "input": 1.4,
+    "output": 4.4,
+    "cacheRead": 0.26,
+    "cacheWrite5m": 1.4,
+    "cacheWrite1h": 1.4
+   },
+   "source": "https://docs.z.ai/guides/overview/pricing",
+   "checkedAt": "2026-12-06"
+  },
+  {
    "id": "glm-5.3-flash",
    "title": "GLM-5.3-Flash",
    "provider": "teleharness",

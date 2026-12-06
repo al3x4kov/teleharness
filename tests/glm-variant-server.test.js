@@ -57,9 +57,9 @@ after(async () => {
   await up?.close?.();
 });
 
-test("glm-5.3-flash turn without variant → upstream gets variant max", async () => {
+test("glm-5.3-flash turn without variant → upstream gets default variant high (FEAT-09.33)", async () => {
   const b = await turn(GLM("glm-5.3-flash"));
-  assert.equal(b.variant, "max");
+  assert.equal(b.variant, "high");
   assert.deepEqual(b.model, GLM("glm-5.3-flash"));
 });
 
@@ -68,7 +68,7 @@ test("an explicit variant from the client is kept", async () => {
   assert.equal(b.variant, "low");
 });
 
-test("glm-5.3 gets max too; another provider gets nothing", async () => {
-  assert.equal((await turn(GLM("glm-5.3"))).variant, "max");
+test("glm-5.3 gets high too; another provider gets nothing", async () => {
+  assert.equal((await turn(GLM("glm-5.3"))).variant, "high");
   assert.equal("variant" in (await turn(GLM("glm-4.5", "zai"))), false);
 });

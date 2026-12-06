@@ -86,6 +86,7 @@ export {
   loadOlder,
   openSession,
   pollBusy,
+  refreshMessages,
   refreshStall,
   renameSession,
   resendLast,
