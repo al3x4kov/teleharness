@@ -302,7 +302,7 @@ CMD ["sh", "-c", "exec temporal server start-dev --ip 0.0.0.0 --port 7233 --ui-p
 # -----------------------------------------------------------------------------
 # 5. temporal-worker — Python 3.12 pipeline worker (UID 1000 matches node)
 # -----------------------------------------------------------------------------
-FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS temporal-worker
+FROM python:3.15-slim-trixie@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS temporal-worker
 
 LABEL org.opencontainers.image.source="https://github.com/al3x4kov/teleharness" \
       org.opencontainers.image.url="https://al3x4kov.github.io/teleharness/" \
