@@ -6,6 +6,13 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.25.4] — 2026-12-07
+
+Patch security release addressing CodeQL alert #117 in ACP model context limit detection.
+
+### Security
+- **Split mixed anchored regex alternations in `acpContextLimit` (`lib/acp-registry.js`, `tests/sast-security-hardening.test.js`, CodeQL #117).** Replaced mixed anchored/unanchored regex alternations (`/^gemini\b|gemini-|antigravity/` and `/^(gpt-5|o3|o4)|codex/`) with explicit anchored prefix checks plus `.includes(...)` substring checks and added regression unit coverage.
+
 ## [2.25.3] — 2026-12-06
 
 Major token efficiency, cross-engine context control, per-model token analytics, and chat autoscroll stability release (`v2.25.0`–`v2.25.3`).
