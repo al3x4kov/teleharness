@@ -83,8 +83,9 @@ function api(srv, p, { method = "GET", body, token = ADMIN } = {}) {
 // SSE reader on /teleharness/api/event: resolves with the first data frame that
 // satisfies pred, rejects on timeout.
 function sseUntil(srv, pred, { timeoutMs = 10_000, token = ADMIN } = {}) {
-  return new Promise((resolve, reject) => {
-    const req = http.get(`${srv.base}/teleharness/api/event`, { headers: { authorization: `Bearer ${token}`, accept: "text/event-stream" } }, (res) => {
+  let req;
+  const p = new Promise((resolve, reject) => {
+    req = http.get(`${srv.base}/teleharness/api/event`, { headers: { authorization: `Bearer ${token}`, accept: "text/event-stream" } }, (res) => {
       let buf = "";
       res.setEncoding("utf8");
       res.on("data", (c) => {
@@ -119,8 +120,9 @@ function sseUntil(srv, pred, { timeoutMs = 10_000, token = ADMIN } = {}) {
       req.destroy();
       reject(new Error("SSE: expected frame did not arrive"));
     }, timeoutMs);
-    req.ready = new Promise((r) => req.on("response", r));
   });
+  p.ready = new Promise((r) => req.on("response", r));
+  return p;
 }
 
 const patchesOf = (up, id) => up.requests.filter((r) => r.method === "PATCH" && r.path === `/session/${id}`);
@@ -272,15 +274,23 @@ test("BUG-13.16: after a Claude turn GET /session carries a fresh time.updated, 
   const createdUp = rec.time.updated;
   const t0 = Date.now();
   const bumpOf = (e) => e.type === "session.updated" && e.properties?.info?.id === s.id && !e.properties.info.title && e.properties.info.time?.updated >= t0;
-  const startBump = sseUntil(srv, bumpOf);
-  await startBump.ready; // QA-07: подписка SSE установлена (ответ сервера), а не фиксированные 150 мс
+  let startEvt = null;
+  const endBump = sseUntil(srv, (e) => {
+    if (!bumpOf(e)) return false;
+    if (!startEvt) {
+      startEvt = e;
+      return false;
+    }
+    return e.properties.info.time.updated > startEvt.properties.info.time.updated;
+  });
+  await endBump.ready; // QA-07: подписка SSE установлена (ответ сервера), а не фиксированные 150 мс
   const r = await api(srv, `/teleharness/api/session/${s.id}/prompt`, { method: "POST", body: { parts: [{ type: "text", text: "Сколько будет 2+2?" }] } });
   assert.equal(r.status, 204);
-  const evt = await startBump;
-  assert.equal(evt.properties.info.directory, CHAT_DIR, "the bump is routed by the chat's folder");
-  const endBump = sseUntil(srv, (e) => bumpOf(e) && e.properties.info.time.updated > evt.properties.info.time.updated);
   await promptDone(s.id);
-  await endBump;
+  const endEvt = await endBump;
+  assert.ok(startEvt, "start session.updated arrived");
+  assert.equal(startEvt.properties.info.directory, CHAT_DIR, "the bump is routed by the chat's folder");
+  assert.equal(endEvt.properties.info.directory, CHAT_DIR, "the end bump is routed by the chat's folder");
   assert.equal(up.state.sessions.find((x) => x.id === s.id).time.updated, createdUp, "upstream record untouched (the root cause)");
   const list = await (await api(srv, "/teleharness/api/session")).json();
   const mine = list.find((x) => x.id === s.id);
