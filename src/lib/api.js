@@ -667,6 +667,33 @@ export const api = {
     return `${BASE}/host/systemd/journal/stream?${qs}`;
   },
   systemdAction: (unit, action) => json("POST", `/host/systemd/units/${encodeURIComponent(unit)}/${encodeURIComponent(action)}`, {}),
+
+  // ---- Stealth Browser MCP & Chat Live Stream (admin-only) ----
+  browserStatus: () => json("GET", "/browser/status"),
+  browserSessions: ({ chatSessionId = null, includeEnded = true } = {}) => {
+    const qs = new URLSearchParams();
+    if (chatSessionId) qs.set("chatSessionId", chatSessionId);
+    if (!includeEnded) qs.set("includeEnded", "0");
+    const s = qs.toString();
+    return json("GET", `/browser/sessions${s ? `?${s}` : ""}`);
+  },
+  browserSession: (id) => json("GET", `/browser/sessions/${encodeURIComponent(id)}`),
+  browserCreate: (payload = {}) => json("POST", "/browser/sessions", payload),
+  browserTicket: (id) => json("POST", `/browser/sessions/${encodeURIComponent(id)}/ticket`, {}),
+  browserInput: (id, payload) => json("POST", `/browser/sessions/${encodeURIComponent(id)}/input`, payload),
+  browserSaveCookies: (id, profileName = "default") =>
+    json("POST", `/browser/sessions/${encodeURIComponent(id)}/save-cookies`, { profileName }),
+  browserClose: (id) => json("DELETE", `/browser/sessions/${encodeURIComponent(id)}`),
+  browserStreamUrl: (id, mode = "preview") => {
+    const qs = new URLSearchParams({ mode: mode === "fullscreen" ? "fullscreen" : "preview" });
+    return `${BASE}/browser/sessions/${encodeURIComponent(id)}/stream?${qs}`;
+  },
+  browserWsUrl: (id, ticket, mode = "preview") => {
+    const proto = typeof location !== "undefined" && location.protocol === "https:" ? "wss:" : "ws:";
+    const host = typeof location !== "undefined" ? location.host : "localhost";
+    const qs = new URLSearchParams({ id, ticket, mode: mode === "fullscreen" ? "fullscreen" : "preview" });
+    return `${proto}//${host}${BASE}/browser/ws?${qs}`;
+  },
 };
 
 // Event id → server epoch. ADR-005 wire format is `<epoch>.<seq>`; a plain

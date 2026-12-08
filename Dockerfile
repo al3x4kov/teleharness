@@ -64,7 +64,7 @@ COPY --from=builder /app/node_modules/@preact ./node_modules/@preact
 COPY --from=builder /app/node_modules/preact ./node_modules/preact
 COPY package.json server.js .env.example LICENSE README.md SECURITY.md ./
 
-RUN chmod +x /app/bin/teleharness.mjs /app/ops/docker/*.sh \
+RUN chmod +x /app/bin/teleharness.mjs /app/bin/teleharness-browser-mcp.mjs /app/ops/docker/*.sh \
   && mkdir -p /data /data/home /data/temporal-private /workspace \
   && chmod 700 /data/temporal-private \
   && chown -R node:node /app /data /workspace

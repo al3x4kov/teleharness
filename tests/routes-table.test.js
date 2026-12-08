@@ -248,6 +248,7 @@ test("TASK-14.21: валидность полной реальной табли�
     mcpControlRoutes: (await import("../routes/mcp-control.js")).mcpControlRoutes,
     telegramRoutes: (await import("../routes/telegram.js")).telegramRoutes,
     terminalRoutes: (await import("../routes/terminal.js")).terminalRoutes,
+    browserRoutes: (await import("../routes/browser.js")).browserRoutes,
     systemdRoutes: (await import("../routes/systemd.js")).systemdRoutes,
     securityRoutes: (await import("../routes/security.js")).securityRoutes,
     pushRoutes: (await import("../routes/push.js")).pushRoutes,

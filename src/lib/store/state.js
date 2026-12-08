@@ -194,6 +194,12 @@ export const connection = signal({ state: "online", restoredAt: null });
 // screen), {id, name, role} = logged in. The server owns the state (the
 // year-long HttpOnly cookie) — this signal only mirrors /auth/me.
 export const me = signal(null);
+export const browserSessions = signal({});
+export function upsertBrowserSession(info) {
+  if (!info || typeof info.id !== "string" || !info.id) return;
+  const cur = browserSessions.value;
+  browserSessions.value = { ...cur, [info.id]: { ...(cur[info.id] || {}), ...info } };
+}
 
 let noticeTimer = null;
 export function setNotice(text, ms = 6000, action = null) {

@@ -25,6 +25,7 @@ import {
   usageError,
   subscriptions,
   subscriptionsError,
+  upsertBrowserSession,
   voiceInfo,
 } from "./state.js";
 import { seedDialogs } from "./dialogs.js";
@@ -330,6 +331,18 @@ export async function init() {
 }
 let pinsState = "todo";
 
+export async function refreshBrowserSessions() {
+  if (me.value?.role !== "admin") return;
+  try {
+    const res = await api.browserSessions({ includeEnded: true });
+    for (const s of Array.isArray(res?.sessions) ? res.sessions : []) {
+      upsertBrowserSession(s);
+    }
+  } catch {
+    /* non-fatal: SSE still delivers live updates */
+  }
+}
+
 // Background catalogs; a second init() while they are still in flight does
 // not stack duplicate requests. Returns the shared promise (tests await it).
 export function loadCatalogs() {
@@ -343,6 +356,7 @@ export function loadCatalogs() {
     refreshMcp(),
     // Claude agents are admin-only too (FEAT-13.17).
     isAdmin ? refreshClaudeAgents() : Promise.resolve(),
+    isAdmin ? refreshBrowserSessions() : Promise.resolve(),
     refreshAbout(),
   ]).finally(() => {
     catalogsInflight = null;

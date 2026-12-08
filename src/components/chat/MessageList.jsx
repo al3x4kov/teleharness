@@ -20,6 +20,7 @@ import { compactFeed, revealTarget } from "../../lib/exec-detail.js";
 // FEAT-01.77: прелоадер компактной ленты переехал в связку AgentRuns — там
 // подписки на агентов, чтобы лента не читала их сама.
 import { TurnAgentsPreloader } from "./AgentRuns.jsx";
+import CompactBrowserSteps from "./CompactBrowserSteps.jsx";
 import { t } from "../../lib/i18n.js";
 
 // FEAT-03.19: with «Детализация выполнения» off (the default) the running turn
@@ -433,6 +434,7 @@ export default function MessageList({ sessionId, messages, streamingId, busy = f
               </div>
             </div>
           )}
+          {compact && <CompactBrowserSteps sessionId={sessionId} busy={busy} />}
           {/* FEAT-01.77: компактная лента — прелоадер держится, пока busy или
               работают агенты; подпись с именами — у работающих агентов */}
           {compact && <TurnAgentsPreloader busy={busy} />}

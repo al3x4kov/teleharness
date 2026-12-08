@@ -11,17 +11,22 @@
 // that resolves the run against the store's chatRuns (FEAT-01.77).
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import {
+  browserToolDesc,
+  extractBrowserSessionId,
   fmtClock,
   fmtElapsed,
   isAgentTool,
   isAwaitingPermission,
+  isBrowserTool,
   splitEnvPrefix,
+  stripBrowserSessionMarker,
   toolStepDesc,
 } from "../../lib/normalize.js";
-import { dialogs, me, send } from "../../lib/store.js";
+import { browserSessions, dialogs, me, send } from "../../lib/store.js";
 import { createDomainRequest, parseSecurityToolOutput } from "../../lib/security-client.js";
 import { t } from "../../lib/i18n.js";
 import AgentRuns from "./AgentRuns.jsx";
+import BrowserStream from "./BrowserStream.jsx";
 
 const basename = (p) => String(p ?? "").split(/[\\/]/).pop() || p;
 
@@ -75,25 +80,44 @@ const ChevronIcon = () => (
 // summary (FEAT-01.77): callIDs of the turn's top-level agent runs, passed by
 // MessageBubble only for the FIRST agent card of the turn — AgentRuns shows
 // the turn summary above it.
-export default function ToolCard({ part, repeat = 1, summary = null }) {
+export default function ToolCard({ part, repeat = 1, summary = null, onToggle = null }) {
   if (isAgentTool(part)) return <AgentRuns part={part} repeat={repeat} summary={summary} />;
   const tool = part.tool ?? "tool";
   const st = part.state ?? {};
   const outRef = useRef(null);
-  const waiting = isAwaitingPermission(part, dialogs.value, part.sessionID ?? globalThis.__teleharnessActiveId ?? null);
+  const chatSid = part.sessionID ?? globalThis.__teleharnessActiveId ?? null;
+  const waiting = isAwaitingPermission(part, dialogs.value, chatSid);
   const status = waiting ? "waiting" : (st.status ?? "pending");
   const admin = me.value?.role === "admin";
+  const isBrowser = isBrowserTool(part);
+  const explicitBrowserSessionId = isBrowser ? extractBrowserSessionId(part) : null;
+  const fallbackActiveBrowser = isBrowser && admin && !explicitBrowserSessionId && chatSid
+    ? Object.values(browserSessions.value || {}).find((s) => s?.status === "active" && s.chatSessionId === chatSid) || null
+    : null;
+  const browserSessionId = explicitBrowserSessionId || fallbackActiveBrowser?.id || null;
+  const browserInfo = browserSessionId ? (browserSessions.value?.[browserSessionId] || fallbackActiveBrowser) : null;
+  const browserLive = isBrowser && admin && (
+    browserInfo?.status === "active" || (!browserInfo && status === "running")
+  );
+  const browserEnded = isBrowser && admin && browserInfo?.status === "ended";
 
   let output = "";
   if (st.output != null) output = typeof st.output === "string" ? st.output : JSON.stringify(st.output, null, 2);
+  const displayOutput = isBrowser ? stripBrowserSessionMarker(output) : output;
 
   const isBash = tool === "bash";
   const rawCommand = isBash ? (st.input?.command ?? st.title ?? "") : null;
   const { command, env } = isBash ? splitEnvPrefix(rawCommand) : { command: null, env: [] };
   const filePath = st.input?.filePath ?? st.input?.file_path ?? st.input?.path ?? null;
 
-  const kindLabel = toolLabel(tool) ?? (typeof tool === "string" && tool ? tool : t("tool.label.generic"));
-  const desc = tool === "question" ? questionDesc(st) : filePath ? basename(filePath) : toolStepDesc(part);
+  const kindLabel = isBrowser
+    ? t("tool.label.browser")
+    : (toolLabel(tool) ?? (typeof tool === "string" && tool ? tool : t("tool.label.generic")));
+  const desc = tool === "question"
+    ? questionDesc(st)
+    : isBrowser
+      ? (browserToolDesc(part) || toolStepDesc(part))
+      : filePath ? basename(filePath) : toolStepDesc(part);
 
   const start = Number(st.time?.start);
   const end = Number(st.time?.end);
@@ -115,7 +139,7 @@ export default function ToolCard({ part, repeat = 1, summary = null }) {
       await createDomainRequest({
         domain: secInfo.host,
         reason: reqReason.trim(),
-        chatId: part.sessionID ?? globalThis.__teleharnessActiveId ?? null,
+        chatId: chatSid,
       });
       setReqState("sent");
       setReqOpen(false);
@@ -124,7 +148,7 @@ export default function ToolCard({ part, repeat = 1, summary = null }) {
     }
   };
   const tellAgent = async () => {
-    const sid = part.sessionID ?? globalThis.__teleharnessActiveId ?? null;
+    const sid = chatSid;
     if (!sid || !secInfo?.host) return;
     setToldAgent(true);
     try {
@@ -136,21 +160,34 @@ export default function ToolCard({ part, repeat = 1, summary = null }) {
 
   const detRef = useRef(null);
   const [opened, setOpened] = useState(status === "error");
+  const [manualOpen, setManualOpen] = useState(false);
   useEffect(() => {
     if (status === "error") setOpened(true);
   }, [status]);
 
+  const onToggleRef = useRef(onToggle);
+  onToggleRef.current = onToggle;
+
   useLayoutEffect(() => {
     const el = detRef.current;
     if (!el) return undefined;
-    const onToggle = () => setOpened(Boolean(el.open));
-    el.addEventListener("toggle", onToggle);
-    return () => el.removeEventListener("toggle", onToggle);
+    const handleToggle = () => {
+      const next = Boolean(el.open);
+      setOpened(next);
+      if (next) setManualOpen(true);
+      onToggleRef.current?.(next);
+    };
+    el.addEventListener("toggle", handleToggle);
+    return () => el.removeEventListener("toggle", handleToggle);
   }, []);
 
   useEffect(() => {
     if (opened && status === "running" && outRef.current) outRef.current.scrollTop = outRef.current.scrollHeight;
-  }, [output, status, opened]);
+  }, [displayOutput, status, opened]);
+
+  const showBrowserStream = isBrowser && admin && (
+    manualOpen || browserLive || Boolean(browserInfo) || status === "running"
+  );
 
   return (
     <div class={"tool-card st-" + status}>
@@ -163,6 +200,17 @@ export default function ToolCard({ part, repeat = 1, summary = null }) {
             {kindLabel}
             {desc && <span class="tool-desc"> · {desc}</span>}
           </span>
+          {browserLive && (
+            <span class="tool-browser-badge is-live" data-browser-badge="live">
+              <span class="tool-browser-badge-dot" aria-hidden="true" />
+              {t("browser.badgeLive")}
+            </span>
+          )}
+          {!browserLive && browserEnded && (
+            <span class="tool-browser-badge is-ended" data-browser-badge="ended">
+              {t("browser.statusEnded")}
+            </span>
+          )}
           {waiting && <span class="tool-wait">{t("tool.waiting")}</span>}
           {repeat > 1 && (
             <span class="tool-repeat" title={t("tool.repeat", { count: repeat })}>×{repeat}</span>
@@ -174,6 +222,13 @@ export default function ToolCard({ part, repeat = 1, summary = null }) {
         </summary>
         {opened && (
           <div class="tool-body">
+            {showBrowserStream && (
+              <BrowserStream
+                sessionId={browserSessionId}
+                chatSessionId={chatSid}
+                stepStatus={status}
+              />
+            )}
             {command != null && command !== "" && <pre class="tool-cmdline">{command}</pre>}
             {env.length > 0 && (
               <span class="tool-env">
@@ -181,7 +236,7 @@ export default function ToolCard({ part, repeat = 1, summary = null }) {
               </span>
             )}
             {filePath && !isBash && <pre class="tool-cmdline">{filePath}</pre>}
-            {output ? <pre class="tool-output" ref={outRef}>{output}</pre> : null}
+            {displayOutput ? <pre class="tool-output" ref={outRef}>{displayOutput}</pre> : null}
             {exit != null && (status === "completed" || status === "error") && (
               <div class={"tool-exit" + (exit !== 0 ? " is-bad" : "")}>
                 {t("tool.exitCode", { code: exit })}{repeat > 1 ? ` · ${t("tool.lastOf", { count: repeat })}` : ""}

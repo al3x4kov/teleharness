@@ -1,10 +1,11 @@
 {
   "name": "teleharness",
-  "version": "2.25.5",
+  "version": "2.26.0",
   "license": "MIT",
   "type": "module",
   "bin": {
-    "teleharness": "bin/teleharness.mjs"
+    "teleharness": "bin/teleharness.mjs",
+    "teleharness-browser-mcp": "bin/teleharness-browser-mcp.mjs"
   },
   "engines": {
     "node": ">=22"
@@ -28,10 +29,13 @@
     "marked": "^18.3.0",
     "preact": "^11.2.0"
   },
+  "optionalDependencies": {
+    "patchright-core": "^1.64.3"
+  },
   "devDependencies": {
     "happy-dom": "^21.0.4"
   },
-  "description": "Self-hosted web UI & PWA for Claude Code, Codex, Gemini (ACP) & opencode — Multi-Repo Workspaces, 11 Languages (+RTL), Skill/MCP Firewall, Adversarial Verification, PTY Terminal, OS Sandbox & Temporal Pipelines.",
+  "description": "Self-hosted web UI & PWA for Claude Code, Codex, Gemini (ACP) & opencode — Multi-Repo Workspaces, 11 Languages (+RTL), Stealth Browser Live Stream, Skill/MCP Firewall, Adversarial Verification, PTY Terminal, OS Sandbox & Temporal Pipelines.",
   "repository": {
     "type": "git",
     "url": "https://github.com/al3x4kov/teleharness.git"
@@ -53,6 +57,8 @@
     "model-context-protocol",
     "mcp",
     "mcp-control-plane",
+    "playwright",
+    "browser-automation",
     "openspec",
     "spec-driven-development",
     "web-terminal",

@@ -12,6 +12,7 @@ import {
   setBusyTracked,
   noteIdle,
   setNotice,
+  upsertBrowserSession,
 } from "./state.js";
 import { dropDialog, pushDialog } from "./dialogs.js";
 import { activeAgentRuns, ensureChildFeed, isChildOfActive, patchChildFeed } from "./childfeeds.js";
@@ -241,6 +242,16 @@ function reduce(evt) {
       if (typeof p.text !== "string" || !p.text) return;
       if (p.sessionID && active.value?.id !== p.sessionID) return;
       setNotice(p.text, 10_000);
+      return;
+    }
+    case "teleharness.browser.session": {
+      const info = p.session ?? p;
+      if (info && typeof info.id === "string" && info.id) {
+        upsertBrowserSession(info);
+        if (info.status === "ended" && (!info.chatSessionId || active.value?.id === info.chatSessionId)) {
+          setNotice(t("browser.streamEndedShort"), 6000);
+        }
+      }
       return;
     }
     case "teleharness.compacted": {

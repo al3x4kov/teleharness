@@ -1,0 +1,473 @@
+/* Интерактивный стриминг браузера в шаге чата (.tool-body) и полноэкранный режим.
+   Строго наследует токены портала (светлая/тёмная тема). Встроенный стрим укладывается в max-height: 240px. */
+
+/* Бейдж состояния стрима в шапке свёрнутого шага ToolCard */
+.tool-browser-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.tool-browser-badge.is-live {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
+.tool-browser-badge.is-ended {
+  background: color-mix(in srgb, var(--text-2) 12%, transparent);
+  color: var(--text-2);
+}
+
+.tool-browser-badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.tool-browser-badge.is-live .tool-browser-badge-dot {
+  animation: browser-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes browser-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.85); }
+}
+
+/* Встроенный контейнер стрима внутри .tool-body (ширина и max-height: 240px как .tool-output) */
+.browser-stream {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 240px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--input);
+  overflow: hidden;
+}
+
+.browser-stream.is-empty {
+  max-height: 44px;
+}
+
+.browser-stream-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  flex-shrink: 0;
+}
+
+.browser-stream-url {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.browser-stream-expand-btn {
+  flex-shrink: 0;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--input);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: background var(--t), border-color var(--t);
+}
+
+.browser-stream-expand-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.browser-stream-viewport {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 176px;
+  min-height: 120px;
+  max-height: 176px;
+  padding: 0;
+  border: 0;
+  background: #0d1016;
+  cursor: zoom-in;
+  overflow: hidden;
+}
+
+.browser-stream.is-ended .browser-stream-viewport {
+  height: 162px;
+  max-height: 162px;
+}
+
+.browser-stream-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.browser-stream-placeholder {
+  font-size: 12px;
+  color: #a8b0bf;
+  padding: 12px;
+  text-align: center;
+}
+
+/* Индикатор состояния (pill) */
+.browser-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.browser-pill.is-live {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+
+.browser-pill.is-ended {
+  background: color-mix(in srgb, var(--text-2) 16%, transparent);
+  color: var(--text-2);
+}
+
+.browser-pill.is-err {
+  background: color-mix(in srgb, var(--error) 16%, transparent);
+  color: var(--error);
+}
+
+.browser-pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.browser-pill.is-live .browser-pill-dot {
+  animation: browser-pulse 1.5s ease-in-out infinite;
+}
+
+/* Уведомление о завершении стрима */
+.browser-ended-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+  background: color-mix(in srgb, var(--warning) 16%, var(--surface));
+  border-top: 1px solid color-mix(in srgb, var(--warning) 45%, var(--border));
+  flex-shrink: 0;
+}
+
+.browser-ended-banner.is-inline {
+  padding: 5px 10px;
+  font-size: 11.5px;
+}
+
+.browser-ended-banner.is-fullscreen {
+  padding: 10px 14px;
+  border-top: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--warning) 50%, var(--border));
+}
+
+.browser-ended-text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Полноэкранный интерактивный режим (рендерится через createPortal в document.body) */
+.browser-fs-overlay {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg, #0d1016);
+  color: var(--text);
+  isolation: isolate;
+}
+
+.browser-fs-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.browser-fs-nav,
+.browser-fs-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.browser-fs-url-form {
+  flex: 1;
+  min-width: 160px;
+}
+
+.browser-fs-url {
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--input);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.browser-fs-btn {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--input);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: background var(--t), border-color var(--t), opacity var(--t);
+}
+
+.browser-fs-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.browser-fs-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.browser-fs-btn.is-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.browser-fs-btn.is-exit {
+  background: color-mix(in srgb, var(--error) 18%, var(--surface));
+  border-color: color-mix(in srgb, var(--error) 55%, var(--border));
+  color: var(--text);
+  font-weight: 600;
+}
+
+.browser-fs-btn.is-exit:hover {
+  background: color-mix(in srgb, var(--error) 28%, var(--surface));
+  border-color: var(--error);
+}
+
+.browser-fs-alert {
+  padding: 6px 12px;
+  font-size: 12px;
+  color: var(--error);
+  background: color-mix(in srgb, var(--error) 12%, var(--surface));
+  border-bottom: 1px solid var(--border);
+}
+
+.browser-fs-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0b0e14;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+
+.browser-fs-stage.is-ended .browser-fs-frame {
+  opacity: 0.85;
+  cursor: default;
+}
+
+.browser-fs-frame {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.browser-empty-frame {
+  color: #a8b0bf;
+  font-size: 14px;
+  padding: 20px;
+}
+
+.browser-click-ripple {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  margin-top: -12px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  pointer-events: none;
+  animation: browser-ripple 0.36s ease-out forwards;
+}
+
+@keyframes browser-ripple {
+  0% { transform: scale(0.4); opacity: 0.95; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+
+.browser-fs-input-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.browser-fs-type-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 180px;
+}
+
+.browser-fs-type-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--input);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.browser-fs-keys {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.browser-fs-key {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--input);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.browser-fs-key:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Мобильный адаптив (390x844): touch targets >= 44px, безопасные зоны iOS, кнопка выхода всегда в верхней строке */
+@media (max-width: 640px) {
+  .browser-fs-bar {
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 8px 6px;
+    gap: 6px;
+  }
+  .browser-fs-nav {
+    order: 1;
+  }
+  .browser-fs-actions {
+    display: contents;
+  }
+  .browser-fs-actions .browser-pill {
+    order: 2;
+  }
+  .browser-fs-btn.is-exit {
+    order: 3;
+    margin-left: auto;
+    max-width: 100%;
+    padding: 0 12px;
+  }
+  .browser-fs-url-form {
+    order: 4;
+    flex: 1 1 160px;
+    min-width: 0;
+  }
+  .browser-fs-cookies {
+    order: 5;
+    font-size: 12px;
+    padding: 0 10px;
+  }
+  .browser-fs-btn,
+  .browser-fs-key {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 10px;
+  }
+  .browser-fs-url,
+  .browser-fs-type-input {
+    height: 44px;
+    font-size: 16px;
+  }
+  .browser-fs-input-bar {
+    padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+    gap: 6px;
+  }
+  .browser-ended-banner.is-fullscreen {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+}

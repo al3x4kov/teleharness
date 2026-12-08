@@ -13,6 +13,7 @@ export {
   addUserProject,
   agents,
   bindUserStorage,
+  browserSessions,
   claudeAgents,
   claudeAgentsError,
   busyMap,
@@ -59,6 +60,7 @@ export {
   usageError,
   subscriptions,
   subscriptionsError,
+  upsertBrowserSession,
   userProjects,
 } from "./store/state.js";
 export {

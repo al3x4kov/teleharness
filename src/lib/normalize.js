@@ -1430,3 +1430,81 @@ export function normalizeMcp(resp) {
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
+
+// ---- Live Browser Stream tool detection & session ID extraction ----
+const BROWSER_TOOL_RE = /^(?:mcp__)?(?:playwright|browser)(?:__|[_:\-.])/i;
+const BROWSER_CODE_RE = /\btools\.playwright\b|\bbrowser_(?:navigate|click|type|snapshot|tabs|wait_for|take_screenshot|evaluate|press_key|hover|drag|fill_form|select_option|navigate_back|resize|close)\b/i;
+const BROWSER_SESSION_MARKER_RE = /\[browser-session:([A-Za-z0-9_-]{4,64})\]/;
+
+export function extractBrowserSessionId(part) {
+  if (!part || typeof part !== "object") return null;
+  const st = part.state ?? {};
+  const metaId = st.metadata?.browserSessionId;
+  if (typeof metaId === "string" && /^[A-Za-z0-9_-]{4,64}$/.test(metaId)) return metaId;
+  const rawOut = typeof st.output === "string" ? st.output : "";
+  const mOut = rawOut.match(BROWSER_SESSION_MARKER_RE);
+  if (mOut) return mOut[1];
+  if (Array.isArray(st.content)) {
+    for (const c of st.content) {
+      if (typeof c?.text === "string") {
+        const mc = c.text.match(BROWSER_SESSION_MARKER_RE);
+        if (mc) return mc[1];
+      }
+    }
+  }
+  const rawTitle = typeof st.title === "string" ? st.title : "";
+  const mTitle = rawTitle.match(BROWSER_SESSION_MARKER_RE);
+  if (mTitle) return mTitle[1];
+  return null;
+}
+
+export function isBrowserTool(toolOrPart) {
+  if (typeof toolOrPart === "string") return BROWSER_TOOL_RE.test(toolOrPart.trim());
+  if (!toolOrPart || typeof toolOrPart !== "object") return false;
+  const name = String(toolOrPart.tool ?? "").trim();
+  if (BROWSER_TOOL_RE.test(name)) return true;
+  const altName = String(toolOrPart.name ?? "").trim();
+  if (altName && BROWSER_TOOL_RE.test(altName)) return true;
+  if (extractBrowserSessionId(toolOrPart)) return true;
+  const st = toolOrPart.state ?? {};
+  const title = typeof st.title === "string" ? st.title.trim() : "";
+  if (title && BROWSER_TOOL_RE.test(title)) return true;
+  const inputDesc = typeof st.input?.description === "string" ? st.input.description.trim() : "";
+  if (inputDesc && BROWSER_TOOL_RE.test(inputDesc)) return true;
+  if (Array.isArray(st.metadata?.toolCalls)) {
+    for (const tc of st.metadata.toolCalls) {
+      if (typeof tc?.tool === "string" && BROWSER_TOOL_RE.test(tc.tool.trim())) return true;
+    }
+  }
+  if (name === "execute" && typeof st.input?.code === "string" && BROWSER_CODE_RE.test(st.input.code)) {
+    return true;
+  }
+  return false;
+}
+
+export function browserToolDesc(part) {
+  const st = part?.state ?? {};
+  const calls = Array.isArray(st.metadata?.toolCalls) ? st.metadata.toolCalls : [];
+  for (const tc of calls) {
+    if (typeof tc?.input?.url === "string" && tc.input.url) return tc.input.url;
+  }
+  if (typeof st.input?.url === "string" && st.input.url) return st.input.url;
+  for (const tc of calls) {
+    if (typeof tc?.tool === "string" && BROWSER_TOOL_RE.test(tc.tool)) {
+      return tc.tool.replace(/^(?:mcp__)?playwright[._:]+/i, "");
+    }
+  }
+  const title = typeof st.title === "string" ? st.title.trim() : "";
+  if (title && BROWSER_TOOL_RE.test(title)) {
+    return title.replace(/^(?:mcp__)?playwright[._:]+/i, "");
+  }
+  const inputDesc = typeof st.input?.description === "string" ? st.input.description.trim() : "";
+  if (inputDesc && BROWSER_TOOL_RE.test(inputDesc)) {
+    return inputDesc.replace(/^(?:mcp__)?playwright[._:]+/i, "");
+  }
+  return "";
+}
+
+export function stripBrowserSessionMarker(text) {
+  return String(text ?? "").replace(/\s*\[browser-session:[A-Za-z0-9_-]{4,64}\]\s*/g, "\n").trim();
+}

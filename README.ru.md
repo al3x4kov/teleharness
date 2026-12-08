@@ -88,7 +88,7 @@ Teleharness запускает **настоящие локальные CLI** (с
 - **Git worktrees и учёт расходов:** параллельные чаты работают в отдельных ветках с предупреждением о пересечении файлов и dry-run проверкой конфликтов. Учёт расходов сравнивает API-эквивалент токенов с ценой подписок.
 - **Передача чата между CLI (Relay и Авто-Relay):** когда у Claude или Codex заканчивается квота посреди задачи, чат продолжается в той же папке на другом CLI или резервной модели. ([Подробнее](docs/cross-cli-handoff.md))
 - **OpenSpec Workbench + Beads и Cross-CLI MCP Control Plane:** ведение изменений OpenSpec, канонических спек, контроль дрейфа и кликабельные чеклисты `tasks.md` по всем репозиториям прямо в UI; единое управление MCP-серверами между Claude Code, Codex, OpenCode и ACP с подсчётом бюджета токенов, профилями и откатом снимков.
-- **Мобильный Web-терминал (PTY), Telegram-мост и Systemd Lite UI:** интерактивный shell в браузере (WebSocket + SSE-фоллбэк, мобильная панель Ctrl/Esc/Tab), уведомления и подтверждения в Telegram с маскировкой секретов и защитой от опасных команд, а также просмотр юнитов, таймеров и journald на Linux.
+- **Мобильный Web-терминал (PTY), стриминг браузера в чате, Telegram-мост и Systemd Lite UI:** интерактивный shell в браузере (WebSocket + SSE-фоллбэк, мобильная панель Ctrl/Esc/Tab), **Stealth Browser MCP и живой стрим браузера в чате** (headful-пул `patchright-core` на 20+ параллельных изолированных сессий без блокировок профиля, инлайн и полноэкранное управление для прохождения Cloudflare/логина, профили cookies, 0 МБ в простое), уведомления и подтверждения в Telegram с маскировкой секретов и защитой от опасных команд, а также просмотр юнитов, таймеров и journald на Linux.
 - **Shared Portal Security и Skill/MCP Firewall:** fail-closed песочница команд (Linux Docker / macOS Seatbelt), egress-прокси с заявками на домены, Memory Guard для защищённых файлов, самопроверка песочницы 11/11, гейт Codex, аудит-журнал, а также **Skill & MCP Security Firewall** (сканер по 16 правилам на BiDi/zero-width/prompt-injection/curl-pipe/кражу секретов/опасный MCP, SHA-256 lockfile против rug-pull дрейфа, fail-closed гейт MCP sync и **Taint-режим** с обязательным подтверждением для внешних GitHub-триггеров).
 - **Пайпы на Temporal, гейт верификации, агент-доводчик и фоновые агенты GitHub (опционально):** цепочки из Claude, Codex, Gemini (ACP), opencode, allowlist-команд, кросс-семейственных шагов **Верификация** (`block` / `approve` с циклом доработки / `report`) и ручных подтверждений, которые переживают рестарт, продолжаются с любого шага и запускаются по GitHub Issues или упавшему CI. Опциональный durable **агент-доводчик** (`TeleharnessPipelineSupervisorV1`) сопровождает запуск без расхода квоты моделей, пока всё идёт штатно; при `FAILED`/`TIMED_OUT` он сам открывает живую чат-сессию диагностики и починки и перезапускает пайп с упавшего шага (1–5 попыток, защита от рекурсии, кнопка остановки в 1 клик) либо эскалирует сводку в Доску внимания, Telegram и Web Push. ([Подробнее](docs/temporal.md))
 
@@ -129,7 +129,7 @@ npx teleharness                                # → http://127.0.0.1:4180/teleh
 <summary><b>macOS / Linux</b></summary>
 
 ```bash
-git clone --branch v2.25.5 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.26.0 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci && npm run build
 
@@ -147,7 +147,7 @@ claude setup-token                 # прописать токен в .env ка�
 <summary><b>Windows (PowerShell)</b></summary>
 
 ```powershell
-git clone --branch v2.25.5 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.26.0 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci; npm run build
 
@@ -168,7 +168,7 @@ node server.js                     # → http://127.0.0.1:4170/teleharness/
 <summary><b>Docker (полный self-hosted стек)</b></summary>
 
 ```bash
-git clone --branch v2.25.5 https://github.com/al3x4kov/teleharness.git && cd teleharness
+git clone --branch v2.26.0 https://github.com/al3x4kov/teleharness.git && cd teleharness
 docker compose --profile selfhosted up -d --build
 docker compose --profile selfhosted logs teleharness | grep -i "admin token"
 # → http://127.0.0.1:4170/teleharness/  (Temporal UI: http://127.0.0.1:8233)

@@ -188,6 +188,14 @@ test("FEAT-20.21: loadAcpMcpServers конвертирует stdio/http/sse и �
     { name: "playwright", command: "npx", args: ["-y", "@playwright/mcp"], env: [{ name: "HEADLESS", value: "1" }] },
     { name: "remote", type: "http", url: "https://mcp.example/v1", headers: [{ name: "Authorization", value: "Bearer x" }] },
   ]);
+  const withExtra = loadAcpMcpServers(cfgPath, {
+    TELEHARNESS_CHAT_SESSION_ID: "ses_acp_1",
+    HEADLESS: "0",
+  });
+  assert.deepEqual(withExtra[0].env, [
+    { name: "TELEHARNESS_CHAT_SESSION_ID", value: "ses_acp_1" },
+    { name: "HEADLESS", value: "1" },
+  ]);
   assert.deepEqual(loadAcpMcpServers(path.join(dir, "missing.json")), []);
   assert.deepEqual(loadAcpMcpServers(null), []);
 });

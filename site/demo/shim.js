@@ -17,7 +17,7 @@ if (typeof globalThis.Buffer === "undefined") {
 }
 
 const DEMO_VERSION =
-  typeof __TELEHARNESS_DEMO_VERSION__ === "string" ? __TELEHARNESS_DEMO_VERSION__ : "2.25.5";
+  typeof __TELEHARNESS_DEMO_VERSION__ === "string" ? __TELEHARNESS_DEMO_VERSION__ : "2.26.0";
 
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 
@@ -1264,6 +1264,13 @@ async function handleApi(input, init, url) {
     const list = Array.isArray(FIXTURES["skills.json"]) ? FIXTURES["skills.json"] : [];
     const found = list.find((s) => s.id === id || s.name === id);
     return found ? jsonResponse(found) : jsonResponse({ error: "skill_not_found" }, 404);
+  }
+
+  if (p === "/teleharness/api/browser/status") {
+    return jsonResponse({ enabled: true, engine: "patchright", headful: true, executableFound: true, maxSessions: 24, activeSessions: 0, totalSessions: 0, browsersRunning: 0, savedProfiles: [] });
+  }
+  if (p === "/teleharness/api/browser/sessions") {
+    return jsonResponse({ enabled: true, engine: "patchright", headful: true, executableFound: true, maxSessions: 24, activeSessions: 0, totalSessions: 0, browsersRunning: 0, savedProfiles: [], sessions: [] });
   }
 
   const fixtureMap = {

@@ -6,6 +6,20 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.26.0] — 2026-12-09
+
+Stealth Browser MCP (`patchright-core` headful + 20+ parallel isolated contexts) and interactive in-chat Browser Live Stream with fullscreen human takeover.
+
+### Added
+- **Stealth Browser Hub & Parallel MCP (`lib/browser-hub.js`, `bin/teleharness-browser-mcp.mjs`, `routes/browser.js`, `server.js`).** Replaced single-profile headless browser automation with a shared headful `patchright-core` BrowserHub (automatic Xvfb virtual display on Linux, system Chrome/Chromium auto-discovery on Linux/macOS/Windows) that spawns 20+ conflict-free isolated `BrowserContext` sessions in parallel without `user-data-dir` locks. Includes a compact 17-tool MCP stdio bridge (`teleharness-browser-mcp`) secured over loopback with a `0o600` per-host secret token, optional persistent cookie profiles (`save-cookies`), and automatic chat session binding across Claude Code, Codex, OpenCode, and ACP agents.
+- **Interactive Browser Live Stream in Chat (`src/components/chat/{BrowserStream,BrowserFullscreenModal,CompactBrowserSteps}.jsx`, `browser-stream.css`, `ToolCard.jsx`, `MessageList.jsx`).** Browser steps stay collapsed by default (matching regular tool rows) with a live status pill; expanding a step streams real-time CDP `Page.startScreencast` frames inline (`max-height: 240px`, WebSocket with automatic SSE + POST fallback and 0 idle screencast cost while collapsed). One click opens a body-portaled fullscreen takeover overlay with mouse/touch/scroll/keyboard input, mobile quick-key & text input bar, cookie save button, prominent Exit Fullscreen control, and stream-ended notices when the AI turn finishes.
+- **Compact-Mode Browser Step Surfacing (`CompactBrowserSteps.jsx`, `MessageList.jsx`, `ToolCard.jsx`).** Even with execution detail off (default compact feed), active browser sessions surface as a standard collapsed step right above the turn preloader so admins can jump into a Cloudflare challenge or login flow without toggling detailed mode, and expanded cards remain readable with an Ended badge after the turn completes.
+- **11-Language Localization (`src/lib/i18n/`).** Added 27 localized browser stream strings across all 11 supported languages (`en`, `ru`, `zh-CN`, `ja`, `ko`, `de`, `fr`, `es`, `pt`, `hi`, `ar`).
+
+### Stability & Security
+- **Memory & Lifecycle Hardening (`lib/browser-hub.js`).** Added 90-second idle Chromium reaping (0 idle RAM when no browser sessions are active), per-browser context cap with automatic process pooling and crash respawn, per-session serialization queue, automatic CDP screencast pause on zero viewers, navigation/wait timeouts, and automatic session teardown on chat turn completion or interruption.
+- **Fail-Closed Auth & SAST Hardening (`routes/browser.js`, `lib/browser-hub.js`, `bin/teleharness-browser-mcp.mjs`).** Browser routes and WebSocket upgrades are strictly admin-only with Origin validation and one-time WS tickets; eliminated `existsSync` TOCTOU races, used exclusive `wx` atomic file writes, and avoided `eval()` in `browser_evaluate`.
+
 ## [2.25.5] — 2026-12-08
 
 Patch maintenance release publishing the CI test race fix committed after `v2.25.4`.

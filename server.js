@@ -14,6 +14,8 @@ import { TelegramBridge } from "./lib/telegram-bridge.js";
 import { telegramRoutes } from "./routes/telegram.js";
 import { TerminalManager } from "./lib/terminal.js";
 import { terminalRoutes, createTerminalUpgradeHandler } from "./routes/terminal.js";
+import { BrowserHub } from "./lib/browser-hub.js";
+import { browserRoutes, createBrowserBridgeHandler, createBrowserUpgradeHandler } from "./routes/browser.js";
 import { createSystemdManager } from "./lib/systemd.js";
 import { systemdRoutes } from "./routes/systemd.js";
 import { WorkspaceRegistry, canonicalDir, normDirKey } from "./lib/workspace-registry.js";
@@ -1278,6 +1280,15 @@ if (!MOCK) {
 }
 
 const terminalManager = new TerminalManager({ homeDir: config.TELEHARNESS_HOME });
+const browserHub = new BrowserHub({
+  dataDir: DATA_DIR,
+  onEvent: (evt) => {
+    const raw = JSON.stringify(evt);
+    for (const u of listUsers().filter((x) => x.role === "admin")) hub.broadcastToUser(u.id, raw);
+  },
+  log: (m) => console.warn(m),
+});
+const handleBrowserBridge = createBrowserBridgeHandler({ hub: () => browserHub, sendJson, readJsonBody });
 const securityManager = createSecurityManager({
   dataDir: DATA_DIR,
   tenantHome: config.TELEHARNESS_TENANT_HOME,
@@ -1514,6 +1525,7 @@ async function reviewTurnParts(sid, dir) {
   return { parts: turn.flatMap((m) => m?.parts ?? []), turnId: turn.at(-1)?.info?.id ?? list[i]?.info?.id ?? null, answer: turn.filter((m) => m?.info?.role === "assistant").flatMap((m) => (m.parts ?? []).filter((p) => p?.type === "text" && !p.synthetic).map((p) => p.text ?? "")).join("\n").trim() };
 }
 function reviewTurnEnd(sid, hint, { interrupted = false } = {}) {
+  if (sid) browserHub?.endChatSessions(sid, interrupted ? "turn_interrupted" : "turn_ended").catch(() => {});
   void (async () => {
     if (!sid || temporalChatSteps?.owns(sid) || sessionIndex.recById.get(sid)?.parentID) return;
     const dir = reviewChatDir(sid, hint);
@@ -2807,6 +2819,7 @@ const API_ROUTES = validateTable([
   }),
   ...telegramRoutes({ sendJson, readJsonBody, errLog, bridge: () => telegramBridge }),
   ...terminalRoutes({ sendJson, readJsonBody, manager: () => terminalManager }),
+  ...browserRoutes({ sendJson, readJsonBody, hub: () => browserHub }),
   ...systemdRoutes({ sendJson, errLog, manager: () => systemdManager }),
   ...securityRoutes({ sendJson, readJsonBody, security: () => securityManager, firewall: () => skillMcpFirewall, getUser, setUserSecurity }),
   ...pushRoutes({ sendJson, readJsonBody, push: () => webPush }),
@@ -4735,6 +4748,7 @@ function route(req, res, url) {
   const p = url.pathname;
 
   if (p === "/teleharness/api/healthz" && req.method === "GET") return handleHealthz(req, res);
+  if (p.startsWith("/teleharness/api/browser/bridge/")) return handleBrowserBridge(req, res, url);
 
   if (p.startsWith("/teleharness/hooks/github/") && req.method === "POST") return github.hook(req, res, url);
 
@@ -4847,7 +4861,21 @@ const server = http.createServer((req, res) => {
 });
 
 // FEAT-20.7: незавершённые слияния после перезапуска — к определённому итогу (кр. 17)
-server.on("upgrade", createTerminalUpgradeHandler({ manager: () => terminalManager, userFromReq: authFromReq, isAdmin }));
+const terminalUpgrade = createTerminalUpgradeHandler({ manager: () => terminalManager, userFromReq: authFromReq, isAdmin });
+const browserUpgrade = createBrowserUpgradeHandler({ hub: () => browserHub, userFromReq: authFromReq, isAdmin });
+server.on("upgrade", (req, socket, head) => {
+  let pathname = "";
+  try {
+    pathname = new URL(req.url, "http://localhost").pathname;
+  } catch {
+    try { socket.write("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n"); } catch {}
+    return socket.destroy();
+  }
+  if (pathname === "/teleharness/api/browser/ws") {
+    return browserUpgrade(req, socket, head);
+  }
+  return terminalUpgrade(req, socket, head);
+});
 worktrees.recover().then((ops) => { if (ops.length) console.log(`[teleharness-wt] recovered ${ops.length} merge op(s)`); }).catch((err) => errLog("worktrees.recover", err));
 server.listen(PORT, config.TELEHARNESS_LISTEN_HOST, () => { // TASK-17.1: по умолчанию 127.0.0.1
   // TASK-12.29: did the previous run end uncleanly? Log it, push the owner
@@ -4915,6 +4943,7 @@ function shutdown() {
   try { voiceService?.stop(); } catch {}
   try { telegramBridge?.stop(); } catch {}
   try { terminalManager?.shutdown(); } catch {}
+  try { browserHub?.shutdown().catch(() => {}); } catch {}
   try { systemdManager?.closeAllStreams(); } catch {}
   // BUG-13.5: kill live claude CLIs; claude-runs.json lets the next start
   // answer the interrupted questions honestly.

@@ -28,6 +28,7 @@ import "./components/views/security.css";
 import "./components/views/systemd.css";
 import "./components/views/telegram.css";
 import "./components/views/terminal.css";
+import "./components/chat/browser-stream.css";
 import "./temporal.css";
 import { render } from "preact";
 import { applyStoredTheme } from "./lib/theme.js";
