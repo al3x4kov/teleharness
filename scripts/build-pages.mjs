@@ -130,7 +130,7 @@ async function main() {
     target: "es2022",
     minify: true,
     define: {
-      __TELEHARNESS_DEMO_VERSION__: JSON.stringify(pkg.version || "2.25.4"),
+      __TELEHARNESS_DEMO_VERSION__: JSON.stringify(pkg.version || "2.25.5"),
     },
     plugins: [fixturesPlugin],
   });

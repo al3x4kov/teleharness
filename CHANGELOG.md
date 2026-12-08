@@ -6,6 +6,13 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.25.5] — 2026-12-08
+
+Patch maintenance release publishing the CI test race fix committed after `v2.25.4`.
+
+### Fixed
+- **Stabilized SSE `ready` and end-bump assertions in `tests/bugfix-172-server.test.js`.** Attached the `.ready` promise to the returned promise in `sseUntil` (instead of the underlying HTTP request object) and observed both start and completion `session.updated` events on a single SSE stream in `BUG-13.16`, preventing missed completion frames during fast turns.
+
 ## [2.25.4] — 2026-12-07
 
 Patch security release addressing CodeQL alert #117 in ACP model context limit detection.
