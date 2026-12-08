@@ -188,7 +188,10 @@ test("claude prompt via the server: stdin UTF-8 text, no TELEHARNESS_* in the CL
   assert.ok(echo, "the claude turn must finalize");
   assert.equal(echo.prompt, prompt);
   assert.equal(echo.argv.includes(prompt), false);
-  assert.equal(echo.envKeys.some((k) => /^teleharness_/i.test(k)), false, "env: " + echo.envKeys.join(","));
+  const allowedAdminEnv = new Set(["TELEHARNESS_BROWSER_HUB_URL", "TELEHARNESS_CHAT_SESSION_ID"]);
+  const leaked = echo.envKeys.filter((k) => /^teleharness_/i.test(k) && !allowedAdminEnv.has(k.toUpperCase()));
+  assert.deepEqual(leaked, [], "env: " + echo.envKeys.join(","));
+  assert.ok(echo.envKeys.some((k) => k.toUpperCase() === "TELEHARNESS_CHAT_SESSION_ID"));
 });
 
 // BUG-11.1 (2026-11-02): the chat's binding decides the engine, never the
