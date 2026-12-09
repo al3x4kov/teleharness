@@ -129,7 +129,7 @@ npx teleharness                                # → http://127.0.0.1:4180/teleh
 <summary><b>macOS / Linux</b></summary>
 
 ```bash
-git clone --branch v2.26.0 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.26.1 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci && npm run build
 
@@ -147,7 +147,7 @@ claude setup-token                 # прописать токен в .env ка�
 <summary><b>Windows (PowerShell)</b></summary>
 
 ```powershell
-git clone --branch v2.26.0 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.26.1 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci; npm run build
 
@@ -168,7 +168,7 @@ node server.js                     # → http://127.0.0.1:4170/teleharness/
 <summary><b>Docker (полный self-hosted стек)</b></summary>
 
 ```bash
-git clone --branch v2.26.0 https://github.com/al3x4kov/teleharness.git && cd teleharness
+git clone --branch v2.26.1 https://github.com/al3x4kov/teleharness.git && cd teleharness
 docker compose --profile selfhosted up -d --build
 docker compose --profile selfhosted logs teleharness | grep -i "admin token"
 # → http://127.0.0.1:4170/teleharness/  (Temporal UI: http://127.0.0.1:8233)

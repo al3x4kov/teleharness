@@ -6,6 +6,13 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.26.1] — 2026-12-09
+
+Patch maintenance release publishing the CI test fix committed after `v2.26.0`.
+
+### Fixed
+- **Allowlisted admin BrowserHub coordination env vars in `tests/claude-server.test.js` (`c1ca502`).** Updated the Claude server env isolation test to allow the non-secret coordination variables `TELEHARNESS_BROWSER_HUB_URL` and `TELEHARNESS_CHAT_SESSION_ID` while continuing to verify that all portal secrets and other `TELEHARNESS_*` environment variables are blocked from the spawned CLI process.
+
 ## [2.26.0] — 2026-12-09
 
 Stealth Browser MCP (`patchright-core` headful + 20+ parallel isolated contexts) and interactive in-chat Browser Live Stream with fullscreen human takeover.
