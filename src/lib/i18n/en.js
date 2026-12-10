@@ -4299,6 +4299,7 @@ export default {
   "devServices.copyContextTitle": "Copy a compact summary to paste into an agent prompt",
   "devServices.debuggersCount": "debuggers: {count}",
   "devServices.emptyAfter": "found.",
+  "devServices.portsUnsupported": "Port discovery is not supported on this OS; Docker Compose and {manifest} are available.",
   "devServices.emptyBefore": "No active dev ports or descriptions in",
   "devServices.loadFailed": "Failed to load local services",
   "devServices.refreshAria": "Refresh services list",

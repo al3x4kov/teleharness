@@ -65,8 +65,9 @@ export function devServicesRoutes(deps) {
           });
           return sendJson(res, 200, {
             directory: snap.directory,
-            text: formatServicesContext(snap.directory, snap.items),
+            text: formatServicesContext(snap.directory, snap.items, { portsDiscovery: snap.portsDiscovery }),
             count: snap.items.length,
+            portsDiscovery: snap.portsDiscovery,
             scannedAt: snap.scannedAt,
           });
         } catch (err) {

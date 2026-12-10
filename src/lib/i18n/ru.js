@@ -4384,6 +4384,7 @@ export default {
   "devServices.copyContextTitle": "Скопировать компактную сводку для вставки в промпт агента",
   "devServices.debuggersCount": "отладка: {count}",
   "devServices.emptyAfter": "не найдено.",
+  "devServices.portsUnsupported": "Поиск портов на этой ОС не поддерживается; доступны Docker Compose и {manifest}.",
   "devServices.emptyBefore": "Активных dev-портов и описаний",
   "devServices.loadFailed": "Не удалось получить список локальных сервисов",
   "devServices.refreshAria": "Обновить список сервисов",

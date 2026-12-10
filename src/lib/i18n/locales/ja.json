@@ -4241,6 +4241,7 @@
   "devServices.copyContextTitle": "エージェントのプロンプトに貼り付けるためのコンパクトな概要をコピーします",
   "devServices.debuggersCount": "デバッガー：{count}",
   "devServices.emptyAfter": " の定義が見つかりませんでした。",
+  "devServices.portsUnsupported": "この OS ではポート検出に対応していません。Docker Compose と {manifest} を利用できます。",
   "devServices.emptyBefore": "アクティブな開発ポートや ",
   "devServices.loadFailed": "ローカルサービス一覧を読み込めませんでした",
   "devServices.refreshAria": "サービス一覧を更新",

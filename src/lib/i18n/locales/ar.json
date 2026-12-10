@@ -4516,6 +4516,7 @@
   "devServices.copyContextTitle": "نسخ ملخص موجز للصقه في مطالبة الوكيل",
   "devServices.debuggersCount": "المصحّحات: {count}",
   "devServices.emptyAfter": "حاليًا.",
+  "devServices.portsUnsupported": "اكتشاف المنافذ غير مدعوم على نظام التشغيل هذا؛ يتوفر Docker Compose و{manifest}.",
   "devServices.emptyBefore": "لا توجد منافذ تطوير نشطة أو أوصاف في",
   "devServices.loadFailed": "تعذر تحميل الخدمات المحلية",
   "devServices.refreshAria": "تحديث قائمة الخدمات",

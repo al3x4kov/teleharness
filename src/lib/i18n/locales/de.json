@@ -4296,6 +4296,7 @@
   "devServices.copyContextTitle": "Kompakte Zusammenfassung zum Einfügen in einen Agenten-Prompt kopieren",
   "devServices.debuggersCount": "Debugger: {count}",
   "devServices.emptyAfter": "gefunden.",
+  "devServices.portsUnsupported": "Die Port-Erkennung wird unter diesem Betriebssystem nicht unterstützt; Docker Compose und {manifest} sind verfügbar.",
   "devServices.emptyBefore": "Keine aktiven Dev-Ports oder Beschreibungen in",
   "devServices.loadFailed": "Lokale Dienste konnten nicht geladen werden",
   "devServices.refreshAria": "Dienstliste aktualisieren",

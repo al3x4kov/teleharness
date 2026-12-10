@@ -1076,6 +1076,7 @@ async function handleApi(input, init, url) {
       services: items.filter((s) => s.kind !== "debugger"),
       debuggers: items.filter((s) => s.kind === "debugger"),
       docker: { ok: true, count: 1, error: null },
+      portsDiscovery: "supported",
       scannedAt: new Date().toISOString(),
       host: "demo-host",
       directory: dir,

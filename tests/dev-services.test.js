@@ -3,6 +3,7 @@ import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -12,6 +13,9 @@ import {
   createDevServicesRadar,
   formatServicesContext,
   parseDockerPs,
+  parseLsofCwdOutput,
+  parseLsofOutput,
+  parsePsOutput,
   parseSsOutput,
   readServicesManifest,
 } from "../lib/dev-services.js";
@@ -227,3 +231,261 @@ describe("FEAT-23.3: radar scanning, manifest safety, secret redaction & RBAC", 
     assert.equal(scanCalls, 2);
   });
 });
+
+describe("BUG-509: macOS lsof/ps port discovery, daemon filtering & unsupported OS", () => {
+  it("parseLsofOutput parses macOS lsof -F pcn with IPv4, IPv6, wildcard, multi-socket, dedup & garbage", () => {
+    const lsofOut = [
+      "p1895",
+      "ctemporal",
+      "f7",
+      "n127.0.0.1:7233",
+      "f13",
+      "n127.0.0.1:8233",
+      "f14",
+      "n127.0.0.1:8233",
+      "p14271",
+      "cprometheus-mcp-server",
+      "f6",
+      "n*:8080",
+      "p20410",
+      "cnode",
+      "f22",
+      "n[::1]:4196",
+      "f23",
+      "n127.0.0.1:5173->127.0.0.1:54321",
+      "garbage-line",
+      "nbad-address-no-port",
+      "p20411",
+      "cCode\\x20Helper",
+      "f8",
+      "n127.0.0.1:9229",
+    ].join("\n");
+
+    const parsed = parseLsofOutput(lsofOut);
+    assert.deepEqual(parsed, [
+      { bind: "127.0.0.1", port: 7233, proto: "tcp", procName: "temporal", pid: 1895 },
+      { bind: "127.0.0.1", port: 8233, proto: "tcp", procName: "temporal", pid: 1895 },
+      { bind: "*", port: 8080, proto: "tcp", procName: "prometheus-mcp-server", pid: 14271 },
+      { bind: "::1", port: 4196, proto: "tcp", procName: "node", pid: 20410 },
+      { bind: "127.0.0.1", port: 9229, proto: "tcp", procName: "Code Helper", pid: 20411 },
+    ]);
+    assert.deepEqual(parseLsofOutput(""), []);
+    assert.deepEqual(parseLsofOutput(null), []);
+  });
+
+  it("parseLsofCwdOutput and parsePsOutput handle spaces in macOS paths and truncate long cmdline", () => {
+    const cwdOut = [
+      "p1895",
+      "fcwd",
+      "n/Users/u/My Projects/demo-app",
+      "f4",
+      "n/Users/u/should-be-ignored",
+      "p20410",
+      "fcwd",
+      "n/Users/u/work/web",
+    ].join("\n");
+    const cwds = parseLsofCwdOutput(cwdOut);
+    assert.equal(cwds.get(1895), "/Users/u/My Projects/demo-app");
+    assert.equal(cwds.get(20410), "/Users/u/work/web");
+
+    const commOut = [
+      " 1895 /Users/u/Library/Application Support/Tool/bin/node  ",
+      "20410 /opt/homebrew/bin/node",
+      "not-a-pid-line",
+    ].join("\n");
+    const comms = parsePsOutput(commOut);
+    assert.equal(comms.get(1895), "/Users/u/Library/Application Support/Tool/bin/node");
+    assert.equal(comms.get(20410), "/opt/homebrew/bin/node");
+    assert.equal(comms.size, 2);
+
+    const longCmd = ` 1895 node ${"a".repeat(3000)}`;
+    const cmds = parsePsOutput(longCmd, { maxChars: 2048 });
+    assert.equal(cmds.get(1895).length, 2048);
+  });
+
+  it("macOS radar detects vite & node --inspect, filters macOS daemons (no Docker Desktop dupes), redacts secrets & collapses dual-stack", async () => {
+    const root = makeTmp("th-dsv-mac-");
+    const proj = path.join(root, "web-app");
+    await fsp.mkdir(proj, { recursive: true });
+
+    const lsofOut = [
+      "p5100",
+      "cnode",
+      "f19",
+      "n[::1]:5173",
+      "f20",
+      "n127.0.0.1:5173",
+      "p5101",
+      "cnode",
+      "f21",
+      "n127.0.0.1:9229",
+      "p6001",
+      "ccom.docker.backend",
+      "f10",
+      "n127.0.0.1:5432",
+      "p6002",
+      "cControlCenter",
+      "f11",
+      "n*:5000",
+      "f12",
+      "n*:7000",
+      "p6003",
+      "crapportd",
+      "f13",
+      "n*:49152",
+      "p6004",
+      "csharingd",
+      "f14",
+      "n*:49153",
+      "p6005",
+      "cremoted",
+      "f15",
+      "n*:49154",
+      "p6006",
+      "cmDNSResponder",
+      "f16",
+      "n*:5353",
+      "p1",
+      "claunchd",
+      "f17",
+      "n*:88",
+    ].join("\n");
+
+    const dockerOut = JSON.stringify({
+      ID: "cafe12345678",
+      Names: "web-postgres-1",
+      Image: "postgres:16",
+      Status: "Up 5m",
+      Ports: "127.0.0.1:5432->5432/tcp",
+      Labels: `com.docker.compose.project=web,com.docker.compose.service=postgres,com.docker.compose.project.working_dir=${proj}`,
+    });
+
+    let listenerCalls = 0;
+    let procBatchCalls = 0;
+    const radar = createDevServicesRadar({
+      platform: "darwin",
+      hostAlias: "macbook",
+      runListeners: async () => {
+        listenerCalls += 1;
+        return lsofOut;
+      },
+      parseListeners: parseLsofOutput,
+      readProcMany: async (pids) => {
+        procBatchCalls += 1;
+        const m = new Map();
+        for (const pid of pids) {
+          if (pid === 5100) {
+            m.set(pid, {
+              cwd: proj,
+              exe: "/opt/homebrew/bin/node",
+              cmdline: "/opt/homebrew/bin/node ./node_modules/.bin/vite --port 5173 TOKEN=sk-ant-macsecret1234567890",
+            });
+          } else if (pid === 5101) {
+            m.set(pid, {
+              cwd: proj,
+              exe: "/opt/homebrew/bin/node",
+              cmdline: "/opt/homebrew/bin/node --inspect=127.0.0.1:9229 server.js",
+            });
+          } else {
+            m.set(pid, { cwd: "/", exe: `/usr/libexec/daemon-${pid}`, cmdline: `daemon-${pid}` });
+          }
+        }
+        return m;
+      },
+      runDockerPs: async () => dockerOut,
+    });
+
+    const snap = await radar.scan({ projects: [{ directory: proj }], refresh: true });
+    assert.equal(snap.portsDiscovery, "supported");
+    assert.equal(listenerCalls, 1);
+    assert.equal(procBatchCalls, 1, "readProcMany must run once per scan in batch");
+
+    // Expect exactly 3 items: node --inspect (9229), vite (5173, collapsed dual-stack), docker postgres (5432, no com.docker.backend dupe)
+    assert.equal(snap.items.length, 3);
+
+    const dbg = snap.items.find((i) => i.port === 9229);
+    assert.ok(dbg);
+    assert.equal(dbg.kind, "debugger");
+    assert.equal(dbg.tool, "node-inspect");
+    assert.equal(dbg.projectDir, proj);
+
+    const vite = snap.items.find((i) => i.port === 5173);
+    assert.ok(vite);
+    assert.equal(vite.kind, "service");
+    assert.equal(vite.stack, "node");
+    assert.equal(vite.bind, "127.0.0.1");
+    assert.deepEqual(vite.binds.slice().sort(), ["127.0.0.1", "::1"]);
+    assert.equal(vite.url, "http://127.0.0.1:5173");
+    assert.ok(!vite.cmdline.includes("sk-ant-macsecret1234567890"));
+    assert.ok(vite.cmdline.includes("[REDACTED]"));
+
+    const pgItems = snap.items.filter((i) => i.port === 5432);
+    assert.equal(pgItems.length, 1, "Docker Desktop com.docker.backend must not duplicate docker ps port");
+    assert.equal(pgItems[0].source, "docker");
+  });
+
+  it("fails soft when listener or proc reader throws, keeping Docker and manifest entries", async () => {
+    const root = makeTmp("th-dsv-failsoft-");
+    const proj = path.join(root, "app");
+    await fsp.mkdir(path.join(proj, ".teleharness"), { recursive: true });
+    await fsp.writeFile(
+      path.join(proj, ".teleharness", "services.json"),
+      JSON.stringify({ services: [{ name: "api", port: 3000, stack: "node" }] }),
+    );
+
+    const radar = createDevServicesRadar({
+      platform: "darwin",
+      runListeners: async () => { throw new Error("lsof unavailable"); },
+      readProcMany: async () => { throw new Error("ps unavailable"); },
+      runDockerPs: async () => "",
+    });
+
+    const snap = await radar.scan({ projects: [{ directory: proj }], directory: proj, refresh: true });
+    assert.equal(snap.portsDiscovery, "supported");
+    assert.equal(snap.items.length, 1);
+    assert.equal(snap.items[0].name, "api");
+    assert.equal(snap.items[0].source, "manifest");
+  });
+
+  it("reports portsDiscovery: unsupported on Windows while keeping Docker & manifest discovery", async () => {
+    const root = makeTmp("th-dsv-win-");
+    const proj = path.join(root, "win-app");
+    await fsp.mkdir(path.join(proj, ".teleharness"), { recursive: true });
+    await fsp.writeFile(
+      path.join(proj, ".teleharness", "services.json"),
+      JSON.stringify({ services: [{ name: "docs", port: 4000, stack: "node" }] }),
+    );
+
+    const radar = createDevServicesRadar({
+      platform: "win32",
+      runDockerPs: async () => "",
+    });
+
+    const snap = await radar.scan({ projects: [{ directory: proj }], directory: proj, refresh: true });
+    assert.equal(snap.portsDiscovery, "unsupported");
+    assert.equal(snap.items.length, 1);
+    assert.equal(snap.items[0].name, "docs");
+
+    const ctx = formatServicesContext(proj, [], { portsDiscovery: "unsupported" });
+    assert.ok(ctx.includes("не поддерживается"));
+  });
+
+  it("macOS live smoke: discovers own listening TCP socket via real lsof + ps", { skip: process.platform !== "darwin" }, async () => {
+    const srv = net.createServer();
+    await new Promise((resolve, reject) => {
+      srv.once("error", reject);
+      srv.listen(0, "127.0.0.1", resolve);
+    });
+    try {
+      const addr = srv.address();
+      const radar = createDevServicesRadar();
+      const snap = await radar.scan({ projects: [{ directory: process.cwd() }], refresh: true });
+      assert.equal(snap.portsDiscovery, "supported");
+      const found = snap.items.find((i) => i.port === addr.port && i.pid === process.pid);
+      assert.ok(found, `expected to find own listener on port ${addr.port} pid=${process.pid}`);
+    } finally {
+      await new Promise((resolve) => srv.close(resolve));
+    }
+  });
+});
+

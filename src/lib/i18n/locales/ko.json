@@ -4241,6 +4241,7 @@
   "devServices.copyContextTitle": "에이전트 프롬프트에 붙여넣을 요약 컨텍스트 복사",
   "devServices.debuggersCount": "디버거: {count}",
   "devServices.emptyAfter": "설정이 없습니다.",
+  "devServices.portsUnsupported": "이 OS에서는 포트 검색이 지원되지 않습니다. Docker Compose와 {manifest}을(를) 사용할 수 있습니다.",
   "devServices.emptyBefore": "활성 개발 포트나",
   "devServices.loadFailed": "로컬 서비스 목록을 불러오지 못했습니다",
   "devServices.refreshAria": "서비스 목록 새로고침",

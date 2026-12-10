@@ -4241,6 +4241,7 @@
   "devServices.copyContextTitle": "复制精简摘要以便粘贴到智能体提示词中",
   "devServices.debuggersCount": "调试器：{count}",
   "devServices.emptyAfter": "中找到活跃的开发端口或服务描述。",
+  "devServices.portsUnsupported": "当前操作系统不支持端口自动发现；仍可使用 Docker Compose 和 {manifest}。",
   "devServices.emptyBefore": "未在",
   "devServices.loadFailed": "加载本地服务失败",
   "devServices.refreshAria": "刷新服务列表",

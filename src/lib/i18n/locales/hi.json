@@ -4296,6 +4296,7 @@
   "devServices.copyContextTitle": "एजेंट प्रॉम्प्ट में पेस्ट करने के लिए संक्षिप्त सारांश कॉपी करें",
   "devServices.debuggersCount": "डीबगर: {count}",
   "devServices.emptyAfter": "में नहीं मिला।",
+  "devServices.portsUnsupported": "इस OS पर पोर्ट खोज समर्थित नहीं है; Docker Compose और {manifest} उपलब्ध हैं।",
   "devServices.emptyBefore": "कोई सक्रिय dev पोर्ट या विवरण",
   "devServices.loadFailed": "लोकल सेवाएँ लोड करने में विफल",
   "devServices.refreshAria": "सेवाओं की सूची रिफ्रेश करें",

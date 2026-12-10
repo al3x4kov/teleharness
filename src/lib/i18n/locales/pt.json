@@ -4296,6 +4296,7 @@
   "devServices.copyContextTitle": "Copiar um resumo compacto para colar no prompt de um agente",
   "devServices.debuggersCount": "depuradores: {count}",
   "devServices.emptyAfter": "foi encontrada.",
+  "devServices.portsUnsupported": "A descoberta de portas não é suportada neste sistema operacional; Docker Compose e {manifest} estão disponíveis.",
   "devServices.emptyBefore": "Nenhuma porta dev ativa ou descrição em",
   "devServices.loadFailed": "Falha ao carregar os serviços locais",
   "devServices.refreshAria": "Atualizar lista de serviços",

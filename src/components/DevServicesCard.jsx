@@ -83,6 +83,16 @@ export default function DevServicesCard({
 
   const runningCount = snap?.summary?.running ?? items.filter((i) => i.status === "running").length;
   const dbgCount = snap?.summary?.debuggers ?? items.filter((i) => i.kind === "debugger").length;
+  const portsUnsupported = snap?.portsDiscovery === "unsupported";
+
+  const renderUnsupportedNote = () => {
+    const [before, after = ""] = t("devServices.portsUnsupported", { manifest: "\u0000" }).split("\u0000");
+    return (
+      <div class="dsv-empty" data-ports-discovery="unsupported">
+        {before}<code>.teleharness/services.json</code>{after}
+      </div>
+    );
+  };
 
   const handleCopyContext = async () => {
     if (typeof client?.devServicesContext !== "function") return;
@@ -144,9 +154,13 @@ export default function DevServicesCard({
       )}
 
       {!loading && !error && items.length === 0 && (
-        <div class="dsv-empty">
-          {t("devServices.emptyBefore")} <code>.teleharness/services.json</code> {t("devServices.emptyAfter")}
-        </div>
+        portsUnsupported ? (
+          renderUnsupportedNote()
+        ) : (
+          <div class="dsv-empty">
+            {t("devServices.emptyBefore")} <code>.teleharness/services.json</code> {t("devServices.emptyAfter")}
+          </div>
+        )
       )}
 
       {items.length > 0 && (
@@ -210,6 +224,8 @@ export default function DevServicesCard({
           })}
         </div>
       )}
+
+      {!loading && !error && items.length > 0 && portsUnsupported && renderUnsupportedNote()}
     </section>
   );
 }

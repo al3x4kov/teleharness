@@ -100,3 +100,62 @@ test("DevServicesCard returns null and makes zero API calls for tenant", async (
   assert.equal($(root, ".dsv-card"), null);
   assert.equal(calls, 0);
 });
+
+test("BUG-509: DevServicesCard shows explicit unsupported OS notice when portsDiscovery is unsupported", async () => {
+  ui.store.me.value = { id: "admin", role: "admin" };
+  const client = {
+    devServices: async () => ({
+      directory: "/win/app",
+      items: [],
+      summary: { total: 0, running: 0, stopped: 0, debuggers: 0 },
+      portsDiscovery: "unsupported",
+    }),
+  };
+
+  const { root } = t$.mount(ui.DevServicesCard, { directory: "/win/app", client });
+  await t$.flush();
+  await t$.flush();
+
+  const card = $(root, ".dsv-card");
+  assert.ok(card);
+  const note = $(card, '[data-ports-discovery="unsupported"]');
+  assert.ok(note, "expected explicit unsupported OS notice");
+  assert.ok(note.textContent.includes("Docker Compose"));
+  assert.ok(note.textContent.includes(".teleharness/services.json"));
+  assert.ok(!card.textContent.includes("не найдено"), "must not show generic 'nothing found' on unsupported OS");
+});
+
+test("BUG-509: DevServicesCard shows unsupported OS notice alongside Docker/manifest items", async () => {
+  ui.store.me.value = { id: "admin", role: "admin" };
+  const client = {
+    devServices: async () => ({
+      directory: "/win/app",
+      items: [
+        {
+          id: "docker:abc:5432",
+          source: "docker",
+          status: "running",
+          name: "postgres",
+          port: 5432,
+          kind: "service",
+          stack: "docker",
+          tool: "docker",
+          label: "Docker · app",
+          sshTunnel: "ssh -N -L 5432:127.0.0.1:5432 winbox",
+          attachSnippet: "http://127.0.0.1:5432",
+        },
+      ],
+      summary: { total: 1, running: 1, stopped: 0, debuggers: 0 },
+      portsDiscovery: "unsupported",
+    }),
+  };
+
+  const { root } = t$.mount(ui.DevServicesCard, { directory: "/win/app", client });
+  await t$.flush();
+  await t$.flush();
+
+  const card = $(root, ".dsv-card");
+  assert.equal($$(card, ".dsv-row").length, 1);
+  assert.ok($(card, '[data-ports-discovery="unsupported"]'));
+});
+
