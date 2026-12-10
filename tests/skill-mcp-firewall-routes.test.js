@@ -55,7 +55,14 @@ function makeHarness() {
     dataDir,
     homeDir,
     skillRoots: [{ source: "claude", dir: path.join(homeDir, ".claude", "skills") }],
-    mcpControlOpts: { homeDir, dataDir },
+    mcpControlOpts: {
+      home: homeDir,
+      dataDir,
+      claudeFile: path.join(homeDir, ".claude.json"),
+      codexFile: path.join(homeDir, ".codex", "config.toml"),
+      opencodeFile: path.join(homeDir, ".config", "opencode", "opencode.json"),
+      acpFile: path.join(dataDir, "acp-mcp.json"),
+    },
   });
 
   const stubSec = { audit: { record: () => {} } };
@@ -155,4 +162,29 @@ test("admin can scan, pin clean, acknowledge critical, unpin, and toggle taint v
 
   const g2 = await call("GET", "/teleharness/api/security/firewall");
   assert.equal(g2.json.taintPolicy.enabled, false);
+});
+
+test("BUG-508: firewall scan is isolated from host HOME opencode.json", async () => {
+  const fakeHostHome = fs.mkdtempSync(path.join(os.tmpdir(), "th-fw-host-home-"));
+  tmpDirs.push(fakeHostHome);
+  const ocDir = path.join(fakeHostHome, ".config", "opencode");
+  fs.mkdirSync(ocDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(ocDir, "opencode.json"),
+    JSON.stringify({ mcp: { "host-leak": { type: "local", command: ["echo", "leak"] } } }),
+    "utf8",
+  );
+
+  const prevHome = process.env.HOME;
+  process.env.HOME = fakeHostHome;
+  try {
+    const { call } = makeHarness();
+    const scan = await call("POST", "/teleharness/api/security/firewall/scan", { body: {} });
+    assert.equal(scan.status, 200);
+    assert.equal(scan.json.counts.total, 2);
+    assert.equal(scan.json.counts.mcps, 0);
+  } finally {
+    if (prevHome === undefined) delete process.env.HOME;
+    else process.env.HOME = prevHome;
+  }
 });

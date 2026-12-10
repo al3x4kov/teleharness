@@ -173,3 +173,118 @@ test("FEAT-20.5 (Task 6.2): security routes enforce 403 admin isolation, 409 con
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("BUG-506 & BUG-507: failed selftest/probe marks sandbox unavailable; embedded egress proxy authorizes tokens end-to-end", async () => {
+  const http = await import("node:http");
+  const dir = mkdtempSync(path.join(tmpdir(), "th-sec-bug506-"));
+  const dataDir = path.join(dir, "data");
+  const tenantHome = path.join(dir, "tenants");
+  mkdirSync(dataDir, { recursive: true });
+  mkdirSync(tenantHome, { recursive: true });
+
+  let failRun = true;
+  const fakeEngine = {
+    name: "macos-seatbelt",
+    async run(cmd) {
+      if (failRun) {
+        return { ok: false, exitCode: 134, stdout: "", stderr: "", durationMs: 4, failure: null };
+      }
+      if (cmd.includes("TELEHARNESS_OK")) {
+        return { ok: true, exitCode: 0, stdout: "TELEHARNESS_OK\n", stderr: "", durationMs: 5, failure: null };
+      }
+      return { ok: true, exitCode: 0, stdout: "OK\n", stderr: "", durationMs: 3, failure: null };
+    },
+    async probe() {
+      const r = await this.run("echo TELEHARNESS_OK");
+      if (!r.ok) return { ok: false, engine: "macos-seatbelt", code: "engine_broken", latencyMs: r.durationMs };
+      return { ok: true, engine: "macos-seatbelt", latencyMs: r.durationMs };
+    },
+  };
+
+  const sec = createSecurityManager({
+    dataDir,
+    tenantHome,
+    platform: "darwin",
+    embeddedEgress: true,
+    sandboxEngine: fakeEngine,
+  });
+
+  try {
+    // 1. Failing selftest (0/11) must flip healthSummary and overviewFor to unavailable (BUG-506)
+    const stFail = await sec.selftest.run();
+    assert.equal(stFail.ok, true);
+    assert.equal(stFail.result.passed, 0);
+    assert.equal(sec.healthSummary().sandbox.ok, false);
+    assert.equal(sec.healthSummary().sandbox.error, "engine_broken");
+    const ovFail = sec.overviewFor({ id: "u-admin", role: "admin" }, { admin: true });
+    assert.equal(ovFail.sandbox.ok, false);
+    assert.equal(ovFail.sandbox.status, "unavailable");
+
+    // 2. Restarting SecurityManager with failed selftest.json on disk still reports unavailable
+    const secReloaded = createSecurityManager({
+      dataDir,
+      tenantHome,
+      platform: "darwin",
+      embeddedEgress: false,
+      sandboxEngine: fakeEngine,
+    });
+    assert.equal(secReloaded.healthSummary().sandbox.ok, false);
+    assert.equal(secReloaded.healthSummary().sandbox.error, "engine_broken");
+
+    // 3. Once engine is healthy, probeSandbox() recovers status to ok
+    failRun = false;
+    const p = await sec.probeSandbox();
+    assert.equal(p.ok, true);
+    assert.equal(sec.healthSummary().sandbox.ok, true);
+    assert.equal(sec.healthSummary().sandbox.error, null);
+
+    // 4. Embedded egress proxy starts on 127.0.0.1 and enforces token policy (BUG-507)
+    const proxyUrl = await sec.ensureEgressProxy();
+    assert.match(String(proxyUrl), /^http:\/\/127\.0\.0\.1:\d+$/);
+    const u = new URL(proxyUrl);
+    const tok = sec.egressTokens.issue({
+      userId: "u-julia",
+      policy: { mode: "custom", domains: ["pypi.org"] },
+      ttl: 30_000,
+    });
+    const authHeader = "Basic " + Buffer.from(`u:${tok.token}`).toString("base64");
+    const blockedRes = await new Promise((resolve, reject) => {
+      const req = http.request({
+        host: u.hostname,
+        port: Number(u.port),
+        method: "GET",
+        path: "http://example.com/",
+        headers: { Host: "example.com", "Proxy-Authorization": authHeader },
+      }, (res) => {
+        let body = "";
+        res.on("data", (c) => { body += c.toString("utf8"); });
+        res.on("end", () => resolve({ status: res.statusCode, body }));
+      });
+      req.on("error", reject);
+      req.end();
+    });
+    assert.equal(blockedRes.status, 403);
+    assert.match(blockedRes.body, /teleharness-egress:\s*blocked\s+not-in-list\s+example\.com/i);
+
+    const internalRes = await new Promise((resolve, reject) => {
+      const req = http.request({
+        host: u.hostname,
+        port: Number(u.port),
+        method: "GET",
+        path: "http://127.0.0.1:4190/teleharness/api/healthz",
+        headers: { Host: "127.0.0.1:4190", "Proxy-Authorization": authHeader },
+      }, (res) => {
+        let body = "";
+        res.on("data", (c) => { body += c.toString("utf8"); });
+        res.on("end", () => resolve({ status: res.statusCode, body }));
+      });
+      req.on("error", reject);
+      req.end();
+    });
+    assert.equal(internalRes.status, 403);
+    assert.match(internalRes.body, /teleharness-egress:\s*blocked\s+internal/i);
+  } finally {
+    sec.close?.();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

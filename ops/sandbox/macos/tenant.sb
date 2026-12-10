@@ -14,6 +14,8 @@
 
 ;; Read-only access to OS binaries and runtime libraries
 (allow file-read*
+  (literal "/")
+  (literal "/private/var/select/sh")
   (subpath "/bin")
   (subpath "/sbin")
   (subpath "/usr/bin")
@@ -33,6 +35,14 @@
   (literal "/private/etc/hosts")
   (literal "/private/etc/ssl")
   (subpath "/private/etc/ssl"))
+
+;; Narrow metadata-only traversal for tenant/tmp ancestor directories (needed by dyld & getcwd on macOS 26)
+(allow file-read-metadata
+  (path-ancestors (param "TENANT_HOME"))
+  (path-ancestors (param "TMP_DIR"))
+  (literal "/private/etc")
+  (literal "/tmp")
+  (literal "/var"))
 
 ;; Read/write ONLY inside the tenant's own directory and per-command tmp
 (allow file-read* file-write*

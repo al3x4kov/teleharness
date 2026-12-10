@@ -1302,6 +1302,7 @@ const securityManager = createSecurityManager({
   },
 });
 if (!MOCK && process.env.TELEHARNESS_SKIP_ORPHAN_CLEANUP !== "1") securityManager.startupOrphanCleanup().catch(() => {});
+if (!MOCK && process.env.TELEHARNESS_SKIP_SANDBOX_PROBE !== "1") securityManager.probeSandbox().catch(() => {});
 
 const skillMcpFirewall = createSkillMcpFirewall({
   dataDir: DATA_DIR,
