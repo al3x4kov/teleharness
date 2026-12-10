@@ -111,6 +111,7 @@ Teleharness запускает **настоящие локальные CLI** (с
 | [Claude Code](https://docs.anthropic.com/en/docs/claude-code) | 2.x | движок Claude |
 | [Codex CLI](https://github.com/openai/codex) | 0.169+ | опционально, движок Codex |
 | ACP CLI (`gemini` / `copilot` / свой) | актуальная | опционально, настраивается в Настройки → ACP-агенты |
+| [Obsidian](https://obsidian.md) | любая (папка vault в `TELEHARNESS_KB_ROOT`) | опционально, нативный контекст агентов — активный кэш памяти, уроки/решения и журнал передачи между CLI ([настройка](docs/installation.ru.md#8-активный-кэш-obsidian-память-агентов-и-журнал-переключений)) |
 | Python | 3.11+ | опционально, локальный CPU-голос и воркер Temporal |
 
 Достаточно **хотя бы одного** движка (или ни одного для `--demo`).
@@ -129,7 +130,7 @@ npx teleharness                                # → http://127.0.0.1:4180/teleh
 <summary><b>macOS / Linux</b></summary>
 
 ```bash
-git clone --branch v2.26.2 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.26.3 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci && npm run build
 
@@ -147,7 +148,7 @@ claude setup-token                 # прописать токен в .env ка�
 <summary><b>Windows (PowerShell)</b></summary>
 
 ```powershell
-git clone --branch v2.26.2 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.26.3 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci; npm run build
 
@@ -168,7 +169,7 @@ node server.js                     # → http://127.0.0.1:4170/teleharness/
 <summary><b>Docker (полный self-hosted стек)</b></summary>
 
 ```bash
-git clone --branch v2.26.2 https://github.com/al3x4kov/teleharness.git && cd teleharness
+git clone --branch v2.26.3 https://github.com/al3x4kov/teleharness.git && cd teleharness
 docker compose --profile selfhosted up -d --build
 docker compose --profile selfhosted logs teleharness | grep -i "admin token"
 # → http://127.0.0.1:4170/teleharness/  (Temporal UI: http://127.0.0.1:8233)

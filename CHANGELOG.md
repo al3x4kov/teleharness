@@ -6,6 +6,18 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.26.3] — 2026-12-10
+
+Patch release improving ACP Agent Catalog clarity, updating GitHub Copilot CLI to `1.0.124`, and polishing README documentation.
+
+### Fixed
+- **ACP Agent Catalog unavailable guidance (`lib/acp-registry.js`, `src/components/views/AcpCatalog.jsx`, `src/components/acp.css`, `src/lib/i18n/`).** Added structured `unavailableReason` classification (`native_engine`, `version_mismatch`, `unsupported_platform`, `unsupported_distribution`, `deprecated`, `not_verified`) with contextual metadata (`pinnedVersion`, `requiredPlatform`, `expectedPackage`), bumped registry cache schema to `CACHE_VERSION = 5`, added a catalog security-policy note, and rendered always-visible localized reason + next-action hints under *"Install unavailable"* across all 11 languages.
+- **GitHub Copilot CLI ACP version bump (`lib/acp-registry.js`).** Updated the verified pinned `@github/copilot` package from `1.0.114` to `1.0.124` (matching the live ACP registry, verified with `--acp` support and `npm-loader.js`).
+- **Primary action button contrast (`src/claude-look.css`).** Fixed `.btn { background: transparent }` overriding `.btn-primary` fill on combined `class="btn btn-primary"` buttons (ACP install confirmation, ACP sign-in wizards, GitHub connect), restoring high-contrast `--ink-pill` background and text in both light and dark themes.
+
+### Documentation
+- **Public README polish (`README.md`, `README.ru.md`).** Removed the extra comma after `Gemini (ACP)` in the English H1 heading and added optional **Obsidian** (`TELEHARNESS_KB_ROOT` persistent agent memory / knowledge base) to the Requirements tables in both `README.md` and `README.ru.md`.
+
 ## [2.26.2] — 2026-12-10
 
 macOS hotfix release hardening the Seatbelt command sandbox, fixing local Dev Services port discovery on macOS, and surfacing explicit unsupported-OS notices on Windows.

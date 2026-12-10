@@ -2,7 +2,7 @@
 
 <img src="docs/screenshots/social-preview.png" alt="Teleharness: self-hosted web UI for Claude Code, Codex, Gemini (ACP) and opencode, with optional mobile PWA" width="100%">
 
-# Teleharness — Self-Hosted Web UI for Claude Code, Codex, Gemini (ACP), and opencode
+# Teleharness — Self-Hosted Web UI for Claude Code, Codex, Gemini (ACP) and opencode
 
 **Run your local coding CLIs from one browser tab using the subscriptions you already pay for. Multi-repo coding workspaces, 11 UI languages with Arabic RTL (English default), Skill & MCP Firewall + Taint Mode, Adversarial Cross-Model Verification, OpenSpec & MCP Control Plane, Web Terminal (PTY), Telegram approvals, OS sandboxing, Cross-CLI relay, and self-healing Temporal pipelines.**
 
@@ -111,6 +111,7 @@ Full screen-by-screen walkthrough and feature table: **[Visual Tour (`docs/tour.
 | [Claude Code](https://docs.anthropic.com/en/docs/claude-code) | 2.x | Claude engine |
 | [Codex CLI](https://github.com/openai/codex) | 0.169+ | optional, Codex engine |
 | ACP CLI (`gemini` / `copilot` / custom) | latest | optional, configured in Settings → ACP Agents |
+| [Obsidian](https://obsidian.md) | any (vault folder via `TELEHARNESS_KB_ROOT`) | optional, native persistent agent context — active memory cache, lessons/decisions & cross-CLI handoff journal ([setup](docs/installation.md#8-obsidian-active-cache-agent-memory--cross-engine-handoff)) |
 | Python | 3.11+ | optional, local CPU voice & Temporal pipeline worker |
 
 You only need **at least one** engine installed (or none for `--demo`).
@@ -129,7 +130,7 @@ Checks Node, stores state in `~/.teleharness`, serves the prebuilt UI bundle (or
 <summary><b>macOS / Linux</b></summary>
 
 ```bash
-git clone --branch v2.26.2 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.26.3 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci && npm run build
 
@@ -147,7 +148,7 @@ claude setup-token                 # put token into .env as CLAUDE_CODE_OAUTH_TO
 <summary><b>Windows (PowerShell)</b></summary>
 
 ```powershell
-git clone --branch v2.26.2 https://github.com/al3x4kov/teleharness.git
+git clone --branch v2.26.3 https://github.com/al3x4kov/teleharness.git
 cd teleharness
 npm ci; npm run build
 
@@ -168,7 +169,7 @@ node server.js                     # → http://127.0.0.1:4170/teleharness/
 <summary><b>Docker (full self-hosted stack)</b></summary>
 
 ```bash
-git clone --branch v2.26.2 https://github.com/al3x4kov/teleharness.git && cd teleharness
+git clone --branch v2.26.3 https://github.com/al3x4kov/teleharness.git && cd teleharness
 docker compose --profile selfhosted up -d --build
 docker compose --profile selfhosted logs teleharness | grep -i "admin token"
 # → http://127.0.0.1:4170/teleharness/  (Temporal UI: http://127.0.0.1:8233)
