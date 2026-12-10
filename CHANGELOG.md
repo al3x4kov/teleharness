@@ -6,6 +6,15 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.26.2] — 2026-12-10
+
+macOS hotfix release hardening the Seatbelt command sandbox, fixing local Dev Services port discovery on macOS, and surfacing explicit unsupported-OS notices on Windows.
+
+### Fixed
+- **macOS Dev Services & Debugger Radar port discovery (`lib/dev-services.js`, `routes/dev-services.js`, `src/components/DevServicesCard.jsx`, `src/lib/i18n/`).** Added native macOS TCP listener discovery via `/usr/sbin/lsof` and batched process metadata inspection (`lsof -d cwd` + `ps -ww`) in at most 4 fail-soft subprocess calls per scan (3 s timeout), macOS symlink `realpath` matching (`/var` ↔ `/private/var`), and system daemon filtering (`com.docker.backend`, `ControlCenter`, `rapportd`, `sharingd`, `remoted`, `mDNSResponder`, `launchd`) to avoid duplicating Docker Desktop ports. On unsupported OSes (such as Windows), the API now returns `portsDiscovery: "unsupported"` and `DevServicesCard` renders an explicit localized notice across all 11 languages instead of a misleading *"nothing found"* state.
+- **macOS Seatbelt sandbox hardening (`lib/security/sandbox.js`, `lib/security/index.js`, `lib/security/selftest.js`, `ops/sandbox/macos/tenant.sb`, `server.js`).** Stripped host `process.env` secrets via `/usr/bin/env -i`, replaced the no-op Seatbelt `probe()` with real `sandbox-exec` verification and honest `engine_broken` status reporting on selftest failure, fixed macOS 26 `SIGABRT` / `getcwd` noise in `tenant.sb` with tenant `cwd` + `realpath` normalization, added `roPaths` (Memory Guard) support to `macos-seatbelt` and `macos-docker`, and enabled the embedded local egress proxy on `darwin`.
+- **Firewall routes test isolation (`tests/skill-mcp-firewall-routes.test.js`).** Fixed test fixture option naming (`home` instead of `homeDir`) so the test never reads the host user's `~/.config/opencode/opencode.json`.
+
 ## [2.26.1] — 2026-12-09
 
 Patch maintenance release publishing the CI test fix committed after `v2.26.0`.
