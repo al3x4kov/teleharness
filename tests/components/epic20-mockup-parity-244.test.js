@@ -16,7 +16,7 @@ test("BUG-285: AcpCatalog и AntigravityLogin оформлены карточк�
         fetchedAt: "2026-11-21T10:00:00.000Z",
         agents: [
           { id: "zeta-cli", name: "Zeta CLI", version: "0.1.0", description: "Unavailable", license: "MIT", installable: false, status: "absent" },
-          { id: "github-copilot-cli", name: "GitHub Copilot", version: "1.0.114", description: "Copilot", license: "Proprietary", installable: true, status: "absent" },
+          { id: "github-copilot-cli", name: "GitHub Copilot", version: "1.0.124", description: "Copilot", license: "Proprietary", installable: true, status: "absent" },
           { id: "antigravity", name: "Google Antigravity", version: "1.22.0", description: "Antigravity", license: "Proprietary", installable: true, status: "installed" },
         ],
       }),

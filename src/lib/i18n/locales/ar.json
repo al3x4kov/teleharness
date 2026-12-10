@@ -5233,5 +5233,12 @@
   "browser.streamEndedBanner": "انتهى البث — أنهى الذكاء الاصطناعي العمل مع المتصفح",
   "browser.frameAlt": "عرض مباشر للمتصفح",
   "browser.typePlaceholder": "اكتب نصًا في المتصفح…",
-  "browser.sendText": "إرسال"
+  "browser.sendText": "إرسال",
+  "acp.catalog.policyHint": "يدعم التثبيت بنقرة واحدة فقط وكلاء ACP الموثقين في Teleharness بإصدار مثبت ومعالج تسجيل دخول مدمج (Google Antigravity وGitHub Copilot CLI). تُعرض باقي عناصر سجل ACP العام للمرجعية فقط ولا يمكن تثبيتها من هنا حالياً.",
+  "acp.catalog.reason.notVerified": "لا يوجد مثبّت موثق أو معالج تسجيل دخول في Teleharness بعد. استخدم الوكلاء الموثقين أعلاه أو المحركات المدمجة (Claude Code، Codex، opencode).",
+  "acp.catalog.reason.nativeEngine": "مدمج بالفعل في Teleharness — استخدمه مباشرة كمحرك أساسي في المحادثة دون تثبيت عبر ACP.",
+  "acp.catalog.reason.versionMismatch": "إصدار السجل هو {version} بينما يثبّت البورتال الإصدار {pinned}. حدّث Teleharness إلى إصدار أحدث.",
+  "acp.catalog.reason.unsupportedPlatform": "لا توجد حزمة لمنصة الخادم ({platform}). التثبيت من البورتال غير مدعوم على هذا المضيف.",
+  "acp.catalog.reason.unsupportedDistribution": "تنسيق الحزمة في السجل لا يطابق الحزمة الموثقة ({pkg}). حدّث الكتالوج أو قم بترقية Teleharness.",
+  "acp.catalog.reason.deprecated": "الوكيل قديم ومعطّل في Teleharness. استخدم Google Antigravity بدلاً منه."
 }

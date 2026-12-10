@@ -4958,5 +4958,12 @@
   "browser.streamEndedBanner": "配信終了 — AIによるブラウザ操作が完了しました",
   "browser.frameAlt": "ライブブラウザ画面",
   "browser.typePlaceholder": "ブラウザにテキストを入力…",
-  "browser.sendText": "送信"
+  "browser.sendText": "送信",
+  "acp.catalog.policyHint": "ワンクリックインストールは、バージョン固定およびログイン連携が検証済みのACPエージェント（Google Antigravity、GitHub Copilot CLI）のみ対応しています。公開ACPレジストリのその他の項目は参考表示であり、ここからはまだインストールできません。",
+  "acp.catalog.reason.notVerified": "Teleharnessに検証済みインストーラーとログイン手順がまだありません。上の検証済みエージェントまたは組み込みエンジン（Claude Code、Codex、opencode）をご利用ください。",
+  "acp.catalog.reason.nativeEngine": "Teleharnessにネイティブエンジンとして組み込み済みです。ACP経由でインストールせずチャットから直接利用できます。",
+  "acp.catalog.reason.versionMismatch": "レジストリはバージョン {version} ですが、ポータルは {pinned} に固定されています。Teleharnessを最新リリースへ更新してください。",
+  "acp.catalog.reason.unsupportedPlatform": "サーバーのプラットフォーム（{platform}）向けビルドがありません。このホストではポータルからのインストールは非対応です。",
+  "acp.catalog.reason.unsupportedDistribution": "レジストリの配布形式が検証済みパッケージ（{pkg}）と一致しません。カタログを更新するかTeleharnessをアップデートしてください。",
+  "acp.catalog.reason.deprecated": "このエージェントは非推奨のためTeleharnessで無効化されています。代わりにGoogle Antigravityをご利用ください。"
 }

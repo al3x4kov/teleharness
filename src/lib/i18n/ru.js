@@ -1810,6 +1810,13 @@ export default {
   "acp.catalog.installing": "Установка…",
   "acp.catalog.install": "Установить",
   "acp.catalog.installUnavailable": "Установка недоступна",
+  "acp.catalog.policyHint": "Из портала в 1 клик ставятся только проверенные ACP-агенты с закреплённой версией и мастером входа (Google Antigravity, GitHub Copilot CLI). Остальные записи из публичного реестра ACP показаны для справки — установить их отсюда пока нельзя.",
+  "acp.catalog.reason.notVerified": "Нет проверенного установщика и мастера входа в Teleharness. Выберите проверенного агента выше или встроенные движки (Claude Code, Codex, opencode).",
+  "acp.catalog.reason.nativeEngine": "Уже встроен в Teleharness напрямую — используйте как основной движок в чате без установки через ACP.",
+  "acp.catalog.reason.versionMismatch": "В реестре версия {version}, а портал проверял {pinned}. Обновите Teleharness до свежей версии.",
+  "acp.catalog.reason.unsupportedPlatform": "Нет сборки под платформу сервера ({platform}). Установка из портала на этот сервер невозможна.",
+  "acp.catalog.reason.unsupportedDistribution": "Формат поставки в реестре не совпадает с проверенным пакетом ({pkg}). Нажмите «Обновить каталог» или обновите Teleharness.",
+  "acp.catalog.reason.deprecated": "Агент устарел и отключён в Teleharness. Используйте Google Antigravity.",
   "acp.modelsCount": {
     "one": "{count} модель",
     "few": "{count} модели",

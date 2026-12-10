@@ -4958,5 +4958,12 @@
   "browser.streamEndedBanner": "스트림 종료 — AI가 브라우저 작업을 마쳤습니다",
   "browser.frameAlt": "실시간 브라우저 화면",
   "browser.typePlaceholder": "브라우저에 텍스트 입력…",
-  "browser.sendText": "전송"
+  "browser.sendText": "전송",
+  "acp.catalog.policyHint": "원클릭 설치는 버전 고정과 내장 로그인 마법사가 검증된 ACP 에이전트(Google Antigravity, GitHub Copilot CLI)만 지원합니다. 공개 ACP 레지스트리의 나머지 항목은 참고용으로 표시되며 여기서는 아직 설치할 수 없습니다.",
+  "acp.catalog.reason.notVerified": "Teleharness에 검증된 설치기와 로그인 마법사가 아직 없습니다. 위 검증된 에이전트나 기본 내장 엔진(Claude Code, Codex, opencode)을 사용하세요.",
+  "acp.catalog.reason.nativeEngine": "이미 Teleharness에 기본 엔진으로 내장되어 있습니다 — ACP 설치 없이 채팅에서 바로 사용하세요.",
+  "acp.catalog.reason.versionMismatch": "레지스트리 버전은 {version}이지만 이 포털은 {pinned} 버전을 고정합니다. Teleharness를 최신 버전으로 업데이트하세요.",
+  "acp.catalog.reason.unsupportedPlatform": "서버 플랫폼({platform})용 빌드가 없습니다. 이 호스트에서는 포털 설치를 지원하지 않습니다.",
+  "acp.catalog.reason.unsupportedDistribution": "레지스트리 패키지 형식이 검증된 패키지({pkg})와 일치하지 않습니다. 카탈로그를 새로고침하거나 Teleharness를 업데이트하세요.",
+  "acp.catalog.reason.deprecated": "이 에이전트는 지원 종료되어 Teleharness에서 비활성화되었습니다. 대신 Google Antigravity를 사용하세요."
 }

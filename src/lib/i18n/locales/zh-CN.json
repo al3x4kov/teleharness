@@ -4958,5 +4958,12 @@
   "browser.streamEndedBanner": "实时画面已结束 — AI 已完成浏览器操作",
   "browser.frameAlt": "浏览器实时画面",
   "browser.typePlaceholder": "向浏览器输入文本…",
-  "browser.sendText": "发送"
+  "browser.sendText": "发送",
+  "acp.catalog.policyHint": "一键安装仅支持 Teleharness 已验证、锁定版本且内置登录向导的 ACP 代理（Google Antigravity、GitHub Copilot CLI）。公共 ACP 注册表中的其他条目仅作参考展示，暂不支持在此直接安装。",
+  "acp.catalog.reason.notVerified": "Teleharness 暂未集成该代理的已验证安装器与登录向导。请使用上方已验证代理或内置原生引擎（Claude Code、Codex、opencode）。",
+  "acp.catalog.reason.nativeEngine": "已直接内置于 Teleharness，可在对话中作为原生引擎直接使用，无需通过 ACP 安装。",
+  "acp.catalog.reason.versionMismatch": "注册表版本为 {version}，而当前门户锁定版本为 {pinned}。请将 Teleharness 更新到最新版本。",
+  "acp.catalog.reason.unsupportedPlatform": "没有适用于服务器平台（{platform}）的构建包，当前主机不支持门户一键安装。",
+  "acp.catalog.reason.unsupportedDistribution": "注册表包格式与已验证包（{pkg}）不匹配。请刷新目录或更新 Teleharness。",
+  "acp.catalog.reason.deprecated": "该代理已弃用并在 Teleharness 中禁用，请改用 Google Antigravity。"
 }

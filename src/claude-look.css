@@ -560,30 +560,37 @@ body {
 }
 
 /* == кнопки == */
-.btn-primary {
-  border-radius: 999px;
-  background: var(--ink-pill);
-  color: var(--ink-pill-text);
-  font-size: 15px;
-}
-
-.btn-primary:active:not(:disabled) {
-  background: var(--ink-pill);
-  opacity: 0.85;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .btn-primary:hover:not(:disabled) {
-    background: var(--ink-pill);
-    opacity: 0.9;
-  }
-}
-
 .btn {
   border-radius: 999px;
   border-color: var(--border);
   background: transparent;
   font-size: 15px;
+}
+
+/* Preserve solid --ink-pill fill and contrast on combined .btn.btn-primary controls. */
+.btn-primary,
+.btn.btn-primary {
+  border-radius: 999px;
+  border-color: transparent;
+  background: var(--ink-pill);
+  color: var(--ink-pill-text);
+  font-size: 15px;
+}
+
+.btn-primary:active:not(:disabled),
+.btn.btn-primary:active:not(:disabled) {
+  background: var(--ink-pill);
+  color: var(--ink-pill-text);
+  opacity: 0.85;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover:not(:disabled),
+  .btn.btn-primary:hover:not(:disabled) {
+    background: var(--ink-pill);
+    color: var(--ink-pill-text);
+    opacity: 0.9;
+  }
 }
 
 /* Dark-theme --error (#f58a80) is for text; use #b8332e (6.14:1, WCAG AA) for white-text danger buttons. */

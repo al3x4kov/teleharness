@@ -5013,5 +5013,12 @@
   "browser.streamEndedBanner": "Stream ended — AI has finished working with the browser",
   "browser.frameAlt": "Live browser viewport",
   "browser.typePlaceholder": "Type text into browser…",
-  "browser.sendText": "Send"
+  "browser.sendText": "Send",
+  "acp.catalog.policyHint": "One-click install only supports Teleharness-verified ACP agents with a pinned version and built-in sign-in (Google Antigravity, GitHub Copilot CLI). Other entries from the public ACP registry are shown for reference and cannot be installed here yet.",
+  "acp.catalog.reason.notVerified": "No verified installer or sign-in wizard in Teleharness yet. Use a verified agent above or native engines (Claude Code, Codex, opencode).",
+  "acp.catalog.reason.nativeEngine": "Already built into Teleharness — use it directly as a native engine in chat without ACP installation.",
+  "acp.catalog.reason.versionMismatch": "Registry has version {version}, while this portal pins {pinned}. Update Teleharness to a newer release.",
+  "acp.catalog.reason.unsupportedPlatform": "No build for the server platform ({platform}). Portal install is not supported on this host.",
+  "acp.catalog.reason.unsupportedDistribution": "Registry package format does not match verified package ({pkg}). Refresh the catalog or update Teleharness.",
+  "acp.catalog.reason.deprecated": "Agent is deprecated and disabled in Teleharness. Use Google Antigravity instead."
 }

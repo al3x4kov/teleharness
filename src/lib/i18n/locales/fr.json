@@ -5013,5 +5013,12 @@
   "browser.streamEndedBanner": "Flux terminé — l'IA a fini d'utiliser le navigateur",
   "browser.frameAlt": "Vue en direct du navigateur",
   "browser.typePlaceholder": "Saisir du texte dans le navigateur…",
-  "browser.sendText": "Envoyer"
+  "browser.sendText": "Envoyer",
+  "acp.catalog.policyHint": "L’installation en un clic ne prend en charge que les agents ACP vérifiés par Teleharness avec version figée et connexion intégrée (Google Antigravity, GitHub Copilot CLI). Les autres entrées du registre ACP public sont affichées à titre indicatif et ne peuvent pas encore être installées ici.",
+  "acp.catalog.reason.notVerified": "Pas encore d’installateur vérifié ni d’assistant de connexion dans Teleharness. Utilisez un agent vérifié ci-dessus ou les moteurs natifs (Claude Code, Codex, opencode).",
+  "acp.catalog.reason.nativeEngine": "Déjà intégré à Teleharness — utilisez-le directement comme moteur natif dans le chat sans installation ACP.",
+  "acp.catalog.reason.versionMismatch": "Le registre propose la version {version}, tandis que ce portail fige {pinned}. Mettez à jour Teleharness vers une version plus récente.",
+  "acp.catalog.reason.unsupportedPlatform": "Aucune archive pour la plateforme du serveur ({platform}). L’installation depuis le portail n’est pas prise en charge sur cet hôte.",
+  "acp.catalog.reason.unsupportedDistribution": "Le format du paquet dans le registre ne correspond pas au paquet vérifié ({pkg}). Actualisez le catalogue ou mettez à jour Teleharness.",
+  "acp.catalog.reason.deprecated": "Cet agent est obsolète et désactivé dans Teleharness. Utilisez Google Antigravity à la place."
 }

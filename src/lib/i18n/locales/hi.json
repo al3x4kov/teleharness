@@ -5013,5 +5013,12 @@
   "browser.streamEndedBanner": "स्ट्रीम समाप्त — AI ने ब्राउज़र के साथ काम पूरा कर लिया है",
   "browser.frameAlt": "लाइव ब्राउज़र दृश्य",
   "browser.typePlaceholder": "ब्राउज़र में टेक्स्ट लिखें…",
-  "browser.sendText": "भेजें"
+  "browser.sendText": "भेजें",
+  "acp.catalog.policyHint": "एक-क्लिक इंस्टॉल केवल Teleharness द्वारा सत्यापित ACP एजेंट्स के लिए उपलब्ध है जिनमें पिन किया गया संस्करण और बिल्ट-इन साइन-इन विज़ार्ड है (Google Antigravity, GitHub Copilot CLI)। सार्वजनिक ACP रजिस्ट्री की अन्य प्रविष्टियाँ केवल संदर्भ के लिए हैं और अभी यहाँ से इंस्टॉल नहीं की जा सकतीं।",
+  "acp.catalog.reason.notVerified": "Teleharness में अभी इसका सत्यापित इंस्टॉलर या साइन-इन विज़ार्ड नहीं है। ऊपर दिए गए सत्यापित एजेंट या नेटिव इंजन (Claude Code, Codex, opencode) का उपयोग करें।",
+  "acp.catalog.reason.nativeEngine": "यह पहले से Teleharness में नेटिव इंजन के रूप में शामिल है — ACP इंस्टॉलेशन के बिना सीधे चैट में उपयोग करें।",
+  "acp.catalog.reason.versionMismatch": "रजिस्ट्री में संस्करण {version} है, जबकि यह पोर्टल {pinned} को पिन करता है। Teleharness को नए संस्करण में अपडेट करें।",
+  "acp.catalog.reason.unsupportedPlatform": "सर्वर प्लेटफ़ॉर्म ({platform}) के लिए कोई बिल्ड उपलब्ध नहीं है। इस होस्ट पर पोर्टल इंस्टॉल समर्थित नहीं है।",
+  "acp.catalog.reason.unsupportedDistribution": "रजिस्ट्री का पैकेज फ़ॉर्मेट सत्यापित पैकेज ({pkg}) से मेल नहीं खाता। कैटलॉग रिफ्रेश करें या Teleharness अपडेट करें।",
+  "acp.catalog.reason.deprecated": "यह एजेंट अप्रचलित है और Teleharness में बंद है। इसके बजाय Google Antigravity का उपयोग करें।"
 }

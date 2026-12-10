@@ -16,6 +16,31 @@ function agentRank(agent) {
   return 2;
 }
 
+// BUG-510: локализованное объяснение причины недоступности и понятного действия.
+function unavailableHint(agent) {
+  switch (agent.unavailableReason) {
+    case "native_engine":
+      return t("acp.catalog.reason.nativeEngine");
+    case "version_mismatch":
+      return t("acp.catalog.reason.versionMismatch", {
+        version: agent.version ?? "?",
+        pinned: agent.pinnedVersion ?? "?",
+      });
+    case "unsupported_platform":
+      return t("acp.catalog.reason.unsupportedPlatform", {
+        platform: agent.requiredPlatform ?? "linux-x86_64",
+      });
+    case "unsupported_distribution":
+      return t("acp.catalog.reason.unsupportedDistribution", {
+        pkg: agent.expectedPackage ?? "",
+      });
+    case "deprecated":
+      return t("acp.catalog.reason.deprecated");
+    default:
+      return t("acp.catalog.reason.notVerified");
+  }
+}
+
 export default function AcpCatalog() {
   const [catalog, setCatalog] = useState(null);
   const [selection, setSelection] = useState(null);
@@ -98,6 +123,7 @@ export default function AcpCatalog() {
               {catalog?.skipped > 0 ? t("acp.catalog.skipped", { count: catalog.skipped }) : ""}
             </p>
           )}
+          <p class="acp-catalog-note" role="note">{t("acp.catalog.policyHint")}</p>
           {selection && (
             <div class="acp-confirm" role="group" aria-label={t("acp.catalog.confirmGroup")}>
               <p>{t("acp.catalog.confirmText", { name: selection.name, version: selection.version })}</p>
@@ -125,7 +151,10 @@ export default function AcpCatalog() {
                       {installing === agent.id ? t("acp.catalog.installing") : t("acp.catalog.install")}
                     </button>
                   ) : (
-                    <span class="acp-pill is-neutral">{t("acp.catalog.installUnavailable")}</span>
+                    <div class="acp-catalog-action is-unavail">
+                      <span class="acp-pill is-neutral">{t("acp.catalog.installUnavailable")}</span>
+                      <p class="acp-unavail-hint">{unavailableHint(agent)}</p>
+                    </div>
                   )}
                 </div>
               ))

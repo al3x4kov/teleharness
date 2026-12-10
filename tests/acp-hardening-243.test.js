@@ -48,7 +48,7 @@ test("BUG-279: устаревший gemini не installable в AcpRegistry", asy
     Response.json({
       agents: [
         { id: "gemini", name: "Gemini CLI", version: "0.70.0", distribution: { npx: { package: "@google/gemini-cli@0.70.0" } } },
-        { id: "github-copilot-cli", name: "Copilot", version: "1.0.114", distribution: { npx: { package: "@github/copilot@1.0.114" } } },
+        { id: "github-copilot-cli", name: "Copilot", version: "1.0.124", distribution: { npx: { package: "@github/copilot@1.0.124" } } },
       ],
     }),
   );
