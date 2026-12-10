@@ -218,7 +218,7 @@ test("BUG-505/506/507: macos-seatbelt cleans env, runs in tenant cwd, probes hon
     const allowIdx = roProfile.indexOf('(allow file-read* file-write*');
     const denyIdx = roProfile.indexOf('(deny file-write*');
     assert.ok(allowIdx >= 0 && denyIdx > allowIdx, "deny file-write* must follow allow block");
-    assert.ok(roProfile.includes(`(literal "${path.join(home, "CLAUDE.md")}")`));
+    assert.ok(roProfile.includes(`(literal "${path.join(home, "CLAUDE.md").replace(/\\/g, "\\\\")}")`));
 
     // Traversal & symlink escape in roPaths -> ro_mount_denied
     const badTrav = macSb.buildCommand("true", { home, cwd: home, roPaths: ["../outside.txt"] });
