@@ -6,6 +6,13 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.26.4] — 2026-12-11
+
+Patch maintenance release publishing the Windows CI sandbox unit test fix committed after `v2.26.3`.
+
+### Fixed
+- **Cross-platform root path checks in macOS Seatbelt sandbox (`lib/security/sandbox.js`, `tests/security-sandbox.test.js`, `0abb21b`).** Replaced hardcoded `"/"` root-prefix checks in `resolveMacRoPaths()` and `createSandboxEngine()` with a `path.sep`-aware `isUnderRoot()` helper and escaped Windows backslashes in the Seatbelt profile literal assertion so `tests/security-sandbox.test.js` passes reliably on Windows CI.
+
 ## [2.26.3] — 2026-12-10
 
 Patch release improving ACP Agent Catalog clarity, updating GitHub Copilot CLI to `1.0.124`, and polishing README documentation.
