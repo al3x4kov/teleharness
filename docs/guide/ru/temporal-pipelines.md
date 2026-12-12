@@ -1,12 +1,12 @@
 ---
 title: Долгоживущие пайплайны Temporal и возобновление с шага
 nav: Пайплайны Temporal
-summary: Собирайте цепочки из Claude, Codex, Gemini ACP, OpenCode, allowlist-команд, Verify-гейтов и человеческих одобрений, переживающие перезапуски.
+summary: Собирайте цепочки из Claude, Codex, ACP-агентов, OpenCode, allowlist-команд, Verify-гейтов и человеческих одобрений, переживающие перезапуски.
 who: Создание и запуск пайплайнов регулируется правами пользователя; реестр allowlist-команд и внешние workflow доступны только администратору.
 where: ["{{ui:nav.temporal}} | #/temporal", "{{ui:nav.temporal > temporal.tab.schedules}} | #/temporal/schedules", "{{ui:nav.temporal > temporal.tab.commands}} | #/temporal/commands", "{{ui:nav.temporal > temporal.tab.external}} | #/temporal/external"]
-keywords: [temporal, пайплайны, workflow, расписания, cron, возобновление, чекпоинт, verify, одобрение, rework, команды, allowlist, внешние, signal, query, reset]
+keywords: [temporal, пайплайны, workflow, расписание, расписания, cron, возобновление, чекпоинт, verify, одобрение, rework, команды, allowlist, внешние, signal, query, reset]
 related: [supervisor-and-github-agents, diff-review-and-verify, attention-board, telegram-and-notifications]
-source: 983c7e426f16
+source: 974a5cf9d774
 ---
 
 Опциональные пайплайны **{{ui:nav.temporal}}** превращают многошаговую работу агентов (например *План → Одобрение → Код → Кросс-модельная верификация → Pull Request*) в надёжные workflow, которые переживают перезапуски сервера, паузы по квотам и ночные расписания.

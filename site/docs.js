@@ -77,22 +77,64 @@
     return indexPromise;
   }
 
+  function normSearch(str) {
+    return String(str || "")
+      .toLowerCase()
+      .replace(/ё/g, "е");
+  }
+
+  function isWordChar(ch) {
+    return /[\p{L}\p{N}_]/u.test(ch);
+  }
+
+  function matchField(haystack, term, fullWeight) {
+    if (!haystack || !term) return 0;
+    let idx = haystack.indexOf(term);
+    if (idx !== -1) {
+      let best = 0;
+      while (idx !== -1) {
+        const prev = idx === 0 ? "" : haystack[idx - 1];
+        const next = idx + term.length >= haystack.length ? "" : haystack[idx + term.length];
+        const startOk = !prev || !isWordChar(prev);
+        const endOk = !next || !isWordChar(next);
+        if (startOk && endOk) return fullWeight * 1.25;
+        if (startOk) best = Math.max(best, fullWeight);
+        else best = Math.max(best, Math.min(1, fullWeight * 0.15));
+        idx = haystack.indexOf(term, idx + 1);
+      }
+      return best;
+    }
+    if (term.length >= 6) {
+      for (const trim of [1, 2]) {
+        const stem = term.slice(0, -trim);
+        if (stem.length < 4) break;
+        let sIdx = haystack.indexOf(stem);
+        while (sIdx !== -1) {
+          const prev = sIdx === 0 ? "" : haystack[sIdx - 1];
+          if (!prev || !isWordChar(prev)) return fullWeight * 0.5;
+          sIdx = haystack.indexOf(stem, sIdx + 1);
+        }
+      }
+    }
+    return 0;
+  }
+
   function scorePage(page, terms) {
-    const title = (page.title || "").toLowerCase();
-    const nav = (page.nav || "").toLowerCase();
-    const summary = (page.summary || "").toLowerCase();
-    const keywords = (page.keywords || []).join(" ").toLowerCase();
-    const headings = (page.headings || []).map((h) => h.text).join(" ").toLowerCase();
-    const excerpt = (page.excerpt || "").toLowerCase();
+    const title = normSearch(page.title);
+    const nav = normSearch(page.nav);
+    const summary = normSearch(page.summary);
+    const keywords = normSearch((page.keywords || []).join(" "));
+    const headings = normSearch((page.headings || []).map((h) => h.text).join(" "));
+    const bodyText = normSearch(page.searchText || page.excerpt);
     let score = 0;
     for (const term of terms) {
-      let hit = 0;
-      if (title.includes(term)) hit += 12;
-      if (nav.includes(term)) hit += 10;
-      if (keywords.includes(term)) hit += 8;
-      if (headings.includes(term)) hit += 6;
-      if (summary.includes(term)) hit += 5;
-      if (excerpt.includes(term)) hit += 2;
+      const hit =
+        matchField(title, term, 12) +
+        matchField(nav, term, 10) +
+        matchField(keywords, term, 8) +
+        matchField(headings, term, 6) +
+        matchField(summary, term, 5) +
+        matchField(bodyText, term, 3);
       if (hit === 0) return 0;
       score += hit;
     }
@@ -130,7 +172,7 @@
       loadIndex();
     });
     input.addEventListener("input", async () => {
-      const q = input.value.trim().toLowerCase();
+      const q = normSearch(input.value).trim();
       if (!q) {
         resultsEl.hidden = true;
         resultsEl.textContent = "";

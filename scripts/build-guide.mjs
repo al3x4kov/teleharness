@@ -1142,6 +1142,14 @@ export function buildGuide({ rootDir = ROOT, outDir, version = "2.27.0" } = {}) 
         .trim()
         .slice(0, 420);
 
+      const searchText = agentMd
+        .replace(/^```[^\n]*$/gm, " ")
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+        .replace(/[*`>#|]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 4500);
+
       indexPages.push({
         slug,
         section: sec.id,
@@ -1157,6 +1165,7 @@ export function buildGuide({ rootDir = ROOT, outDir, version = "2.27.0" } = {}) 
         url: `${isRu ? "/ru" : ""}/docs/${slug}/`,
         mdUrl: `${isRu ? "/ru" : ""}/docs/${slug}.md`,
         excerpt: plainExcerpt,
+        searchText,
       });
     }
 

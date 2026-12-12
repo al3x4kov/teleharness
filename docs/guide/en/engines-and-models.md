@@ -1,10 +1,10 @@
 ---
 title: Connect CLI engines and choose models
 nav: Engines & models
-summary: Configure Claude Code, OpenAI Codex, OpenCode 2.x, and ACP agents (Gemini, GitHub Copilot, custom), and choose default models and agents.
+summary: Configure Claude Code, OpenAI Codex, OpenCode 2.x, and ACP agents (Google Antigravity, GitHub Copilot, custom), and choose default models and agents.
 who: Anyone sets their own default model and agent; registering ACP agents requires admin access.
 where: ["{{ui:common.settings > settings.section.models}} | #/settings/models", "{{ui:common.settings > settings.section.acp}} | #/settings/acp", "{{ui:common.settings > settings.section.prompt}} | #/settings/prompt"]
-keywords: [claude code, codex, opencode, gemini, copilot, acp, models, agents, subscription, system prompt]
+keywords: [claude code, codex, opencode, antigravity, copilot, gemini, acp, oauth, catalog, models, agents, subscription, system prompt]
 related: [getting-started, conversations, cross-cli-relay, costs-and-subscriptions]
 ---
 

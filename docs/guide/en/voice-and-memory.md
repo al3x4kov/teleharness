@@ -3,7 +3,7 @@ title: Voice mode and Obsidian persistent memory
 nav: Voice & memory
 summary: Talk to agents offline with local CPU Piper TTS and GigaAM STT, and connect an Obsidian vault for cross-session memory and handoff journals.
 where: ["{{ui:common.settings > settings.section.voice}} | #/settings/voice"]
-keywords: [voice, tts, stt, piper, gigaam, microphone, obsidian, memory, knowledge base, journal, kb]
+keywords: [voice, tts, stt, piper, piper-tts, venv, gigaam, microphone, obsidian, memory, knowledge base, journal, kb]
 related: [mobile-and-pwa, cross-cli-relay, installation]
 ---
 

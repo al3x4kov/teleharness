@@ -4,9 +4,9 @@ nav: Stealth Browser
 summary: Подключайте пул stealth-браузера через teleharness-browser-mcp, наблюдайте за действиями агента в чате и перехватывайте управление для входа или Cloudflare.
 who: Браузерные контексты изолированы по чатам; интерактивный перехват и профили cookies управляются текущим пользователем или администратором.
 where: ["{{ui:common.chat}} | #/chat/:id", "{{ui:common.settings > settings.section.mcp}} | #/settings/mcp"]
-keywords: [браузер, stealth, patchright, playwright, стрим, перехват, cloudflare, вход, cookies, mcp]
+keywords: [браузер, stealth, chromium, cdp, patchright, playwright, стрим, перехват, cloudflare, вход, cookies, mcp]
 related: [mcp-control-plane, conversations, security-and-firewall]
-source: 05b09f8e5c89
+source: 694137554174
 ---
 
 В Teleharness встроен отдельный MCP-сервер `teleharness-browser-mcp` на базе `patchright-core` (антидетект-движок Chromium) с живым стримом экрана прямо в окне чата.
@@ -41,7 +41,7 @@ npx patchright install chromium
 }
 ```
 
-При запуске из исходников укажите `"command": "node"` и `"args": ["/path/to/teleharness/bin/teleharness-browser-mcp.mjs"]`. На одном хосте с порталом бинарник сам читает `data/browser-hub-token` (можно переопределить через `TELEHARNESS_BROWSER_HUB_TOKEN`), а если портал остановлен — поднимает локальный `BrowserHub` автономно. Переменная `TELEHARNESS_BROWSER_HEADLESS=1` включает headless-режим вместо headful stealth.
+Если портал запущен через `npx teleharness`, укажите порт `4180`. При запуске из исходников также можно указать `"command": "node"` и `"args": ["/path/to/teleharness/bin/teleharness-browser-mcp.mjs"]`. На одном хосте с порталом бинарник сам читает `data/browser-hub-token` (можно переопределить через `TELEHARNESS_BROWSER_HUB_TOKEN`), а если портал остановлен — поднимает локальный `BrowserHub` автономно. Переменная `TELEHARNESS_BROWSER_HEADLESS=1` включает headless-режим вместо headful stealth.
 
 ## Живой просмотр и интерактивный перехват
 

@@ -4,7 +4,7 @@ nav: Troubleshooting & FAQ
 summary: Fix common self-hosting issues fast — admin token recovery, /healthz checks, OpenCode 401 mismatches, CLI sign-in, PTY terminal, blocked ports, HTTPS/PWA, and sandbox selftest errors.
 who: Most diagnostics require host shell access or admin access in Teleharness.
 where: ["{{ui:common.settings > settings.section.about}} | #/settings/about", "{{ui:common.settings > settings.section.security}} | #/settings/security"]
-keywords: [troubleshooting, faq, errors, healthz, admin token, 401, opencode, claude login, python3, pty, port, cookie, https, microphone, pwa, sandbox, selftest, sqlite]
+keywords: [troubleshooting, faq, errors, healthz, admin token, lost token, reset token, password, not working, 401, 502, opencode, claude login, python3, pty, port, cookie, https, microphone, pwa, sandbox, selftest, sqlite]
 related: [installation, engines-and-models, web-terminal, security-and-firewall]
 ---
 

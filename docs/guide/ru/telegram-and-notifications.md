@@ -4,9 +4,9 @@ nav: Telegram и уведомления
 summary: Получайте карточки разрешений, вопросов и гейтов пайплайнов в Telegram с автоматическим скрытием секретов и защитой от опасных команд, либо через Web Push.
 who: Web Push настраивается каждым пользователем; токен Telegram-бота и allowlist chat ID настраивает только администратор.
 where: ["{{ui:common.settings > settings.section.telegram}} | #/settings/telegram", "{{ui:common.settings > settings.section.notifications}} | #/settings/notifications"]
-keywords: [telegram, бот, мост, уведомления, web push, тихие часы, одобрение, секреты, danger guard]
+keywords: [telegram, телеграм, бот, botfather, мост, уведомления, web push, тихие часы, одобрение, секреты, danger guard]
 related: [mobile-and-pwa, plan-first-and-permissions, attention-board, temporal-pipelines]
-source: cde3007b4559
+source: ddded7c07b0d
 ---
 
 Не обязательно держать вкладку браузера открытой, чтобы вовремя разблокировать агента. Teleharness доставляет запросы через **Web Push** и опциональный **{{ui:settings.section.telegram}}**.

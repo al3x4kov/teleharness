@@ -3,7 +3,7 @@ title: Connect a phone and install the PWA
 nav: Mobile & PWA
 summary: Pair an iOS or Android phone with a one-time QR code, install Teleharness as a home-screen PWA, and receive approval alerts.
 where: ["{{ui:common.settings > settings.section.phone}} | #/settings/phone", "{{ui:common.settings > settings.section.notifications}} | #/settings/notifications"]
-keywords: [phone, mobile, pwa, qr, pair, tailscale, https, ios, safari, android, web push]
+keywords: [phone, iphone, mobile, pwa, qr, pair, tailscale, https, ios, safari, android, web push]
 related: [getting-started, installation, telegram-and-notifications, voice-and-memory]
 ---
 
@@ -13,7 +13,7 @@ Teleharness works in mobile Safari and Chrome as an installable Progressive Web 
 
 By default Teleharness listens only on `127.0.0.1`. For phone access, use either:
 
-- **Tailscale Serve** (`tailscale serve --bg http://127.0.0.1:4170`), or
+- **Tailscale Serve** (`tailscale serve --bg http://127.0.0.1:4170`, or port `4180` if launched via `npx teleharness`), or
 - **Bundled Caddy TLS** (`docker compose --profile selfhosted --profile tls up -d`).
 
 Set `TELEHARNESS_PUBLIC_URL` to your HTTPS address (for example `https://agents.example.ts.net/teleharness/`) and restart the server. HTTPS is required by browsers for PWA install, Web Push notifications, and microphone capture.

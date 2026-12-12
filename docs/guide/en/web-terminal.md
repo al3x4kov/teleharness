@@ -4,7 +4,7 @@ nav: Web Terminal
 summary: Run an interactive host shell from desktop or phone with WebSocket + SSE fallback and a touch-friendly modifier bar.
 who: Admin-only. Non-admin users cannot access #/terminal or its API endpoints.
 where: ["{{ui:chatMenu.terminal}} | #/terminal", "{{ui:chatMenu.actions > chatMenu.terminal}} | #/chat/:id"]
-keywords: [terminal, pty, shell, bash, zsh, websocket, sse, mobile keys, ctrl, esc, tab]
+keywords: [terminal, pty, python3, shell, bash, zsh, websocket, sse, mobile keys, ctrl, esc, tab]
 related: [mobile-and-pwa, workspaces, users-and-systemd]
 ---
 

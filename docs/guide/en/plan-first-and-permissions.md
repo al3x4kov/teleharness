@@ -4,7 +4,7 @@ nav: Permissions & Plan-First
 summary: Control whether agents ask before editing files or running commands, and review read-only plans before any code changes happen.
 who: Anyone can choose Ask or Edits without asking; No questions is admin-only.
 where: ["{{ui:chatMenu.actions > chatMenu.mode}} | #/chat/:id"]
-keywords: [permissions, ask, edits, no questions, plan first, approval, read-only, questions]
+keywords: [permissions, ask, edits, no questions, bypass, yolo, auto-approve, plan first, approval, read-only, questions]
 related: [conversations, attention-board, telegram-and-notifications, security-and-firewall]
 ---
 

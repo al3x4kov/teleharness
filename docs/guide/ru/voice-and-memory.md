@@ -3,9 +3,9 @@ title: Голосовой режим и долговременная памят�
 nav: Голос и память
 summary: Общайтесь с агентами голосом локально на CPU (Piper TTS и GigaAM STT) и подключите Obsidian vault для общей памяти и журнала переноса.
 where: ["{{ui:common.settings > settings.section.voice}} | #/settings/voice"]
-keywords: [голос, tts, stt, piper, gigaam, микрофон, obsidian, память, база знаний, журнал, kb]
+keywords: [голос, tts, stt, piper, piper-tts, venv, gigaam, микрофон, obsidian, обсидиан, память, база знаний, журнал, kb]
 related: [mobile-and-pwa, cross-cli-relay, installation]
-source: eeff7c2bdb67
+source: 60a2b1e53b5a
 ---
 
 Teleharness поддерживает два опциональных локальных модуля без отправки данных в облако: офлайн CPU-голос и интеграцию с Obsidian vault.
@@ -55,4 +55,4 @@ python3 -m venv ~/.teleharness/voice/venv
 - **Журнал ходов для переноса между CLI:** завершённые ходы дописываются в `journal/<date>-<chatId>.md`, обеспечивая точный [Перенос между CLI](cross-cli-relay.md) между Claude Code, Codex, ACP и OpenCode.
 - **Изоляция тенантов:** обычные пользователи работают только со своим `obsidianRoot` (по умолчанию `TELEHARNESS_TENANT_VAULT/<user>`) и никогда не видят vault администратора.
 
-Дополнительные переменные окружения описаны в [Руководстве по установке](../../installation.ru.md).
+Дополнительные переменные окружения описаны в [Руководстве по установке](../../installation.ru.md#8-активный-кэш-obsidian-память-агентов-и-журнал-переключений).

@@ -7,7 +7,7 @@ keywords: [quickstart, onboarding, demo, npx, first chat, setup, login token]
 related: [installation, interface-tour, engines-and-models, mobile-and-pwa]
 ---
 
-Teleharness runs the real coding CLIs installed on your machine — Claude Code, OpenAI Codex, Gemini or GitHub Copilot via ACP, and OpenCode — and puts them in one self-hosted browser workspace on the subscriptions you already pay for.
+Teleharness runs the real coding CLIs installed on your machine — Claude Code, OpenAI Codex, ACP agents (Google Antigravity, GitHub Copilot CLI, or custom), and OpenCode — and puts them in one self-hosted browser workspace on the subscriptions you already pay for.
 
 ## 1. Try the browser demo (0 seconds)
 
@@ -23,13 +23,13 @@ Open `http://127.0.0.1:4180/teleharness/` and sign in with `demo-demo-demo-demo`
 
 ## 2. Launch on your own machine
 
-Install Node.js `>= 22` (`22.5+` recommended for built-in SQLite FTS5 search) and at least one CLI engine (`claude`, `codex`, `opencode`, or an ACP agent such as `gemini` or `copilot`), then start Teleharness:
+Install Node.js `>= 22` (`22.5+` recommended for built-in SQLite FTS5 search) and at least one CLI engine (`claude`, `codex`, `opencode`, or an ACP agent installed from `#/settings/acp`), then start Teleharness:
 
 ```bash
 npx teleharness
 ```
 
-Teleharness checks your environment, initializes `~/.teleharness`, detects installed CLIs, and prints a one-time admin token in the terminal. Open `http://127.0.0.1:4180/teleharness/` and paste that token on the {{ui:login.title}} screen.
+Teleharness checks your environment, initializes `~/.teleharness`, detects installed CLIs, and prints the generated admin token on first boot (also saved in `~/.teleharness/data/admin-token.txt`). Open `http://127.0.0.1:4180/teleharness/` and paste that token on the {{ui:login.title}} screen.
 
 > [!TIP]
 > For production self-hosting with systemd, macOS launchd, Docker Compose, Temporal pipelines, or offline CPU voice, follow [Install Teleharness](installation.md).

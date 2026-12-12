@@ -3,7 +3,7 @@ title: Чаты, меню управления, файлы и поиск
 nav: Чаты и управление
 summary: Чистый композер, меню «⋯» в шапке (контекст, права, размышления, MCP), вложения с предпросмотром Office/PPTX и поиск SQLite FTS5.
 where: ["{{ui:common.chats}} | #/", "{{ui:common.chat}} | #/chat/:id"]
-keywords: [чат, композер, меню, контекст, сжатие, думать, вложения, pptx, office, поиск, fts5, отмена, редактирование]
+keywords: [чат, композер, меню, контекст, сжатие, думать, мышление, размышления, вложения, pptx, office, поиск, fts5, отмена, редактирование]
 related: [plan-first-and-permissions, cross-cli-relay, skills-and-right-panel, git-and-worktrees]
 source: ae4a71d6f9a4
 ---

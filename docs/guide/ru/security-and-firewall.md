@@ -4,9 +4,9 @@ nav: Безопасность и Firewall
 summary: Защита машины 16-правильным Skill & MCP Firewall, SHA-256 lockfile от rug-pull, песочницей ОС для тенантов, egress-прокси, Memory Guard и самопроверкой 11/11.
 who: Пользователи видят свою сводку безопасности; управление Firewall, lockfile, правилами сети, Memory Guard и самопроверкой доступно только администратору.
 where: ["{{ui:common.settings > settings.section.mcp > firewall.tabFirewall}} | #/settings/mcp", "{{ui:common.settings > settings.section.security}} | #/settings/security"]
-keywords: [безопасность, firewall, фаервол, 16 правил, bidi, prompt injection, rug-pull, lockfile, sha-256, taint mode, песочница, egress, memory guard, selftest, аудит]
+keywords: [безопасность, firewall, фаервол, 16 правил, bidi, prompt injection, rug-pull, lockfile, sha-256, taint mode, песочница, macos, seatbelt, docker, appcontainer, egress, memory guard, selftest, аудит]
 related: [mcp-control-plane, supervisor-and-github-agents, users-and-systemd]
-source: 70ad815313e1
+source: 3035aa0d061d
 ---
 
 Teleharness запускает реальные CLI-агенты с доступом к оболочке. Машину защищают два контура: **{{ui:firewall.title}}** против вредоносных навыков, MCP-конфигов и триггеров, а также **песочница тенантов** для многопользовательских инстансов.

@@ -5,10 +5,10 @@ summary: От нуля до первого чата с локальным аге
 where: ["{{ui:common.chats}} | #/", "{{ui:common.projects}} | #/projects", "{{ui:common.settings}} | #/settings"]
 keywords: [быстрый старт, первый запуск, демо, npx, токен входа, первый чат]
 related: [installation, interface-tour, engines-and-models, mobile-and-pwa]
-source: 20480a2f631d
+source: 01a6fb134114
 ---
 
-Teleharness запускает реальные локальные CLI-агенты на вашей машине — Claude Code, OpenAI Codex, Gemini или GitHub Copilot через ACP и OpenCode — и объединяет их в одном self-hosted веб-интерфейсе на тех подписках, которые у вас уже оплачены.
+Teleharness запускает реальные локальные CLI-агенты на вашей машине — Claude Code, OpenAI Codex, ACP-агенты (Google Antigravity, GitHub Copilot CLI и др.) и OpenCode — и объединяет их в одном self-hosted веб-интерфейсе на тех подписках, которые у вас уже оплачены.
 
 ## 1. Попробуйте браузерное демо (0 секунд)
 
@@ -24,13 +24,13 @@ npx teleharness --demo
 
 ## 2. Запустите на своей машине
 
-Установите Node.js `>= 22` (для встроенного поиска SQLite FTS5 рекомендуется `22.5+`) и хотя бы один движок CLI (`claude`, `codex`, `opencode` или ACP-агента вроде `gemini` / `copilot`), затем выполните:
+Установите Node.js `>= 22` (для встроенного поиска SQLite FTS5 рекомендуется `22.5+`) и хотя бы один движок CLI (`claude`, `codex`, `opencode` или ACP-агента из `#/settings/acp`), затем выполните:
 
 ```bash
 npx teleharness
 ```
 
-Teleharness проверит окружение, создаст каталог состояния `~/.teleharness`, найдёт установленные CLI и выведет в консоль токен администратора. Откройте `http://127.0.0.1:4180/teleharness/` и введите токен на экране {{ui:login.title}}.
+Teleharness проверит окружение, создаст каталог состояния `~/.teleharness`, найдёт установленные CLI и при первом запуске выведет в консоль сгенерированный токен администратора (он также сохраняется в `~/.teleharness/data/admin-token.txt`). Откройте `http://127.0.0.1:4180/teleharness/` и введите токен на экране {{ui:login.title}}.
 
 > [!TIP]
 > Для постоянного self-hosted развёртывания с systemd, macOS launchd, Docker Compose, пайплайнами Temporal и локальным CPU-голосом перейдите к [Установке Teleharness](installation.md).

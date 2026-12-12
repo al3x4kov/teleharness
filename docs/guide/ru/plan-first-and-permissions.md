@@ -4,9 +4,9 @@ nav: Права и «Сначала план»
 summary: Управляйте тем, когда агент запрашивает подтверждение перед правками и командами, и утверждайте read-only план до изменения файлов.
 who: Режимы «Спрашивать» и «Правки без вопросов» доступны всем; «Без вопросов» — только администратору.
 where: ["{{ui:chatMenu.actions > chatMenu.mode}} | #/chat/:id"]
-keywords: [права, разрешения, спрашивать, правки, без вопросов, сначала план, одобрение, read-only]
+keywords: [права, разрешения, спрашивать, правки, без вопросов, bypass, yolo, автоподтверждение, сначала план, одобрение, read-only]
 related: [conversations, attention-board, telegram-and-notifications, security-and-firewall]
-source: 7b14b8e787d8
+source: be716737d2ee
 ---
 
 Teleharness позволяет гибко задавать степень автономности агента в каждом чате и одинаково применяет выбранный режим в Claude Code, Codex, OpenCode и ACP.

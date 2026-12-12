@@ -4,7 +4,7 @@ nav: Supervisor и GitHub-агенты
 summary: Автоматическая диагностика и перезапуск упавших пайплайнов через Supervisor Agent, а также запуск фоновых пайплайнов по задачам и CI из GitHub.
 who: Подключение GitHub выполняется на пользователя; глобальные лимиты и политика использования Claude в фоне — только для администратора.
 where: ["{{ui:common.settings > settings.section.github}} | #/settings/github", "{{ui:common.settings > settings.section.background}} | #/settings/background", "{{ui:nav.temporal}} | #/temporal/triggers"]
-keywords: [supervisor, самовосстановление, github, фоновые агенты, webhooks, issues, ci, триггеры, taint mode, pull request]
+keywords: [supervisor, супервизор, самовосстановление, github, фоновые агенты, webhooks, issues, ci, триггеры, taint mode, pull request]
 related: [temporal-pipelines, security-and-firewall, telegram-and-notifications]
 source: 44940547551d
 ---

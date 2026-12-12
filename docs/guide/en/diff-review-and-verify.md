@@ -21,7 +21,7 @@ Teleharness combines GitHub-style inline diff review with one-click **Adversaria
 
 ## Adversarial Cross-Model Verification
 
-Click **Verify** inside a review to audit the diff with a **different** CLI family (for example, Codex or Gemini verifying a Claude Code patch, or Claude verifying an OpenCode patch):
+Click **Verify** inside a review to audit the diff with a **different** CLI family (for example, Codex or an ACP agent such as Antigravity or Copilot verifying a Claude Code patch, or Claude verifying an OpenCode patch):
 
 1. Teleharness launches an ephemeral, read-only verifier session with no access to modify files.
 2. You can optionally attach an OpenSpec change so the verifier checks acceptance criteria alongside code correctness and security.

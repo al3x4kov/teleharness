@@ -4,9 +4,9 @@ nav: Решение проблем и FAQ
 summary: Быстрая диагностика частых проблем при self-hosting: токен администратора, /healthz, ошибка 401 в OpenCode, вход CLI, PTY-терминал, порты, HTTPS/PWA и песочница.
 who: Большинство диагностических шагов требуют доступа к оболочке хоста или прав администратора в Teleharness.
 where: ["{{ui:common.settings > settings.section.about}} | #/settings/about", "{{ui:common.settings > settings.section.security}} | #/settings/security"]
-keywords: [проблемы, диагностика, faq, ошибки, healthz, токен, 401, opencode, claude login, python3, pty, порт, cookie, https, микрофон, pwa, песочница, selftest, sqlite]
+keywords: [проблемы, диагностика, faq, ошибки, healthz, токен, потерял, сброс токена, пароль, не работает, 401, 502, opencode, claude login, python3, pty, порт, cookie, https, микрофон, pwa, песочница, selftest, sqlite]
 related: [installation, engines-and-models, web-terminal, security-and-firewall]
-source: fd143416205f
+source: a0daafaa8118
 ---
 
 Если что-то не запускается или работает не так, как ожидалось, начните с локального эндпоинта диагностики и проверьте нужный симптом ниже.

@@ -3,9 +3,9 @@ title: Подключение телефона и установка PWA
 nav: Мобильный веб и PWA
 summary: Вход с iOS и Android по одноразовому QR-коду, установка Teleharness на домашний экран как PWA и push-уведомления.
 where: ["{{ui:common.settings > settings.section.phone}} | #/settings/phone", "{{ui:common.settings > settings.section.notifications}} | #/settings/notifications"]
-keywords: [телефон, мобильный, pwa, qr, подключение, tailscale, https, ios, safari, android, web push]
+keywords: [телефон, iphone, айфон, мобильный, pwa, qr, подключение, tailscale, https, ios, safari, android, web push]
 related: [getting-started, installation, telegram-and-notifications, voice-and-memory]
-source: bebf7eb389d4
+source: fa3403f290b5
 ---
 
 Teleharness работает в мобильном Safari и Chrome как устанавливаемое веб-приложение (PWA): можно подтверждать запросы агентов, читать диффы, проверять Доску внимания и отправлять промпты вдали от компьютера.
@@ -14,7 +14,7 @@ Teleharness работает в мобильном Safari и Chrome как ус�
 
 По умолчанию Teleharness слушает только `127.0.0.1`. Для доступа с телефона используйте один из вариантов:
 
-- **Tailscale Serve** (`tailscale serve --bg http://127.0.0.1:4170`), или
+- **Tailscale Serve** (`tailscale serve --bg http://127.0.0.1:4170`, либо порт `4180`, если запускали через `npx teleharness`), или
 - **Встроенный Caddy TLS** (`docker compose --profile selfhosted --profile tls up -d`).
 
 Укажите HTTPS-адрес в переменной `TELEHARNESS_PUBLIC_URL` (например `https://agents.example.ts.net/teleharness/`) и перезапустите сервер. HTTPS обязателен для установки PWA, Web Push и захвата микрофона.

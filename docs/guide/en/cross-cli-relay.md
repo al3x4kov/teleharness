@@ -3,7 +3,7 @@ title: Switch CLI engines mid-conversation (Relay & Auto-Relay)
 nav: Cross-CLI Relay
 summary: Hand off a conversation to another CLI family manually or automatically when a Claude, Codex, or OpenCode subscription hits a usage limit.
 where: ["{{ui:chatMenu.actions > relay.title}} | #/chat/:id", "{{ui:common.settings > settings.section.models}} | #/settings/models"]
-keywords: [relay, auto-relay, handoff, quota, rate limit, fallback, cooldown, switch engine]
+keywords: [relay, auto-relay, handoff, quota, rate limit, 429, fallback, cooldown, switch engine]
 related: [engines-and-models, conversations, voice-and-memory, costs-and-subscriptions]
 ---
 
@@ -12,7 +12,7 @@ When a Claude Code or Codex subscription hits a usage cap halfway through a task
 ## Manual handoff
 
 1. Open the chat header {{ui:"⋯"}} menu and choose **{{ui:relay.title}}** (or tap the prompt banner if a turn just stopped on a limit error).
-2. Pick the target engine and model (for example from Claude Code to Codex, Gemini ACP, or OpenCode).
+2. Pick the target engine and model (for example from Claude Code to Codex, Antigravity/Copilot ACP, or OpenCode).
 3. Teleharness builds a concise handoff summary plus a pointer to the full transcript journal and opens the continuing session in the same folder (or active worktree).
 
 ![Cross-CLI Relay switching an ongoing chat from one engine to another](screenshot:desktop-light-relay)

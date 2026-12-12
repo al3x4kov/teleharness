@@ -1,7 +1,7 @@
 ---
 title: Build and resume durable Temporal pipelines
 nav: Temporal pipelines
-summary: Chain Claude, Codex, Gemini ACP, OpenCode, allowlisted shell commands, Verify gates, and human approvals into workflows that survive restarts and resume from any step.
+summary: Chain Claude, Codex, ACP agents, OpenCode, allowlisted shell commands, Verify gates, and human approvals into workflows that survive restarts and resume from any step.
 who: Creating and running pipelines is controlled by user permissions; managing allowlisted shell commands and external Temporal workflows is admin-only.
 where: ["{{ui:nav.temporal}} | #/temporal", "{{ui:nav.temporal > temporal.tab.schedules}} | #/temporal/schedules", "{{ui:nav.temporal > temporal.tab.commands}} | #/temporal/commands", "{{ui:nav.temporal > temporal.tab.external}} | #/temporal/external"]
 keywords: [temporal, pipelines, workflows, schedules, cron, resume, checkpoint, verify gate, approval, rework, command step, allowlist, external workflows, signal, query, reset]

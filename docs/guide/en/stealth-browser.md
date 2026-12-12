@@ -4,7 +4,7 @@ nav: Stealth Browser
 summary: Give agents a stealth Chromium pool via teleharness-browser-mcp, watch live screenshots inside the chat, and take over interactively for logins or Cloudflare checks.
 who: Browser sessions are scoped per chat; interactive takeover and cookie profiles are controlled by the signed-in user or admin.
 where: ["{{ui:common.chat}} | #/chat/:id", "{{ui:common.settings > settings.section.mcp}} | #/settings/mcp"]
-keywords: [browser, stealth, patchright, playwright, live stream, takeover, cloudflare, login, cookies, mcp]
+keywords: [browser, stealth, chromium, cdp, patchright, playwright, live stream, takeover, cloudflare, login, cookies, mcp]
 related: [mcp-control-plane, conversations, security-and-firewall]
 ---
 
@@ -40,7 +40,7 @@ Add `teleharness-browser-mcp` to your MCP client config (for example `~/.claude.
 }
 ```
 
-If Teleharness is installed locally from source, replace `"command"`/`"args"` with `"node"` and `["/path/to/teleharness/bin/teleharness-browser-mcp.mjs"]`. When running on the same host, the MCP binary reads `data/browser-hub-token` automatically (override with `TELEHARNESS_BROWSER_HUB_TOKEN`), or falls back to a standalone local `BrowserHub` if the portal is stopped. Set `TELEHARNESS_BROWSER_HEADLESS=1` only if you want headless mode instead of headful stealth.
+If Teleharness runs via `npx teleharness`, change the port to `4180`. If installed locally from source, you can also replace `"command"`/`"args"` with `"node"` and `["/path/to/teleharness/bin/teleharness-browser-mcp.mjs"]`. When running on the same host, the MCP binary reads `data/browser-hub-token` automatically (override with `TELEHARNESS_BROWSER_HUB_TOKEN`), or falls back to a standalone local `BrowserHub` if the portal is stopped. Set `TELEHARNESS_BROWSER_HEADLESS=1` only if you want headless mode instead of headful stealth.
 
 ## Watch live and take over interactively
 

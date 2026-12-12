@@ -4,7 +4,7 @@ nav: Security & Firewall
 summary: Protect your machine with the 16-rule Skill & MCP Security Firewall, SHA-256 lockfile rug-pull detection, tenant OS sandbox, egress proxy, Memory Guard, and 11/11 selftest.
 who: Users can inspect their own security summary; Firewall enforcement, lockfile approval, egress rules, Memory Guard, and sandbox selftests are admin-only.
 where: ["{{ui:common.settings > settings.section.mcp > firewall.tabFirewall}} | #/settings/mcp", "{{ui:common.settings > settings.section.security}} | #/settings/security"]
-keywords: [security, firewall, 16 rules, bidi, prompt injection, rug-pull, lockfile, sha-256, taint mode, sandbox, egress proxy, memory guard, selftest, audit]
+keywords: [security, firewall, 16 rules, bidi, prompt injection, rug-pull, lockfile, sha-256, taint mode, sandbox, macos, seatbelt, docker, appcontainer, egress proxy, memory guard, selftest, audit]
 related: [mcp-control-plane, supervisor-and-github-agents, users-and-systemd]
 ---
 

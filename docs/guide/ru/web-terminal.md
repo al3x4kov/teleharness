@@ -4,9 +4,9 @@ nav: Веб-терминал
 summary: Интерактивная оболочка хоста с компьютера и телефона через WebSocket с fallback на SSE и панелью мобильных модификаторов.
 who: Только для администратора. Обычные пользователи не имеют доступа к #/terminal и его API.
 where: ["{{ui:chatMenu.terminal}} | #/terminal", "{{ui:chatMenu.actions > chatMenu.terminal}} | #/chat/:id"]
-keywords: [терминал, pty, shell, bash, zsh, websocket, sse, мобильные клавиши, ctrl, esc, tab]
+keywords: [терминал, pty, python3, shell, bash, zsh, websocket, sse, мобильные клавиши, ctrl, esc, tab]
 related: [mobile-and-pwa, workspaces, users-and-systemd]
-source: 52814056275e
+source: 1e9e37b4b494
 ---
 
 Когда нужно быстро выполнить команду, посмотреть логи или авторизовать CLI (`claude login`, `codex login`, `gh auth login`) без отдельного SSH-клиента, используйте встроенный **{{ui:chatMenu.terminal}}**.

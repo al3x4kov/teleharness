@@ -1,12 +1,12 @@
 ---
 title: Подключение CLI-движков и выбор моделей
 nav: Движки и модели
-summary: Настройка Claude Code, OpenAI Codex, OpenCode 2.x и ACP-агентов (Gemini, GitHub Copilot, кастомные) и выбор моделей по умолчанию.
+summary: Настройка Claude Code, OpenAI Codex, OpenCode 2.x и ACP-агентов (Google Antigravity, GitHub Copilot, кастомные) и выбор моделей по умолчанию.
 who: Модель и агента по умолчанию выбирает каждый пользователь; добавление ACP-агентов доступно только администратору.
 where: ["{{ui:common.settings > settings.section.models}} | #/settings/models", "{{ui:common.settings > settings.section.acp}} | #/settings/acp", "{{ui:common.settings > settings.section.prompt}} | #/settings/prompt"]
-keywords: [claude code, codex, opencode, gemini, copilot, acp, модели, агенты, подписка, системный промпт]
+keywords: [claude code, codex, opencode, antigravity, copilot, gemini, acp, oauth, каталог, модели, агенты, подписка, системный промпт]
 related: [getting-started, conversations, cross-cli-relay, costs-and-subscriptions]
-source: 4b4457ef949f
+source: 2f8f752d8f0a
 ---
 
 Teleharness запускает официальные локальные CLI-бинарники на вашем хосте, сохраняя их авторизацию, навыки, MCP-серверы, хуки и файлы проектов. Для старта достаточно одного движка, но в одном рабочем пространстве можно свободно сочетать все четыре семейства.

@@ -4,7 +4,7 @@ nav: Telegram & Notifications
 summary: Receive one-tap permission, question, and pipeline approval cards in Telegram with automatic secret redaction and danger guard, or use browser Web Push.
 who: Web Push preferences are per user; configuring the Telegram bot token and allowlisted chat IDs is admin-only.
 where: ["{{ui:common.settings > settings.section.telegram}} | #/settings/telegram", "{{ui:common.settings > settings.section.notifications}} | #/settings/notifications"]
-keywords: [telegram, bridge, bot, notifications, web push, quiet hours, approve, redaction, danger guard]
+keywords: [telegram, bridge, bot, botfather, notifications, web push, quiet hours, approve, redaction, danger guard]
 related: [mobile-and-pwa, plan-first-and-permissions, attention-board, temporal-pipelines]
 ---
 

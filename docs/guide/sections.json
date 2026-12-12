@@ -24,8 +24,8 @@
         "ru": "Чат и движки CLI"
       },
       "summary": {
-        "en": "Run Claude Code, Codex, Gemini/Copilot ACP, and OpenCode side by side with Plan-First, Auto-Relay, voice, and Obsidian memory.",
-        "ru": "Работайте с Claude Code, Codex, Gemini/Copilot ACP и OpenCode в одном окне: сначала план, Auto-Relay, голос и память Obsidian."
+        "en": "Run Claude Code, Codex, ACP agents (Antigravity, Copilot), and OpenCode side by side with Plan-First, Auto-Relay, voice, and Obsidian memory.",
+        "ru": "Работайте с Claude Code, Codex, ACP-агентами (Antigravity, Copilot) и OpenCode в одном окне: сначала план, Auto-Relay, голос и память Obsidian."
       },
       "pages": [
         "engines-and-models",

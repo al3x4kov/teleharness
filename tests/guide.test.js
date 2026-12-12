@@ -85,6 +85,12 @@ test("buildGuide emits complete bilingual HTML, clean agent Markdown, llms.txt, 
     assert.ok(mcpRu.includes("Настройки") && mcpRu.includes("MCP-серверы"), "RU page must render Russian UI labels");
     assert.ok(mcpEn.includes("15,000"), "EN MCP guide should document default 15,000 token threshold");
     assert.ok(mcpRu.includes("15 000"), "RU MCP guide should document default 15 000 token threshold");
+
+    // Verify full-body searchText includes code block terms for EN and RU search
+    const enTemporal = enIndex.pages.find((p) => p.slug === "temporal-pipelines");
+    const ruStealth = ruIndex.pages.find((p) => p.slug === "stealth-browser");
+    assert.ok(enTemporal?.searchText?.includes("TELEHARNESS_TEMPORAL_LEDGER"), "EN searchText must index code-block env vars");
+    assert.ok(ruStealth?.searchText?.includes("patchright"), "RU searchText must index code-block commands");
   } finally {
     rmSync(tmpOut, { recursive: true, force: true });
   }
