@@ -13,10 +13,17 @@ When you need to run a quick command, inspect logs, or authenticate a CLI binary
 ## Launch a shell session
 
 1. Open {{ui:chatMenu.terminal}} (`#/terminal`) from the navigation drawer, or open a chat's header {{ui:"⋯"}} menu → **{{ui:chatMenu.terminal}}** to start directly inside that chat's working folder.
-2. Teleharness attaches a real PTY (`node-pty` / Python `pty`) over WebSocket with automatic SSE + POST fallback behind restrictive proxies.
-3. Switch working directories or open multiple tabs for side-by-side tasks.
+2. Teleharness spawns a real PTY via `python3` stdlib (`pty`, `termios`, `fcntl` in `lib/pty-helper.py`, supported on Linux and macOS) over WebSocket, with automatic fallback to SSE + POST after `1.8s` behind restrictive proxies.
+3. Open up to **4 concurrent sessions** side by side and switch working directories on demand.
 
 ![Web Terminal (PTY) running inside Teleharness](screenshot:desktop-light-terminal)
+
+## Security, limits, and configuration
+
+- **Zero disk logging:** terminal stdin/stdout never touches disk; each session keeps a `256 KB` in-memory ring buffer that is zero-wiped on close.
+- **Idle timeout:** sessions close automatically after **30 minutes** of inactivity by default (override via `TELEHARNESS_TERMINAL_IDLE_MIN`, max `240`).
+- **Disable if unneeded:** set `TELEHARNESS_TERMINAL=0` in `.env` to disable the terminal endpoints completely.
+- **Platform requirement:** requires `python3` with the standard `pty` module on Linux or macOS (not available on Windows).
 
 ## Mobile touch modifier bar
 

@@ -6,7 +6,7 @@ who: Только для администратора. Обычные польз
 where: ["{{ui:chatMenu.terminal}} | #/terminal", "{{ui:chatMenu.actions > chatMenu.terminal}} | #/chat/:id"]
 keywords: [терминал, pty, shell, bash, zsh, websocket, sse, мобильные клавиши, ctrl, esc, tab]
 related: [mobile-and-pwa, workspaces, users-and-systemd]
-source: 536d8623e699
+source: 52814056275e
 ---
 
 Когда нужно быстро выполнить команду, посмотреть логи или авторизовать CLI (`claude login`, `codex login`, `gh auth login`) без отдельного SSH-клиента, используйте встроенный **{{ui:chatMenu.terminal}}**.
@@ -14,10 +14,17 @@ source: 536d8623e699
 ## Запуск сессии оболочки
 
 1. Откройте {{ui:chatMenu.terminal}} (`#/terminal`) из бокового меню или выберите {{ui:"⋯"}} → **{{ui:chatMenu.terminal}}** в шапке чата, чтобы сразу оказаться в его рабочей папке.
-2. Teleharness подключает настоящий PTY через WebSocket с автоматическим fallback на SSE + POST, если прокси режет WebSocket.
-3. Открывайте несколько вкладок для параллельных задач.
+2. Teleharness запускает настоящий PTY через стандартную библиотеку `python3` (`pty`, `termios`, `fcntl` в `lib/pty-helper.py` на Linux и macOS) поверх WebSocket с автоматическим fallback на SSE + POST через `1.8 с`, если прокси режет WebSocket.
+3. Можно держать до **4 параллельных сессий** и свободно переключать рабочие каталоги.
 
 ![Встроенный веб-терминал (PTY) в Teleharness](screenshot:desktop-light-terminal)
+
+## Безопасность, лимиты и настройка
+
+- **Без записи на диск:** ввод и вывод терминала никогда не пишутся в логи; кольцевой буфер `256 КБ` хранится в памяти и обнуляется при закрытии сессии.
+- **Таймаут простоя:** по умолчанию неактивные сессии закрываются через **30 минут** (настраивается переменной `TELEHARNESS_TERMINAL_IDLE_MIN`, максимум `240`).
+- **Полное отключение:** задайте `TELEHARNESS_TERMINAL=0` в `.env`, чтобы отключить веб-терминал.
+- **Требования:** нужен `python3` со стандартным модулем `pty` на Linux или macOS (на Windows PTY-терминал недоступен).
 
 ## Мобильная панель клавиш-модификаторов
 

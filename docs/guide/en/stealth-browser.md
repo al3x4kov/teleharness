@@ -12,9 +12,35 @@ Teleharness ships a dedicated MCP binary — `teleharness-browser-mcp` — power
 
 ## Why a built-in Stealth Browser pool
 
-- **Zero idle RAM:** Chromium launches lazily on the first browser tool call and shuts down cleanly when idle.
-- **20+ isolated parallel contexts:** multiple agents can browse simultaneously with separate cookies, viewports, and tabs without interfering with each other.
+- **Zero idle RAM:** Chromium launches lazily on the first browser tool call and shuts down cleanly after `90s` without active sessions.
+- **Up to 24 parallel isolated contexts:** `BrowserHub` pools up to `12` isolated `BrowserContext` sessions per Chromium instance (`24` total, `10 min` idle timeout) so multiple agents browse concurrently with separate cookies, viewports, and tabs.
 - **Persistent cookie profiles:** reuse authenticated browser profiles across sessions when you choose to keep cookies for trusted sites.
+
+## Setup and MCP configuration
+
+`BrowserHub` automatically detects a system Chrome/Chromium binary (or `TELEHARNESS_BROWSER_EXECUTABLE`). If you don't have Chrome installed, install Patchright's Chromium once:
+
+```bash
+npx patchright install chromium
+```
+
+Add `teleharness-browser-mcp` to your MCP client config (for example `~/.claude.json`, `~/.codex/config.toml`, or via [MCP Control Plane](mcp-control-plane.md)):
+
+```json
+{
+  "mcpServers": {
+    "stealth-browser": {
+      "command": "npx",
+      "args": ["-y", "--package=teleharness", "teleharness-browser-mcp"],
+      "env": {
+        "TELEHARNESS_BROWSER_HUB_URL": "http://127.0.0.1:4170"
+      }
+    }
+  }
+}
+```
+
+If Teleharness is installed locally from source, replace `"command"`/`"args"` with `"node"` and `["/path/to/teleharness/bin/teleharness-browser-mcp.mjs"]`. When running on the same host, the MCP binary reads `data/browser-hub-token` automatically (override with `TELEHARNESS_BROWSER_HUB_TOKEN`), or falls back to a standalone local `BrowserHub` if the portal is stopped. Set `TELEHARNESS_BROWSER_HEADLESS=1` only if you want headless mode instead of headful stealth.
 
 ## Watch live and take over interactively
 

@@ -15,8 +15,16 @@ Open {{ui:chatMenu.git}} from a chat header {{ui:"⋯"}} menu (`#/git/:id`) or f
 
 - View working-tree status, staged and unstaged diffs, and recent commit log.
 - Run `fetch`, switch branches, or create a new branch without leaving the browser.
-- Stage files, commit with a message, and push (with clear warnings if `origin` has new commits).
-- Configure personal Git defaults in {{ui:common.settings > settings.section.git}} (`#/settings/git`).
+- Stage files, generate an AI commit message suggestion (or write your own), commit, and push (with clear warnings if `origin` has new commits).
+
+## Git settings and AI commit messages
+
+Open {{ui:common.settings > settings.section.git}} (`#/settings/git`) to configure per-user commit defaults:
+
+- **{{ui:git.set.author}}:** personal name and e-mail used for every commit created from the portal.
+- **{{ui:git.commitMessage}} language:** choose **{{ui:git.set.langUi}}** or **{{ui:git.set.langEn}}**. Suggestions run in a short separate request without polluting chat history; optionally pin a fast model in `.env` via `TELEHARNESS_COMMIT_MODEL=provider/model`.
+- **{{ui:git.set.defaultFiles}}:** pre-tick modified tracked files while leaving untracked files unchecked.
+- **{{ui:git.set.pushAdmin}}:** administrators can toggle **{{ui:git.set.pushAllow}}** to enable or lock down server-side `git push`.
 
 ## Isolate parallel chats with Git Worktrees
 

@@ -6,7 +6,7 @@ who: Подключение GitHub выполняется на пользова�
 where: ["{{ui:common.settings > settings.section.github}} | #/settings/github", "{{ui:common.settings > settings.section.background}} | #/settings/background", "{{ui:nav.temporal}} | #/temporal/triggers"]
 keywords: [supervisor, самовосстановление, github, фоновые агенты, webhooks, issues, ci, триггеры, taint mode, pull request]
 related: [temporal-pipelines, security-and-firewall, telegram-and-notifications]
-source: 9750a4bd7486
+source: 44940547551d
 ---
 
 Teleharness умеет поддерживать автономную работу без ручного присмотра: выделенный **Supervisor Agent** лечит сбои пайплайнов, а **фоновые агенты GitHub** реагируют на issues, метки и упавший CI.
@@ -21,9 +21,9 @@ Teleharness умеет поддерживать автономную работ�
 
 ## Фоновые агенты GitHub
 
-1. Подключите аккаунт GitHub в {{ui:common.settings > settings.section.github}} (`#/settings/github`).
+1. Подключите аккаунт GitHub (PAT) в {{ui:common.settings > settings.section.github}} (`#/settings/github`). Для GitHub Enterprise Server переопределите адрес API в `.env` переменной `TELEHARNESS_GITHUB_API=https://ghe.example.com/api/v3` (по умолчанию `https://api.github.com`).
 2. Задайте часовые/дневные лимиты, размер очереди и политику фонового Claude в {{ui:common.settings > settings.section.background}} (`#/settings/background`).
-3. Создайте триггеры в **Temporal → Триггеры** (`#/temporal/triggers`), чтобы запускать пайплайн по метке issue, комментарию в PR или падению CI.
+3. Создайте триггеры в **{{ui:nav.temporal}} → {{ui:temporal.tab.triggers}}** (`#/temporal/triggers`), чтобы запускать пайплайн по метке issue, комментарию в PR или падению CI.
 
 ![Экран настройки GitHub-триггеров в Temporal](screenshot:desktop-light-temporal-triggers)
 

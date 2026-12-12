@@ -4,20 +4,20 @@ nav: Установка
 summary: Запуск через npx, сборка из исходников на Linux, macOS и Windows или полный self-hosted стек через Docker Compose.
 where: ["{{ui:common.settings > settings.section.about}} | #/settings/about"]
 keywords: [установка, docker, compose, исходники, linux, macos, windows, systemd, launchd, env]
-related: [getting-started, engines-and-models, mobile-and-pwa, users-and-systemd]
-source: 416f9f02c6a4
+related: [getting-started, engines-and-models, mobile-and-pwa, troubleshooting]
+source: cdb8789a166d
 ---
 
-Teleharness работает везде, где есть Node.js `>= 22.5` — на ноутбуке, домашнем сервере или в Docker. Выберите подходящий способ развёртывания.
+Teleharness работает везде, где есть Node.js `>= 22` (рекомендуется `22.5+` для встроенного поиска SQLite FTS5) — на ноутбуке, домашнем сервере или в Docker. Выберите подходящий способ развёртывания.
 
 ## Требования
 
 | Компонент | Версия | Зачем нужен |
 | --- | --- | --- |
-| Node.js | `>= 22.5` (22 или 24 LTS) | Сервер портала и встроенный SQLite FTS5 для поиска, расходов и доски |
+| Node.js | `>= 22` (рекомендуется `22.5+`, 22 или 24 LTS) | Сервер портала (`22.5+` включает встроенный `node:sqlite` FTS5 для поиска, расходов и доски) |
 | Git | `>= 2.20` | Экран Git, ревью диффов, изолированные worktrees |
-| Движки CLI | Хотя бы один | Claude Code 2.x, Codex 0.169+, OpenCode 2.x или ACP (`gemini` / `copilot`) |
-| Python | `3.11+` (опционально) | Локальный CPU-воркер голоса и воркер пайплайнов Temporal |
+| Движки CLI | Хотя бы один | Claude Code 2.x, Codex 0.169+, OpenCode 2.x или ACP (Antigravity / Copilot / свой) |
+| Python | `3.x` (`3.11+` для голоса и Temporal, опционально) | PTY веб-терминала (stdlib `python3` на Linux/macOS), локальный CPU-голос и воркер Temporal |
 
 ## Вариант 1: запуск одной командой (`npx`)
 

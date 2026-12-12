@@ -106,7 +106,7 @@ Teleharness запускает **настоящие локальные CLI** (с
 
 | | Версия | Зачем |
 |---|---|---|
-| [Node.js](https://nodejs.org) | ≥ 22.5 (22 LTS / 24 LTS) | сервер портала и встроенный SQLite FTS5 |
+| [Node.js](https://nodejs.org) | ≥ 22 (`22.5+` рекомендуется, 22 LTS / 24 LTS) | сервер портала (`22.5+` включает встроенный SQLite FTS5) |
 | [Git](https://git-scm.com) | ≥ 2.20 | экран Git, ревью диффов, Worktrees |
 | [opencode](https://opencode.ai) | 2.x (проверено на 2.2.6+ / 2.3.0) | движок opencode |
 | [Claude Code](https://docs.anthropic.com/en/docs/claude-code) | 2.x | движок Claude |

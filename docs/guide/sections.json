@@ -93,13 +93,14 @@
         "ru": "Безопасность, расходы и администрирование"
       },
       "summary": {
-        "en": "Scan skills and MCP tools with the 16-rule Firewall, isolate non-admin users, track subscription usage and costs, and inspect host systemd units.",
-        "ru": "16-правильный Firewall навыков и MCP, песочница для пользователей, учёт подписок и расходов, мониторинг systemd."
+        "en": "Scan skills and MCP tools with the 16-rule Firewall, isolate non-admin users, track subscription usage and costs, inspect systemd units, and troubleshoot common issues.",
+        "ru": "16-правильный Firewall навыков и MCP, песочница для пользователей, учёт подписок и расходов, мониторинг systemd и решение частых проблем."
       },
       "pages": [
         "security-and-firewall",
         "costs-and-subscriptions",
-        "users-and-systemd"
+        "users-and-systemd",
+        "troubleshooting"
       ]
     }
   ]

@@ -4,19 +4,19 @@ nav: Installation
 summary: Run Teleharness via npx, build from source on Linux, macOS, or Windows, or deploy the full Docker Compose self-hosted stack.
 where: ["{{ui:common.settings > settings.section.about}} | #/settings/about"]
 keywords: [install, docker, compose, source, linux, macos, windows, systemd, launchd, env]
-related: [getting-started, engines-and-models, mobile-and-pwa, users-and-systemd]
+related: [getting-started, engines-and-models, mobile-and-pwa, troubleshooting]
 ---
 
-Teleharness runs anywhere Node.js `>= 22.5` runs — on your laptop, a home server, or a Docker host. Choose the path that matches how you work.
+Teleharness runs anywhere Node.js `>= 22` runs (`22.5+` recommended for built-in SQLite FTS5 search) — on your laptop, a home server, or a Docker host. Choose the path that matches how you work.
 
 ## Requirements
 
 | Component | Version | Needed for |
 | --- | --- | --- |
-| Node.js | `>= 22.5` (22 or 24 LTS) | Portal server and built-in SQLite FTS5 search, costs, and board |
+| Node.js | `>= 22` (`22.5+` recommended, 22 or 24 LTS) | Portal server (`22.5+` enables built-in `node:sqlite` FTS5 search, costs, and board) |
 | Git | `>= 2.20` | Git screen, diff review, isolated worktrees |
-| CLI engines | At least one | Claude Code 2.x, Codex 0.169+, OpenCode 2.x, or ACP (`gemini` / `copilot`) |
-| Python | `3.11+` (optional) | Local CPU voice worker and Temporal pipeline worker |
+| CLI engines | At least one | Claude Code 2.x, Codex 0.169+, OpenCode 2.x, or ACP (Antigravity / Copilot / custom) |
+| Python | `3.x` (`3.11+` for Voice/Temporal, optional) | Web Terminal PTY (`python3` stdlib on Linux/macOS), local CPU voice worker, and Temporal worker |
 
 ## Option 1: Single-command CLI (`npx`)
 

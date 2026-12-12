@@ -20,9 +20,9 @@ Enable the optional **Supervisor** (`TeleharnessPipelineSupervisorV1`) on a Temp
 
 ## GitHub Background Agents
 
-1. Connect your GitHub account in {{ui:common.settings > settings.section.github}} (`#/settings/github`).
+1. Connect your GitHub account (PAT) in {{ui:common.settings > settings.section.github}} (`#/settings/github`). For GitHub Enterprise Server, override the API base URL in `.env` with `TELEHARNESS_GITHUB_API=https://ghe.example.com/api/v3` (defaults to `https://api.github.com`).
 2. Configure hourly/daily rate limits, queue size, and Claude background policy in {{ui:common.settings > settings.section.background}} (`#/settings/background`).
-3. Create triggers in **Temporal → Triggers** (`#/temporal/triggers`) to fire a pipeline when an issue gets a specific label, a PR comment arrives, or a CI check fails.
+3. Create triggers in **{{ui:nav.temporal}} → {{ui:temporal.tab.triggers}}** (`#/temporal/triggers`) to fire a pipeline when an issue gets a specific label, a PR comment arrives, or a CI check fails.
 
 ![GitHub triggers configuration screen in Temporal](screenshot:desktop-light-temporal-triggers)
 

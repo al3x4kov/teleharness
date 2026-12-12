@@ -6,7 +6,7 @@ who: Доступные проекты видны всем пользовате�
 where: ["{{ui:common.projects}} | #/projects", "{{ui:common.settings > settings.section.workspaces}} | #/settings/workspaces"]
 keywords: [проекты, workspaces, мультирепо, корни, dev services, радар, отладка, порты, ssh-туннель, docker]
 related: [git-and-worktrees, openspec-workbench, skills-and-right-panel, getting-started]
-source: 853c2979fea6
+source: 6eea6bbf4b78
 ---
 
 Серверный реестр рабочих пространств автоматически находит репозитории на вашей машине, чтобы запускать чаты, переключать ветки, следить за OpenSpec и видеть запущенные локальные сервисы из одного окна.
@@ -21,13 +21,41 @@ source: 853c2979fea6
 
 ## Работа с несколькими репозиториями
 
-На экране {{ui:common.projects}} (`#/projects`) карточка каждого репозитория показывает стек, активную ветку Git, счётчики изменений, статус OpenSpec и быстрые переходы в новый чат, **{{ui:chatMenu.git}}**, **{{ui:worktree.view.title}}** и **OpenSpec**.
+На экране {{ui:common.projects}} (`#/projects`) карточка каждого репозитория показывает стек, активную ветку Git, счётчики изменений, статус OpenSpec и быстрые переходы в новый чат, **{{ui:chatMenu.git}}**, **{{ui:worktree.view.title}}** и **OpenSpec**. Внутри карточки проекта также отображается сводка токенов и API-эквивалента расходов именно по этому репозиторию.
 
 ## Радар Dev Services и дебаггеров
 
-Для администраторов Teleharness автоматически обнаруживает запущенные локальные dev-серверы, контейнеры Docker и отладчики (Node inspector, Python `debugpy`, Go `dlv`, LLDB/GDB), привязанные к репозиторию, а также сервисы из `.teleharness/services.json`.
+Для администраторов Teleharness автоматически обнаруживает запущенные локальные dev-серверы, контейнеры Docker и отладчики (Node inspector, Python `debugpy`, Go `dlv`, LLDB/GDB, Rust `codelldb`/`tokio-console`), привязанные к репозиторию, а также сервисы из `.teleharness/services.json`.
 
 - Живые порты и эндпоинты отладчиков отображаются на странице проекта и в правой панели чата (**{{ui:rightPanel.servicesTitle}}**).
 - В один клик копируются готовые команды SSH-туннеля (`ssh -L`) и сниппеты подключения для VS Code / JetBrains.
 
 ![Радар локальных сервисов и дебаггеров с портами и SSH-туннелями](screenshot:desktop-light-dev-services)
+
+### Опциональный манифест `.teleharness/services.json`
+
+Чтобы показывать остановленные сервисы, понятные описания или нестандартные порты отладчиков, добавьте `.teleharness/services.json` (до `64 КБ`, до `64` записей) в корень репозитория:
+
+```json
+{
+  "services": [
+    {
+      "name": "API server",
+      "port": 8080,
+      "stack": "node",
+      "url": "http://127.0.0.1:8080/health",
+      "command": "npm run dev",
+      "description": "Локальный бэкенд с hot-reload"
+    },
+    {
+      "name": "Rust debugger",
+      "port": 6669,
+      "kind": "debugger",
+      "stack": "rust",
+      "tool": "tokio-console"
+    }
+  ]
+}
+```
+
+Обязательны только `name` и `port` (`1–65535`); поля `kind` (`"service"` или `"debugger"`), `stack`, `tool`, `label`, `url`, `command` и `description` опциональны. Секреты в `url`/`command`/`description` автоматически маскируются.

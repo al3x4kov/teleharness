@@ -5,7 +5,7 @@ summary: Просмотр диффов, переключение и создан
 where: ["{{ui:chatMenu.git}} | #/git", "{{ui:worktree.view.title}} | #/worktrees", "{{ui:common.settings > settings.section.git}} | #/settings/git"]
 keywords: [git, ветки, коммит, push, fetch, worktrees, рабочие копии, параллельно, конфликты, dry-run, merge]
 related: [workspaces, diff-review-and-verify, conversations]
-source: cca3220a78d7
+source: 8475c1a5f7ea
 ---
 
 В Teleharness есть встроенный экран Git для каждого проекта и чата, а также полноценная работа с **Git Worktrees** — несколько агентов могут править один репозиторий одновременно, не мешая друг другу.
@@ -16,8 +16,16 @@ source: cca3220a78d7
 
 - Смотрите статус рабочего дерева, staged/unstaged диффы и историю коммитов.
 - Выполняйте `fetch`, переключайте ветки и создавайте новые прямо из браузера.
-- Индексируйте файлы, коммитьте и пушьте (с явным предупреждением, если на `origin` появились новые коммиты).
-- Личные настройки Git по умолчанию хранятся в {{ui:common.settings > settings.section.git}} (`#/settings/git`).
+- Индексируйте файлы, генерируйте подсказку сообщения коммита с помощью AI (или пишите своё), коммитьте и пушьте (с явным предупреждением, если на `origin` появились новые коммиты).
+
+## Настройки Git и AI-подсказки коммитов
+
+Откройте {{ui:common.settings > settings.section.git}} (`#/settings/git`), чтобы задать личные значения по умолчанию:
+
+- **{{ui:git.set.author}}:** имя и e-mail, подставляемые во все коммиты из портала.
+- **Язык поля «{{ui:git.commitMessage}}»:** **{{ui:git.set.langUi}}** или **{{ui:git.set.langEn}}**. Подсказка запрашивается коротким фоновым вызовом и не засоряет историю чата; быструю модель можно зафиксировать в `.env` переменной `TELEHARNESS_COMMIT_MODEL=provider/model`.
+- **{{ui:git.set.defaultFiles}}:** автоматическая отметка изменённых файлов при сохранении новых (untracked) неотмеченными.
+- **{{ui:git.set.pushAdmin}}:** администратор может включать или запрещать **{{ui:git.set.pushAllow}}** с сервера.
 
 ## Параллельные чаты в изолированных Worktrees
 

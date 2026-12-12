@@ -6,7 +6,7 @@ who: Пользователи видят свою сводку безопасн�
 where: ["{{ui:common.settings > settings.section.mcp > firewall.tabFirewall}} | #/settings/mcp", "{{ui:common.settings > settings.section.security}} | #/settings/security"]
 keywords: [безопасность, firewall, фаервол, 16 правил, bidi, prompt injection, rug-pull, lockfile, sha-256, taint mode, песочница, egress, memory guard, selftest, аудит]
 related: [mcp-control-plane, supervisor-and-github-agents, users-and-systemd]
-source: eb80ff85f388
+source: 70ad815313e1
 ---
 
 Teleharness запускает реальные CLI-агенты с доступом к оболочке. Машину защищают два контура: **{{ui:firewall.title}}** против вредоносных навыков, MCP-конфигов и триггеров, а также **песочница тенантов** для многопользовательских инстансов.
@@ -26,7 +26,7 @@ Teleharness запускает реальные CLI-агенты с доступ
 
 Откройте {{ui:common.settings > settings.section.security}} (`#/settings/security`) для управления защитой общего портала:
 
-- **Песочница тенантов:** fail-closed изоляция (Linux Docker / per-user runner, Windows AppContainer; на macOS shell для не-админов закрыт по умолчанию).
+- **Песочница тенантов:** fail-closed изоляция с четырьмя движками — `linux-docker` (per-user runner), `macos-docker` (при наличии Docker на macOS), `macos-seatbelt` (`/usr/bin/sandbox-exec -f ops/sandbox/macos/tenant.sb`) и `win32-appcontainer`. Если на хосте недоступен ни один из движков, выполнение команд не-админов блокируется fail-closed (`no_engine`).
 - **Egress-прокси:** контроль исходящих доменов из песочницы с интерактивным одобрением или блокировкой.
 - **Memory Guard:** защита ключевых файлов инструкций агента (`AGENTS.md`, `CLAUDE.md`) от несанкционированных правок.
 - **Самопроверка 11/11 и журнал аудита:** запуск встроенного набора из 11 тестов изоляции и просмотр журнала аудита со скрытием секретов.

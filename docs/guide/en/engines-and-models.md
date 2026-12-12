@@ -17,16 +17,16 @@ Teleharness runs the official CLI binaries installed on your host, keeping their
 | **Claude Code** (`claude` 2.x) | Subprocess runner + stream-JSON + permission bridge | Claude Pro / Max (`claude setup-token` or `claude login`) |
 | **OpenAI Codex** (`codex` 0.169+) | App-server JSON-RPC shim (`codex-shim.mjs`) | ChatGPT Plus / Pro (`codex login`) |
 | **OpenCode** (`opencode` 2.x) | HTTP + SSE v2 adapter (`TELEHARNESS_OC_API=v2`) | Any configured OpenCode provider (e.g. z.ai, Anthropic, OpenAI, local) |
-| **ACP agents** | Agent Client Protocol (`gemini`, `copilot`, custom binaries) | Google / GitHub Copilot / custom ACP providers |
+| **ACP agents** | Agent Client Protocol (Google Antigravity, GitHub Copilot CLI, catalog agents) | Google / GitHub Copilot / custom ACP providers |
 
 ![Chat running OpenAI Codex in light mode](screenshot:desktop-light-codex)
 
-## Configure ACP agents
+## Configure ACP agents and in-app OAuth login
 
 1. Open {{ui:common.settings > settings.section.acp}} (`#/settings/acp`).
-2. Add an ACP entry (such as `gemini --experimental-acp` or `copilot --acp`) or pick a preset from the catalog.
-3. Complete sign-in if the agent uses an interactive OAuth flow (for example Google login for Gemini).
-4. Once enabled, the ACP agent's models appear automatically in the chat model picker alongside Claude, Codex, and OpenCode.
+2. Click **{{ui:acp.catalog.toggle}}** to search and install verified ACP agents with pinned versions right from the web UI (set `TELEHARNESS_ACP=off` in `.env` if you want to disable ACP integration completely).
+3. Installed agents with built-in login wizards — **Google Antigravity** and **GitHub Copilot CLI** — render interactive sign-in cards directly at the top of `#/settings/acp`, so you can complete OAuth/device authentication without leaving the browser.
+4. Once signed in, the ACP agent's models appear automatically in the chat model picker alongside Claude, Codex, and OpenCode.
 
 ![ACP agents configuration screen](screenshot:phone-light-acp)
 

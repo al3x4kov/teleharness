@@ -106,7 +106,7 @@ Task-by-task manual: **[User Guide](https://al3x4kov.github.io/teleharness/docs/
 
 | | Version | For |
 |---|---|---|
-| [Node.js](https://nodejs.org) | ≥ 22.5 (22 LTS / 24 LTS) | portal server & built-in SQLite FTS5 search/costs/board |
+| [Node.js](https://nodejs.org) | ≥ 22 (`22.5+` recommended, 22 LTS / 24 LTS) | portal server (`22.5+` enables built-in SQLite FTS5 search/costs/board) |
 | [Git](https://git-scm.com) | ≥ 2.20 | Git screen, diff review, isolated Worktrees |
 | [opencode](https://opencode.ai) | 2.x (tested with 2.2.6+ / 2.3.0) | opencode engine |
 | [Claude Code](https://docs.anthropic.com/en/docs/claude-code) | 2.x | Claude engine |

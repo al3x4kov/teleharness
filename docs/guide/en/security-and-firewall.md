@@ -25,7 +25,7 @@ Open {{ui:common.settings > settings.section.mcp}} (`#/settings/mcp`) → **{{ui
 
 Open {{ui:common.settings > settings.section.security}} (`#/settings/security`) to manage shared-portal defenses:
 
-- **Tenant OS sandbox:** fail-closed per-user isolation (Linux Docker / per-user runner, Windows AppContainer; fail-closed disabled on macOS for non-admin shell).
+- **Tenant OS sandbox:** fail-closed per-user isolation supporting four engines (`linux-docker` via per-user runner, `macos-docker` when Docker is available, `macos-seatbelt` via `/usr/bin/sandbox-exec -f ops/sandbox/macos/tenant.sb`, and `win32-appcontainer`). If no engine is available on the host, non-admin command execution fails closed (`no_engine`).
 - **Host egress proxy:** inspect outbound domain requests from sandboxed sessions and approve or deny domains interactively.
 - **Memory Guard:** protects critical agent instruction files (`AGENTS.md`, `CLAUDE.md`, rules) from silent unauthorized modification.
 - **11-probe sandbox selftest & audit journal:** run the built-in 11/11 verification suite on demand and inspect the secret-redacted security audit log.
