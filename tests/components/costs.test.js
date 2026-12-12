@@ -15,6 +15,7 @@ before(async () => {
     priceFieldError: "src/components/views/CostsSection.jsx#priceFieldError",
     usdFieldError: "src/components/views/CostsSection.jsx#usdFieldError",
     ModelBar: "src/components/chat/ModelBar.jsx",
+    ChatContextSheet: "src/components/chat/ChatControlSheets.jsx#ChatContextSheet",
     RunCost: "src/components/temporal/RunCost.jsx#RunCost",
     fmtCost: "src/lib/costs.js#fmtCost",
     paybackText: "src/lib/costs.js#paybackText",
@@ -196,19 +197,21 @@ test("подписка в рублях не сохраняется (T-14); пр�
   assert.equal(saveBtn.disabled, true);
 });
 
-test("лист «Расход чата» T-3/T-4 из полоски контекста: модели после Relay, субагенты, служебные, нет данных; без «$» в полоске", async () => {
+test("лист «Управление контекстом» T-3/T-4 из меню «⋯»: модели после Relay, субагенты, служебные, нет данных; в ModelBar полоски нет", async () => {
   const CHAT = { sid: "ses_c", turns: 20, totalMicro: 4_460_000, priced: 19, billing: "subscription", byModel: [{ model: "claude-opus-5-5", title: "Claude Opus 5.5", engine: "claude", micro: 3_840_000, turns: 14, noData: 0, tokens: 1_200_000 }, { model: "gpt-6.1-sol", title: "GPT-6.1 Sol", engine: "codex", micro: 620_000, turns: 6, noData: 1, tokens: 300_000 }], subagents: { count: 1, micro: 60_000, noData: 0 }, service: { count: 3, micro: 10_000, noData: 0 }, tokens: { in: 1000, out: 2000, reason: 300, cacheRead: 900_000, w5m: 1000, w1h: 2000 }, noData: { count: 1, byReason: { interrupted: 1 }, last: { reason: "interrupted", at: Date.UTC(2026, 10, 20, 11, 32), engine: "claude" } }, partialTurns: 0, longCtxTurns: 0, pricedLateTurns: 0, engineEstimateTurns: 0, cacheSavingPct: 71, priceVersion: PV, banner: null };
   installFetch([{ method: "GET", path: "/teleharness/api/costs/chat/ses_c", reply: () => CHAT }]);
   ui.store.providerCfg.value = { models: [{ id: "claude-opus-5-5", providerID: "anthropic", label: "Claude Opus 5.5", contextLimit: 1_000_000 }] };
   ui.store.sessions.value = [{ id: "ses_c", title: "t", directory: "/w", time: { created: 1, updated: 1 }, teleharness: { model: { providerID: "anthropic", modelID: "claude-opus-5-5" }, agent: null, prompted: true, engine: "claude" } }];
   const msgs = [{ info: { id: "u1", role: "user", time: { created: 1 } }, parts: [] }, { info: { id: "a1", role: "assistant", providerID: "anthropic", modelID: "claude-opus-5-5", tokens: { input: 10, output: 10, cache: { read: 420_000, write: 0 }, context: 420_000 }, cost: 3.2, time: { created: 2, completed: 3 } }, parts: [] }];
   const { root } = t$.mount(ui.ModelBar, { sessionId: "ses_c", hasMessages: true, messages: msgs });
-  const meter = await t$.waitFor(() => $(root, "button.ctx-meter"));
-  assert.doesNotMatch(meter.textContent, /\$/, "в полоске «$» нет (Q1-а, BUG-01.12)");
-  meter.click();
+  assert.equal($(root, "button.ctx-meter"), null, "FEAT-01.118: под композером полоски контекста нет");
+  t$.cleanup();
+
+  t$.mount(ui.ChatContextSheet, { sessionId: "ses_c", messages: msgs, onClose: () => {} });
   const sheet = await t$.waitFor(() => document.querySelector(".chat-cost-sheet .cost-big"));
   const t = text(sheet.closest(".chat-cost-sheet"));
-  assert.match(t, /Расход чата/);
+  assert.match(t, /Управление контекстом/);
+  assert.match(t, /42\s%/);
   assert.match(t, /≈ \$4,46/);
   assert.match(t, /по ценам API · 20 ходов · подписка: деньги за них не списывались/);
   assert.match(t, /Claude Opus 5\.5.*\$3,84/s);

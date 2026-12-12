@@ -190,12 +190,15 @@ test("Codex-чат — модель, агент и режим прав", () => {
   assert.deepEqual(pills(root), ["GPT-6.1-Sol", "Без агента"]);
   assert.match($$(root, "button.model-pill")[0].getAttribute("aria-label"), /, Codex\. Сменить/);
   assert.ok($(root, ".engine-dot.is-codex"));
-  assert.ok($(root, ".perm-pill"), "режим прав доступен");
+  assert.equal($(root, ".perm-pill"), null, "FEAT-01.118: режим прав в меню «⋯»");
+  assert.equal($(root, ".tune-pill"), null, "FEAT-01.118: усилие и MCP в меню «⋯»");
+  assert.equal($(root, ".ctx-meter"), null, "FEAT-01.118: контекст в меню «⋯»");
+  assert.equal($(root, ".ctx-compact-btn"), null, "FEAT-01.118: кнопка «Сжать» в меню «⋯»");
   assert.equal(root.textContent.includes("агент opencode"), false);
   assert.match($(root, ".model-bar-note").textContent, /Агента Codex можно сменить/);
 });
 
-test("FEAT-18.7: выбор режима в Codex-чате — «Спрашивать» и «Без вопросов», без «Правок»", async () => {
+test("«1а»: выбор режима в Codex-чате — «Спрашивать» и «Без вопросов», без «Правок»", async () => {
   const { permModeChoices } = await import("../../src/lib/engine.js");
   assert.deepEqual(permModeChoices({ admin: true, engine: "codex" }).map((m) => m.id), ["ask", "full"]);
   assert.deepEqual(permModeChoices({ admin: true, engine: "claude" }).map((m) => m.id), ["ask", "edits", "full"]);

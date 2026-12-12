@@ -15,6 +15,9 @@ before(async () => {
     resetVerifyJobsForTest: "src/lib/review-client.js#resetVerifyJobsForTest",
     ContextMeter: "src/components/chat/ContextMeter.jsx",
     ChatCostSheet: "src/components/chat/ChatCost.jsx#ChatCostSheet",
+    chatControlSummary: "src/components/chat/ChatControlSheets.jsx#chatControlSummary",
+    ChatEffortSheet: "src/components/chat/ChatControlSheets.jsx#ChatEffortSheet",
+    ChatMcpSheet: "src/components/chat/ChatControlSheets.jsx#ChatMcpSheet",
     ModelBar: "src/components/chat/ModelBar.jsx",
     CostsSection: "src/components/views/CostsSection.jsx",
     invalidateChatCostCache: "src/lib/costs.js#invalidateChatCostCache",
@@ -217,7 +220,7 @@ test("BUG-399: Sheet Escape key always invokes latest onClose callback (no stale
   assert.equal(secondCalls, 1, "latest onClose invoked on Escape");
 });
 
-test("FEAT-01.59 & FEAT-01.89: ContextMeter longCtxWarn + compact button, ModelBar effort & admin-only MCP pills", async () => {
+test("FEAT-01.59, FEAT-01.89 & FEAT-01.118: ContextMeter longCtxWarn + compact button; effort & admin-only MCP moved from ModelBar to ChatMenu sheets", async () => {
   ui.store.providerCfg.value = {
     models: [{ providerID: "anthropic", id: "claude-sonnet-4-6", name: "Claude Sonnet 4.6", contextLimit: 1_000_000 }],
   };
@@ -229,7 +232,7 @@ test("FEAT-01.59 & FEAT-01.89: ContextMeter longCtxWarn + compact button, ModelB
   assert.ok($(cm.root, ".ctx-compact-btn"), "shows inline Compact button");
   t$.cleanup();
 
-  // ModelBar: admin sees Effort + MCP pills; tenant sees Effort but NOT MCP pill
+  // ModelBar no longer renders effort or MCP pills; ChatControlSheets handle them with admin-only MCP
   const sess = {
     id: "ses_mb1",
     teleharness: { engine: "claude", model: { providerID: "anthropic", modelID: "claude-sonnet-4-6" }, effort: "medium", mcpProfile: "none" },
@@ -237,14 +240,26 @@ test("FEAT-01.59 & FEAT-01.89: ContextMeter longCtxWarn + compact button, ModelB
   ui.store.sessions.value = [sess];
   ui.store.me.value = { id: "u_admin", role: "admin" };
   const mbAdmin = t$.mount(ui.ModelBar, { sessionId: "ses_mb1", hasMessages: false });
-  assert.match(mbAdmin.root.textContent, /Средняя/, "effort pill reflects 'medium'");
-  assert.match(mbAdmin.root.textContent, /MCP: выкл/, "admin sees MCP profile pill");
+  assert.equal($(mbAdmin.root, ".tune-pill"), null, "FEAT-01.118: no effort/MCP pills under composer");
+  t$.cleanup();
+
+  const adminSum = ui.chatControlSummary(sess, { messages, cfg: ui.store.providerCfg.value, admin: true });
+  assert.equal(adminSum.effortNote, "Средняя", "effort summary reflects 'medium'");
+  assert.equal(adminSum.showMcpProfile, true, "admin sees MCP profile item in chat menu");
+  assert.equal(adminSum.mcpNote, "Без MCP", "MCP summary reflects 'none'");
+  assert.equal(adminSum.contextWarn, true, "longCtxWarn surfaces on chat menu context summary");
+
+  t$.mount(ui.ChatEffortSheet, { sessionId: "ses_mb1", onClose: () => {} });
+  assert.match(document.querySelector(".sheet").textContent, /Средняя/);
   t$.cleanup();
 
   ui.store.me.value = { id: "u_bob", role: "user" };
-  const mbTenant = t$.mount(ui.ModelBar, { sessionId: "ses_mb1", hasMessages: false });
-  assert.match(mbTenant.root.textContent, /Средняя/, "tenant sees effort pill");
-  assert.doesNotMatch(mbTenant.root.textContent, /MCP:/, "tenant does NOT see admin-only MCP pill");
+  const tenantSum = ui.chatControlSummary(sess, { messages, cfg: ui.store.providerCfg.value, admin: false });
+  assert.equal(tenantSum.effortNote, "Средняя", "tenant sees effort item in chat menu");
+  assert.equal(tenantSum.showMcpProfile, false, "tenant does NOT see admin-only MCP item");
+  const mcpTenant = t$.mount(ui.ChatMcpSheet, { sessionId: "ses_mb1", onClose: () => {} });
+  assert.equal(document.querySelector(".sheet"), null, "ChatMcpSheet refuses to render for tenant");
+  assert.equal(mcpTenant.root.textContent, "");
 });
 
 test("FEAT-20.40: CostsSection renders Cache Hit Rate KPI tile and engine filter chips", async () => {

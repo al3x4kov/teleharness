@@ -17,7 +17,7 @@ if (typeof globalThis.Buffer === "undefined") {
 }
 
 const DEMO_VERSION =
-  typeof __TELEHARNESS_DEMO_VERSION__ === "string" ? __TELEHARNESS_DEMO_VERSION__ : "2.26.4";
+  typeof __TELEHARNESS_DEMO_VERSION__ === "string" ? __TELEHARNESS_DEMO_VERSION__ : "2.27.0";
 
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 
@@ -1272,6 +1272,75 @@ async function handleApi(input, init, url) {
   }
   if (p === "/teleharness/api/browser/sessions") {
     return jsonResponse({ enabled: true, engine: "patchright", headful: true, executableFound: true, maxSessions: 24, activeSessions: 0, totalSessions: 0, browsersRunning: 0, savedProfiles: [], sessions: [] });
+  }
+
+  const buildDemoMcpState = () => {
+    const warn = globalThis.__demoMcpWarnThreshold ?? 15000;
+    const danger = warn * 2;
+    const total = 4400;
+    const level = total >= danger ? "danger" : total >= warn ? "warn" : "ok";
+    return {
+      cliOrder: ["claude", "codex", "opencode", "acp"],
+      adapters: {
+        claude: { cli: "claude", label: "Claude Code", filePath: "~/.claude.json", status: "ok", line: null, message: null, sha256: "demo1", serverCount: 1, writeLocked: false },
+        codex: { cli: "codex", label: "Codex", filePath: "~/.codex/config.toml", status: "ok", line: null, message: null, sha256: "demo2", serverCount: 1, writeLocked: false },
+        opencode: { cli: "opencode", label: "OpenCode", filePath: "~/.config/opencode/opencode.json", status: "ok", line: null, message: null, sha256: "demo3", serverCount: 1, writeLocked: false },
+        acp: { cli: "acp", label: "ACP", filePath: "data/acp-mcp.json", status: "missing", line: null, message: null, sha256: null, serverCount: 0, writeLocked: false },
+      },
+      fileHashes: { claude: "demo1", codex: "demo2", opencode: "demo3", acp: null },
+      servers: [
+        {
+          name: "playwright",
+          transport: "stdio",
+          activeCount: 3,
+          presentCount: 3,
+          perCli: {
+            claude: { present: true, enabled: true, config: { name: "playwright", transport: "stdio", enabled: true, command: "npx", args: ["@playwright/mcp"], url: "", env: {}, headers: {}, secretKeys: [] } },
+            codex: { present: true, enabled: true, config: { name: "playwright", transport: "stdio", enabled: true, command: "npx", args: ["@playwright/mcp"], url: "", env: {}, headers: {}, secretKeys: [] } },
+            opencode: { present: true, enabled: true, config: { name: "playwright", transport: "stdio", enabled: true, command: "npx", args: ["@playwright/mcp"], url: "", env: {}, headers: {}, secretKeys: [] } },
+            acp: { present: false, enabled: false, config: null },
+          },
+          drift: false,
+          driftReasons: [],
+          estimatedTokens: total,
+          estimatedSource: "estimate",
+          lastProbe: null,
+        },
+      ],
+      driftCount: 0,
+      tokenBudget: { totalTokens: total, activeServerCount: 1, warnThreshold: warn, dangerThreshold: danger, defaultWarnThreshold: 15000, isDefaultThreshold: warn === 15000, level, breakdown: [{ name: "playwright", tokens: total, source: "estimate" }] },
+      budgetSettings: { warnThreshold: warn, dangerThreshold: danger, defaultWarnThreshold: 15000, defaultDangerThreshold: 30000, minWarnThreshold: 1000, maxWarnThreshold: 500000, isDefault: warn === 15000 },
+      profiles: [
+        { id: "minimal", name: "Minimal", builtin: true, description: "Minimal footprint", enabledServers: [] },
+        { id: "web-qa", name: "Web + QA", builtin: true, description: "Browser testing", enabledServers: ["playwright"] },
+        { id: "full", name: "Full", builtin: true, description: "All MCPs", enabledServers: ["playwright"] },
+      ],
+      activeProfileId: "full",
+      backupsCount: 0,
+      busyCount: 0,
+      checkedAt: new Date().toISOString(),
+    };
+  };
+  if (p === "/teleharness/api/mcp/control/state") {
+    return jsonResponse(buildDemoMcpState());
+  }
+  if (p === "/teleharness/api/mcp/control/budget" && method === "PUT") {
+    let body = {};
+    try { body = init?.body ? JSON.parse(String(init.body)) : {}; } catch {}
+    if (body.reset === true || body.warnThreshold === null) {
+      globalThis.__demoMcpWarnThreshold = 15000;
+    } else {
+      const n = Number(body.warnThreshold);
+      if (!Number.isInteger(n) || n < 1000 || n > 500000) {
+        return jsonResponse({ error: "Warning threshold must be an integer between 1000 and 500000." }, 422);
+      }
+      globalThis.__demoMcpWarnThreshold = n;
+    }
+    const state = buildDemoMcpState();
+    return jsonResponse({ ok: true, budgetSettings: state.budgetSettings, tokenBudget: state.tokenBudget, state });
+  }
+  if (p === "/teleharness/api/mcp/control/backups") {
+    return jsonResponse({ backups: [] });
   }
 
   const fixtureMap = {

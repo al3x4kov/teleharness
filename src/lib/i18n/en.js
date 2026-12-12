@@ -2563,7 +2563,7 @@ export default {
   "costs.chat.errGeneric": "Failed to load chat cost.",
   "costs.chat.empty": "No cost recorded yet for this chat.",
   "costs.chat.apiPricesMeta": "at API prices · {turns}",
-  "costs.chat.tokensHeadline": "{n}\u00a0tok",
+  "costs.chat.tokensHeadline": "{n} tok",
   "costs.chat.noPriceMeta": "no API price · {turns}",
   "costs.chat.subNote": " · subscription: not billed per token",
   "costs.chat.incomplete": "Incomplete total: some turns cannot be calculated",
@@ -3924,7 +3924,7 @@ export default {
   "mcpCtrl.refresh": "Refresh",
   "mcpCtrl.budgetLabel": "Context budget ({count} active MCP)",
   "mcpCtrl.threshold": "threshold",
-  "mcpCtrl.budgetDanger": "✕ Active MCP servers use {tokens} (> 30k) — this reduces quality and hits limits faster.",
+  "mcpCtrl.budgetDanger": "✕ Active MCP servers use {tokens} (> {limit}) — this reduces quality and hits limits faster.",
   "mcpCtrl.profileMinimal": "Profile “Minimal”",
   "mcpCtrl.switchMinimal": "Switch to Minimal",
   "mcpCtrl.profilesAria": "MCP profiles",
@@ -4853,9 +4853,6 @@ export default {
   "notify.kinds.masterOffHint": "Notifications are off on this device — the options below take effect once enabled.",
   "worktree.view.goChats": "Back to chats",
   "worktree.view.pickProject": "Choose a project to view its worktrees",
-
-  // BUG-462: Security selftest probes/details, audit journal reasons and Firewall
-  // scanner findings — the server sends codes/keys, the client localizes.
   "sec.selftest.probe.run": "Run a command in the sandbox",
   "sec.selftest.probe.write_own": "Write to its own folder",
   "sec.selftest.probe.write_outside": "Write outside the folder is denied",
@@ -4912,9 +4909,6 @@ export default {
   "firewall.finding.mcp-insecure-http": "An external MCP server uses http:// instead of https:// — responses can be tampered with on the network",
   "firewall.finding.mcp-insecure-tls": "{name}=0 disables certificate verification for the MCP server",
   "firewall.finding.mcp-insecure-tls-arg": "An argument disables TLS certificate verification for the MCP server",
-
-  // Keys referenced by src/ components (waves 1C/2D) — surfaced by the BUG-477
-  // dictionary drift check, previously missing from every dictionary.
   "temporal.ext.notFoundText": "Workflow «{id}» was not found in Temporal. It may have been deleted, expired, or the link is invalid.",
   "temporal.ext.notFoundTitle": "Workflow not found",
   "temporal.rd.cancel2Resume": "The next steps will not start. This run cannot be resumed directly, but after cancelling you can use «Resume from step…» or start again.",
@@ -4942,8 +4936,6 @@ export default {
   "temporal.gh.newIssue": "new issue",
   "review.status.accepted": "Accepted",
   "review.status.dismissed": "Closed",
-
-  // v2.25.0: token efficiency, context control, observability and BUG-398
   "ctx.longCtxWarn": " · long context",
   "ctx.compactShort": "Compact",
   "ctx.compactHint": "Compact history or continue in a fresh context with journal handoff",
@@ -5032,4 +5024,21 @@ export default {
   "browser.frameAlt": "Live browser viewport",
   "browser.typePlaceholder": "Type text into browser…",
   "browser.sendText": "Send",
+  "chatMenu.context": "Context management",
+  "chatMenu.contextEmpty": "No context data yet",
+  "chatMenu.mode": "Permission mode",
+  "chatMenu.effort": "Thinking",
+  "chatMenu.mcp": "MCP",
+  "ctx.sheetWindow": "Context window",
+  "mcpCtrl.editThreshold": "Threshold",
+  "mcpCtrl.editThresholdAria": "Edit MCP token budget warning threshold",
+  "mcpCtrl.thresholdField": "Warning threshold (tokens)",
+  "mcpCtrl.thresholdHint": "Critical threshold (×2): {danger} · Default: {def}",
+  "mcpCtrl.thresholdSave": "Save",
+  "mcpCtrl.thresholdReset": "Default ({def})",
+  "mcpCtrl.thresholdCancel": "Cancel",
+  "mcpCtrl.thresholdInvalid": "Enter a whole number between {min} and {max}.",
+  "mcpCtrl.thresholdSaved": "Warning threshold saved: {warn} (critical {danger}).",
+  "mcpCtrl.thresholdResetDone": "Threshold reset to default ({def}).",
+  "mcpCtrl.thresholdErr": "Failed to save token budget threshold."
 };

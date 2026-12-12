@@ -66,6 +66,7 @@ test("изоляция тенанта: все маршруты /api/mcp/control/
   const { base } = await startHarness(t);
   const calls = [
     ["GET", "/teleharness/api/mcp/control/state"],
+    ["PUT", "/teleharness/api/mcp/control/budget"],
     ["POST", "/teleharness/api/mcp/control/plan"],
     ["POST", "/teleharness/api/mcp/control/apply"],
     ["POST", "/teleharness/api/mcp/control/probe"],
@@ -87,7 +88,7 @@ test("изоляция тенанта: все маршруты /api/mcp/control/
   }
 });
 
-test("admin E2E: state → plan (align) → apply → backups → restore → SSRF 422 → profiles CRUD", async (t) => {
+test("admin E2E: state → plan (align) → apply → backups → restore → SSRF 422 → profiles CRUD → budget threshold", async (t) => {
   const { base, codexFile } = await startHarness(t);
   const hdrs = { "x-test-role": "admin", "content-type": "application/json" };
 
@@ -98,6 +99,9 @@ test("admin E2E: state → plan (align) → apply → backups → restore → SS
   assert.equal(JSON.stringify(st).includes("secret_tok_7788"), false);
   assert.equal(st.driftCount, 1);
   assert.equal(st.busyCount, 1);
+  assert.equal(st.tokenBudget.warnThreshold, 15000);
+  assert.equal(st.tokenBudget.dangerThreshold, 30000);
+  assert.equal(st.budgetSettings.isDefault, true);
 
   // 2. POST plan (выравнивание playwright из claude в codex и opencode)
   const alignBody = { mode: "align", serverName: "playwright", sourceCli: "claude", targetClis: ["codex", "opencode"] };
@@ -154,4 +158,36 @@ test("admin E2E: state → plan (align) → apply → backups → restore → SS
     headers: hdrs,
   });
   assert.equal(pDel.status, 200);
+
+  // 7. FEAT-21.20: PUT /budget — валидация 422, сохранение 4000 → warn, сброс к 15000
+  const bBad = await fetch(base + "/teleharness/api/mcp/control/budget", {
+    method: "PUT",
+    headers: hdrs,
+    body: JSON.stringify({ warnThreshold: 500 }),
+  });
+  assert.equal(bBad.status, 422);
+
+  const bSave = await fetch(base + "/teleharness/api/mcp/control/budget", {
+    method: "PUT",
+    headers: hdrs,
+    body: JSON.stringify({ warnThreshold: 4000 }),
+  });
+  assert.equal(bSave.status, 200);
+  const bSaved = await bSave.json();
+  assert.equal(bSaved.budgetSettings.warnThreshold, 4000);
+  assert.equal(bSaved.budgetSettings.dangerThreshold, 8000);
+  assert.equal(bSaved.budgetSettings.isDefault, false);
+  assert.equal(bSaved.state.tokenBudget.level, "warn");
+
+  const bReset = await fetch(base + "/teleharness/api/mcp/control/budget", {
+    method: "PUT",
+    headers: hdrs,
+    body: JSON.stringify({ warnThreshold: null }),
+  });
+  assert.equal(bReset.status, 200);
+  const bRes = await bReset.json();
+  assert.equal(bRes.budgetSettings.warnThreshold, 15000);
+  assert.equal(bRes.budgetSettings.dangerThreshold, 30000);
+  assert.equal(bRes.budgetSettings.isDefault, true);
+  assert.equal(bRes.state.tokenBudget.level, "ok");
 });

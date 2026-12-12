@@ -42,6 +42,7 @@ import VoiceModeView from "../chat/VoiceModeView.jsx";
 import { BgAgentsGate, BgWorkGate } from "../chat/AgentRuns.jsx";
 import { useSeenOnOpen } from "../../lib/attention.js"; // FEAT-20.2
 import { QuotaStrip, RelayActions, RelaySheet } from "../chat/Relay.jsx";
+import { ChatContextSheet, ChatEffortSheet, ChatMcpSheet, ChatModeSheet, chatControlSummary } from "../chat/ChatControlSheets.jsx";
 import ChatMenu from "../ChatMenu.jsx";
 import { gitHash } from "../../lib/git-client.js"; // FEAT-18.8
 import { WorktreeBand, WorktreeChip, WorktreeHeaderPill, WorktreeSheet } from "../chat/Worktree.jsx"; // FEAT-20.7
@@ -112,10 +113,14 @@ export default function ChatView({ id }) {
   // FEAT-11.18: лист «Продолжить в другом движке» — {reason, resume} | null
   const [relaySheet, setRelaySheet] = useState(null);
   const [wtSheet, setWtSheet] = useState(false); // FEAT-20.7: лист «Рабочая копия»
+  const [controlSheet, setControlSheet] = useState(null); // "context" | "mode" | "effort" | "mcp" | null
   useEffect(() => {
     refreshVoice(); // once per page: does the server have the voice mode?
   }, []);
-  useEffect(() => setVoiceMode(null), [id]);
+  useEffect(() => {
+    setVoiceMode(null);
+    setControlSheet(null);
+  }, [id]);
 
   useLayoutEffect(() => {
     const chat = headRef.current?.parentElement;
@@ -241,6 +246,8 @@ export default function ChatView({ id }) {
 
   // Avoid requesting /worktrees for missing chats before history/list confirms existence.
   const wtReady = !notFound && (Boolean(known) || (Boolean(mine) && !mine.loading && !mine.loadError));
+  const admin = !(Boolean(me.value?.role) && me.value.role !== "admin");
+  const controls = !notFound ? chatControlSummary(known, { messages, cfg: providerCfg.value, admin }) : null;
 
   return (
     <div class="chat" ref={chatRef}>
@@ -284,6 +291,16 @@ export default function ChatView({ id }) {
               busy={busy}
               empty={!hasMessages && !reverted && !(mine?.loading)}
               onDeleted={() => navigate(backTarget, { replace: true })}
+              onContext={() => setControlSheet("context")}
+              contextNote={controls?.contextNote ?? null}
+              contextWarn={Boolean(controls?.contextWarn)}
+              onMode={controls ? () => setControlSheet("mode") : null}
+              modeLabel={controls?.modeLabel ?? null}
+              modeNote={controls?.modeNote ?? null}
+              onEffort={controls ? () => setControlSheet("effort") : null}
+              effortNote={controls?.effortNote ?? null}
+              onMcp={controls?.showMcpProfile ? () => setControlSheet("mcp") : null}
+              mcpNote={controls?.mcpNote ?? null}
               onRelay={() => setRelaySheet({ reason: null, resume: false })}
               onGit={() => navigate(gitHash({ sid: id }))}
               onTerminal={me.value?.role === "admin" ? () => navigate(`/terminal?${new URLSearchParams(known?.directory ? { directory: known.directory, sid: id } : { sid: id })}`) : null}
@@ -432,6 +449,10 @@ export default function ChatView({ id }) {
       {voiceMode && <VoiceModeView sessionId={id} ctx={voiceMode.ctx} onClose={() => setVoiceMode(null)} />}
       {wtSheet && <WorktreeSheet sessionId={id} onClose={() => setWtSheet(false)} />}
       {relaySheet && <RelaySheet sessionId={id} reason={relaySheet.reason} resume={relaySheet.resume} onClose={() => setRelaySheet(null)} />}
+      {controlSheet === "context" && <ChatContextSheet sessionId={id} messages={messages} onClose={() => setControlSheet(null)} />}
+      {controlSheet === "mode" && <ChatModeSheet sessionId={id} onClose={() => setControlSheet(null)} />}
+      {controlSheet === "effort" && <ChatEffortSheet sessionId={id} onClose={() => setControlSheet(null)} />}
+      {controlSheet === "mcp" && <ChatMcpSheet sessionId={id} onClose={() => setControlSheet(null)} />}
     </div>
   );
 }

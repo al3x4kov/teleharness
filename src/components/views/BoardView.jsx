@@ -11,7 +11,7 @@ import "../views.css";
 import "../board.css";
 import { api } from "../../lib/api.js";
 import {
-  ackAway, ago, board, boardStatus, hhmm, itemMeta, markSeen, markSectionSeen, matches, plural, projectLabel, reasonText,
+  ackAway, ago, board, boardStatus, hhmm, itemMeta, markSeen, markSectionSeen, matches, projectLabel, reasonText,
   refreshBoard, scheduleBoardRefresh, SECTION, serverNow, snooze, startBoard, timeShort, timeText,
 } from "../../lib/attention.js";
 import { connection, createAndOpen, explainApiError, init, pins, saveDraft, setNotice, togglePin } from "../../lib/store.js";
@@ -458,6 +458,10 @@ export default function BoardView({ section = null }) {
     }
   }, [phone]);
   useEffect(() => {
+    setSelectedKey(null);
+    setSelectedReviewId(null);
+  }, [section]);
+  useEffect(() => {
     if (!selectedKey && !selectedReviewId) return undefined;
     const onKey = (e) => {
       if (e.key === "Escape" && !confirm) {
@@ -465,8 +469,20 @@ export default function BoardView({ section = null }) {
         setSelectedReviewId(null);
       }
     };
+    const onDocClick = (e) => {
+      if (confirm) return;
+      const target = e.target;
+      if (!target || typeof target.closest !== "function" || !target.isConnected) return;
+      if (target.closest(".bd-preview, .bd-item, .rq-item, .bd-scrim, .bd-dialog, .drawer")) return;
+      setSelectedKey(null);
+      setSelectedReviewId(null);
+    };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    document.addEventListener("click", onDocClick);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("click", onDocClick);
+    };
   }, [selectedKey, selectedReviewId, confirm]);
 
   const item = typeof location !== "undefined"
@@ -589,7 +605,7 @@ export default function BoardView({ section = null }) {
         {b?.sources?.reviews === "ok" ? (
           <div class={"bd-split" + (selectedReview ? " has-preview" : "")}>
             <div class="bd-split-main">
-              <ReviewQueue reviews={b.reviews ?? []} offline={offline} at={st.at ?? b.now} now={now} selectedId={selectedReview?.id ?? null} onSelect={!phone ? (r) => setSelectedReviewId(r.id) : null} />
+              <ReviewQueue reviews={b.reviews ?? []} offline={offline} at={st.at ?? b.now} now={now} selectedId={selectedReview?.id ?? null} onSelect={!phone ? (r) => setSelectedReviewId((cur) => (cur === r.id ? null : r.id)) : null} />
             </div>
             {selectedReview && <ReviewPreview review={selectedReview} now={now} onClose={() => setSelectedReviewId(null)} />}
           </div>
@@ -656,7 +672,7 @@ export default function BoardView({ section = null }) {
       {b.truncated && <p class="bd-hint" role="status">{t("board.truncated", { shown: b.truncated.shown, total: b.truncated.total })}</p>}
       {(() => {
         const selectedItem = !phone && selectedKey ? items.find((x) => x.key === selectedKey) ?? null : null;
-        const selectItem = !phone ? (x) => setSelectedKey(x.key) : null;
+        const selectItem = !phone ? (x) => setSelectedKey((cur) => (cur === x.key ? null : x.key)) : null;
         return (
           <div class={"bd-split" + (selectedItem ? " has-preview" : "")}>
             <div class="bd-split-main">

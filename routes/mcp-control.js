@@ -12,6 +12,7 @@ import {
   restoreBackup,
   sanitizePlanForClient,
   saveProfile,
+  saveTokenBudgetSettings,
 } from "../lib/mcp-control.js";
 
 function safeDecode(raw) {
@@ -61,6 +62,37 @@ export function mcpControlRoutes(deps) {
         } catch (err) {
           errLog("mcpControl.state", err);
           sendJson(res, 500, { error: "Не удалось прочитать MCP-конфиги CLI." });
+        }
+      },
+    },
+
+    // PUT /teleharness/api/mcp/control/budget (FEAT-21.20)
+    {
+      method: "PUT",
+      path: "/teleharness/api/mcp/control/budget",
+      scope: "admin",
+      handler: async ({ req, res }) => {
+        try {
+          const body = await readJsonBody(req);
+          const result = saveTokenBudgetSettings(controlOpts(), body || {});
+          if (!result.ok) {
+            return sendJson(res, result.status || 422, { error: result.error });
+          }
+          const f = fw();
+          if (f && typeof f.scan === "function" && result.state) {
+            try {
+              const snap = f.scan();
+              result.state.firewall = {
+                counts: snap.counts,
+                mcpByName: snap.mcpByName,
+                taintPolicy: snap.taintPolicy,
+              };
+            } catch {}
+          }
+          sendJson(res, 200, result);
+        } catch (err) {
+          errLog("mcpControl.budget.save", err);
+          sendJson(res, 400, { error: err?.message || "Не удалось сохранить порог бюджета токенов MCP." });
         }
       },
     },

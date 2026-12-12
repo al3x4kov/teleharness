@@ -609,6 +609,7 @@ export const api = {
 
   // ---- FEAT-21.2 Cross-CLI MCP Control Plane (admin-only) ----
   getMcpControlState: () => json("GET", "/mcp/control/state"),
+  saveMcpBudget: (payload) => json("PUT", "/mcp/control/budget", payload),
   planMcpSync: (payload) => json("POST", "/mcp/control/plan", payload),
   applyMcpSync: (payload) => json("POST", "/mcp/control/apply", payload),
   probeMcpServer: (payload) => json("POST", "/mcp/control/probe", payload),

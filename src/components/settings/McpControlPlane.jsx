@@ -149,6 +149,18 @@ export function fmtTokens(n) {
   return t("mcpCtrl.tokens", { n: num });
 }
 
+export function fmtThresholdK(n) {
+  const num = Number(n || 0);
+  if (num >= 1000) {
+    return num % 1000 === 0 ? `${num / 1000}k` : `${(num / 1000).toFixed(1)}k`;
+  }
+  return String(num);
+}
+
+function fmtExactTokens(n) {
+  return Number(n || 0).toLocaleString("ru-RU");
+}
+
 function kvEntriesFromMasked(maskedMap = {}) {
   return Object.entries(maskedMap).map(([key, info]) => ({
     key,
@@ -193,6 +205,12 @@ export default function McpControlPlane() {
 
   // Backups modal
   const [backupsModal, setBackupsModal] = useState(null); // { list, loading, restoringId, error }
+
+  // FEAT-21.20: настраиваемый порог предупреждения бюджета токенов MCP
+  const [budgetEditOpen, setBudgetEditOpen] = useState(false);
+  const [budgetInput, setBudgetInput] = useState("");
+  const [budgetSaving, setBudgetSaving] = useState(false);
+  const [budgetErr, setBudgetErr] = useState(null);
 
   const switchTab = (nextTab) => {
     setActiveTab(nextTab);
@@ -485,8 +503,80 @@ export default function McpControlPlane() {
   }
 
   const budget = state.tokenBudget || { totalTokens: 0, warnThreshold: 15000, dangerThreshold: 30000, level: "ok" };
-  const pct = Math.min(100, Math.round((budget.totalTokens / budget.dangerThreshold) * 100));
+  const budgetSettings = state.budgetSettings || {
+    warnThreshold: budget.warnThreshold || 15000,
+    dangerThreshold: budget.dangerThreshold || (budget.warnThreshold || 15000) * 2,
+    defaultWarnThreshold: budget.defaultWarnThreshold || 15000,
+    minWarnThreshold: 1000,
+    maxWarnThreshold: 500000,
+    isDefault: budget.isDefaultThreshold !== false,
+  };
+  const pct = Math.min(100, Math.round((budget.totalTokens / (budget.dangerThreshold || 30000)) * 100));
   const brokenAdapters = (state.cliOrder || []).map((c) => state.adapters[c]).filter((a) => a?.writeLocked);
+
+  const openBudgetEditor = () => {
+    setBudgetErr(null);
+    setBudgetInput(String(budgetSettings.warnThreshold));
+    setBudgetEditOpen((v) => !v);
+  };
+
+  const saveBudgetThreshold = async (e) => {
+    e?.preventDefault?.();
+    const raw = String(budgetInput ?? "").trim();
+    const parsed = Number(raw);
+    const min = budgetSettings.minWarnThreshold || 1000;
+    const max = budgetSettings.maxWarnThreshold || 500000;
+    if (!raw || !Number.isInteger(parsed) || parsed < min || parsed > max) {
+      setBudgetErr(t("mcpCtrl.thresholdInvalid", { min: fmtExactTokens(min), max: fmtExactTokens(max) }));
+      return;
+    }
+    setBudgetSaving(true);
+    setBudgetErr(null);
+    try {
+      const res = await api.saveMcpBudget({ warnThreshold: parsed });
+      if (res?.state) setState(res.state);
+      else await loadState();
+      setBudgetEditOpen(false);
+      const savedWarn = res?.budgetSettings?.warnThreshold ?? parsed;
+      const savedDanger = res?.budgetSettings?.dangerThreshold ?? savedWarn * 2;
+      setNotice({
+        tone: "ok",
+        text: t("mcpCtrl.thresholdSaved", {
+          warn: fmtExactTokens(savedWarn),
+          danger: fmtExactTokens(savedDanger),
+        }),
+      });
+    } catch (err) {
+      setBudgetErr(apiErrorText(err, t("mcpCtrl.thresholdErr")));
+    } finally {
+      setBudgetSaving(false);
+    }
+  };
+
+  const resetBudgetThreshold = async () => {
+    setBudgetSaving(true);
+    setBudgetErr(null);
+    try {
+      const res = await api.saveMcpBudget({ warnThreshold: null });
+      if (res?.state) setState(res.state);
+      else await loadState();
+      setBudgetEditOpen(false);
+      const def = res?.budgetSettings?.defaultWarnThreshold ?? budgetSettings.defaultWarnThreshold ?? 15000;
+      setNotice({
+        tone: "ok",
+        text: t("mcpCtrl.thresholdResetDone", { def: fmtExactTokens(def) }),
+      });
+    } catch (err) {
+      setBudgetErr(apiErrorText(err, t("mcpCtrl.thresholdErr")));
+    } finally {
+      setBudgetSaving(false);
+    }
+  };
+
+  const parsedBudgetPreview = Number(String(budgetInput ?? "").trim());
+  const previewDanger = Number.isInteger(parsedBudgetPreview) && parsedBudgetPreview >= (budgetSettings.minWarnThreshold || 1000)
+    ? parsedBudgetPreview * 2
+    : budgetSettings.dangerThreshold;
 
   return (
     <div class="mcpc" data-testid="mcp-control-plane">
@@ -520,18 +610,94 @@ export default function McpControlPlane() {
             <span>
               {t("mcpCtrl.budgetLabel", { count: budget.activeServerCount || 0 })}
             </span>
-            <span class={`mcpc-budget-val is-${budget.level}`} data-testid="mcp-budget-value">
-              {budget.level === "danger" ? "✕ " : budget.level === "warn" ? "⚠ " : "✓ "}
-              {fmtTokens(budget.totalTokens)} / {(budget.warnThreshold / 1000).toFixed(0)}k {t("mcpCtrl.threshold")}
+            <span class="mcpc-budget-val-wrap">
+              <span class={`mcpc-budget-val is-${budget.level}`} data-testid="mcp-budget-value">
+                {budget.level === "danger" ? "✕ " : budget.level === "warn" ? "⚠ " : "✓ "}
+                {fmtTokens(budget.totalTokens)} / {fmtThresholdK(budget.warnThreshold)} {t("mcpCtrl.threshold")}
+              </span>
+              <button
+                class="mcpc-btn is-sm"
+                type="button"
+                data-testid="mcp-budget-edit-btn"
+                aria-expanded={budgetEditOpen ? "true" : "false"}
+                aria-label={t("mcpCtrl.editThresholdAria")}
+                onClick={openBudgetEditor}
+              >
+                {t("mcpCtrl.editThreshold")}
+              </button>
             </span>
           </div>
+          {budgetEditOpen && (
+            <form class="mcpc-budget-editor" data-testid="mcp-budget-editor" onSubmit={saveBudgetThreshold} noValidate>
+              <div class="mcpc-field">
+                <label htmlFor="mcp-budget-warn-input">{t("mcpCtrl.thresholdField")}</label>
+                <div class="mcpc-budget-row">
+                  <input
+                    id="mcp-budget-warn-input"
+                    class="mcpc-input mcpc-budget-input"
+                    type="number"
+                    min={budgetSettings.minWarnThreshold}
+                    max={budgetSettings.maxWarnThreshold}
+                    step="1000"
+                    value={budgetInput}
+                    disabled={budgetSaving}
+                    data-testid="mcp-budget-input"
+                    onInput={(e) => {
+                      setBudgetInput(e.currentTarget.value);
+                      if (budgetErr) setBudgetErr(null);
+                    }}
+                  />
+                  <button
+                    class="mcpc-btn is-primary is-sm"
+                    type="submit"
+                    disabled={budgetSaving}
+                    data-testid="mcp-budget-save"
+                  >
+                    {t("mcpCtrl.thresholdSave")}
+                  </button>
+                  <button
+                    class="mcpc-btn is-sm"
+                    type="button"
+                    disabled={budgetSaving || budgetSettings.isDefault}
+                    data-testid="mcp-budget-reset"
+                    onClick={resetBudgetThreshold}
+                  >
+                    {t("mcpCtrl.thresholdReset", { def: fmtExactTokens(budgetSettings.defaultWarnThreshold) })}
+                  </button>
+                  <button
+                    class="mcpc-btn is-sm"
+                    type="button"
+                    disabled={budgetSaving}
+                    data-testid="mcp-budget-cancel"
+                    onClick={() => { setBudgetEditOpen(false); setBudgetErr(null); }}
+                  >
+                    {t("mcpCtrl.thresholdCancel")}
+                  </button>
+                </div>
+              </div>
+              <div class="mcpc-budget-hint">
+                {t("mcpCtrl.thresholdHint", {
+                  danger: fmtExactTokens(previewDanger),
+                  def: fmtExactTokens(budgetSettings.defaultWarnThreshold),
+                })}
+              </div>
+              {budgetErr && (
+                <div class="mcpc-banner is-danger" role="alert" data-testid="mcp-budget-error">
+                  <span>{budgetErr}</span>
+                </div>
+              )}
+            </form>
+          )}
           <div class="mcpc-bar" aria-hidden="true">
             <div class={`mcpc-bar-fill is-${budget.level}`} style={`width:${pct}%`} />
           </div>
           {budget.level === "danger" && (
             <div class="mcpc-banner is-danger" role="alert">
               <span>
-                {t("mcpCtrl.budgetDanger", { tokens: fmtTokens(budget.totalTokens) })}
+                {t("mcpCtrl.budgetDanger", {
+                  tokens: fmtTokens(budget.totalTokens),
+                  limit: fmtThresholdK(budget.dangerThreshold || 30000),
+                })}
               </span>
               <button
                 class="mcpc-btn is-sm"

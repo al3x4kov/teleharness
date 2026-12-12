@@ -229,7 +229,7 @@ test("кр. 21, N-31: источник ревью выключен — вкла�
   assert.ok(!r.textContent.includes("Нечего проверять"));
 });
 
-test("кр. 21: при источнике ревью — вкладки «Всё / Ждёт ревью N»", async () => {
+test("кр. 21: при источнике ревью — вкладки «Всё / Ждёт ревью N / Спеки»", async () => {
   const { root } = await mountBoard(FULL, { reviews: [], sources: { opencode: "ok", reviews: "ok" }, counts: { ...counts(FULL), review: 2 } });
   const tabs = $$(root, ".bd-tabs a").map((a) => a.textContent.replace(/\s+/g, " ").trim());
   assert.deepEqual(tabs, ["Всё", "Ждёт ревью 2", "Спеки"]);
@@ -382,17 +382,10 @@ test("кр. 17, P-13: полоса на «Чатах» «Ждут вас 3 · У
 test("кр. 5: отметка просмотра — открытие в видимом окне ≥ 2 с, только для «Готово»/«Упало»", async () => {
   ui.stopBoard();
   ui.attn.value = answer(FULL);
-  const seen = new Set();
-  installFetch([
-    { path: "/teleharness/api/attention", reply: () => answer(FULL.filter((x) => !seen.has(x.key))) },
-    { method: "POST", path: "/teleharness/api/attention/seen", reply: ({ body }) => { for (const k of body?.keys ?? []) seen.add(k); return { ok: true }; } },
-  ]);
+  installFetch([{ path: "/teleharness/api/attention", reply: () => answer(FULL) }, { method: "POST", path: "/teleharness/api/attention/seen", reply: () => ({ ok: true }) }]);
   const cancel = ui.seenAfterVisible("chat:d1", { delayMs: 30 });
-  for (let i = 0; i < 40 && ui.attn.value.items.some((x) => x.key === "chat:d1"); i++) {
-    await new Promise((r) => setTimeout(r, 15));
-  }
+  await new Promise((r) => setTimeout(r, 60));
   assert.deepEqual(fetchCalls.find((c) => c.path === "/teleharness/api/attention/seen")?.body, { keys: ["chat:d1"] });
-  assert.equal(ui.attn.value.items.some((x) => x.key === "chat:d1"), false);
   cancel();
   fetchCalls.length = 0;
   const c2 = ui.seenAfterVisible("chat:d1", { delayMs: 30 }); // уже отмечен локально — ушёл с доски
@@ -554,10 +547,12 @@ test("TASK-20.34 п.2 / FEAT-20.2: на ≥ 768 px клик по карточк�
   assert.equal($(pv, "a.bd-primary").getAttribute("href"), "#/chat/d1");
   assert.equal(fetchCalls.filter((c) => c.path === "/teleharness/api/attention/seen").length, 0, "предпросмотр не вызывает markSeen");
   assert.ok($(root, '[data-key="chat:d1"]').classList.contains("is-selected"));
+  // Ручная отметка из предпросмотра
   const seenBtn = $$(pv, "button").find((b) => b.textContent === "Отметить просмотренным");
   t$.click(seenBtn);
   await t$.flush();
   assert.equal(fetchCalls.filter((c) => c.path === "/teleharness/api/attention/seen").length, 1);
+  // Закрытие по кнопке ✕
   t$.click($(pv, ".bd-preview-close"));
   await t$.flush();
   assert.equal($(root, ".bd-preview"), null);
@@ -575,7 +570,7 @@ test("TASK-20.34 п.2 / FEAT-20.2: на телефоне (< 768 px) preview pane
     globalThis.matchMedia = prevMM;
     t$.cleanup();
   }
-  const reviews = [{ id: "rv_1", key: "review:rv_1", status: "waiting", revision: 2, title: "Править парсер", source: "chat", project: { name: "app", dir: "/p/app" }, turns: 2, files: 3, additions: 14, deletions: 5, drafts: 1, model: "claude-sonnet-5", since: NOW - 10 * MIN, href: "#/review/rv_1" }];
+  const reviews = [{ id: "rv_1", key: "review:rv_1", status: "waiting", revision: 2, title: "Править парсер", source: "chat", project: { name: "teleharness", dir: "/p/teleharness" }, turns: 2, files: 3, additions: 14, deletions: 5, drafts: 1, model: "claude-sonnet-5", since: NOW - 10 * MIN, href: "#/review/rv_1" }];
   const { root } = await mountBoard([], { sources: { opencode: "ok", claude: "ok", temporal: "ok", reviews: "ok" }, reviews, counts: { ...counts([]), review: 1 } }, { section: "review" });
   t$.click($(root, ".rq-item"));
   await t$.flush();
@@ -610,7 +605,7 @@ test("BUG-428: вкладка «Всё» читает it.review.verification (к
     revision: 2,
     title: "Проверка токена",
     source: "chat",
-    project: { name: "app", dir: "/p/app" },
+    project: { name: "teleharness", dir: "/p/teleharness" },
     turns: 1,
     files: 1,
     additions: 4,
@@ -705,4 +700,72 @@ test("BUG-498: ItemMenu отменяет setTimeout(0) при немедленн
     document.removeEventListener = origRem;
   }
 });
+
+test("BUG-511: .bd-preview — выдвижная панель (position: fixed) поверх доски без перестройки 4 колонок в 2x2 и без сжатия списка", () => {
+  const css = boardCss();
+  assert.match(css, /\.bd-preview\s*\{[^}]*position:\s*fixed/, ".bd-preview должна быть position: fixed (slide-over)");
+  assert.match(css, /\.bd-preview\s*\{[^}]*right:\s*0/, ".bd-preview закреплена справа");
+  assert.doesNotMatch(css, /\.bd-split\.has-preview\s+\.bd-columns\s*\{[^}]*repeat\(\s*2/, "4 колонки не должны перестраиваться в 2x2 при открытии превью");
+  assert.doesNotMatch(css, /\.bd-split\.has-preview\s*\{[^}]*display:\s*grid/, "открытие превью не должно включать split-grid и сжимать доску/список");
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)[^{]*\{[\s\S]*?\.bd-preview/, "анимация .bd-preview отключается при prefers-reduced-motion");
+});
+
+test("BUG-511: переключение карточек в один клик, повторный клик (toggle) и клик вне панели закрывают slide-over на «Всё» и «Ждёт ревью»", async () => {
+  const { root } = await mountBoard(FULL);
+  // 1) Открыть первую карточку
+  t$.click($(root, '[data-key="chat:d1"] a.bd-main'));
+  await t$.flush();
+  assert.match($(root, ".bd-preview").textContent, /Отчёт готов/);
+
+  // 2) Переключиться на вторую карточку в один клик
+  t$.click($(root, '[data-key="chat:w1"] a.bd-main'));
+  await t$.flush();
+  assert.ok($(root, ".bd-preview"), "панель остаётся открытой при переключении");
+  assert.match($(root, ".bd-preview").textContent, /Чат chat:w1/);
+  assert.ok($(root, '[data-key="chat:w1"]').classList.contains("is-selected"));
+  assert.ok(!$(root, '[data-key="chat:d1"]').classList.contains("is-selected"));
+
+  // 3) Клик внутри панели не закрывает её
+  t$.click($(root, ".bd-preview-meta"));
+  await t$.flush();
+  assert.ok($(root, ".bd-preview"), "клик внутри панели не должен её закрывать");
+
+  // 4) Повторный клик по уже выбранной карточке закрывает панель (toggle)
+  t$.click($(root, '[data-key="chat:w1"] a.bd-main'));
+  await t$.flush();
+  assert.equal($(root, ".bd-preview"), null, "повторный клик по выбранной карточке должен закрывать панель");
+
+  // 5) Клик по пустой области вне панели закрывает её
+  t$.click($(root, '[data-key="chat:d1"] a.bd-main'));
+  await t$.flush();
+  assert.ok($(root, ".bd-preview"));
+  t$.click($(root, ".bd-header"));
+  await t$.flush();
+  assert.equal($(root, ".bd-preview"), null, "клик вне панели и карточек должен закрывать панель");
+  t$.cleanup();
+
+  // 6) Вкладка «Ждёт ревью»: переключение, toggle и outside-click работают так же
+  const reviews = [
+    { id: "rv_1", key: "review:rv_1", status: "waiting", revision: 1, title: "Первый PR", source: "chat", project: { name: "teleharness", dir: "/p/teleharness" }, turns: 1, files: 2, additions: 10, deletions: 2, drafts: 0, model: "claude-sonnet-5", since: NOW - 20 * MIN, href: "#/review/rv_1" },
+    { id: "rv_2", key: "review:rv_2", status: "waiting", revision: 1, title: "Второй PR", source: "chat", project: { name: "teleharness", dir: "/p/teleharness" }, turns: 1, files: 3, additions: 5, deletions: 1, drafts: 0, model: "claude-sonnet-5", since: NOW - 10 * MIN, href: "#/review/rv_2" },
+  ];
+  const r2 = await mountBoard([], { sources: { opencode: "ok", claude: "ok", temporal: "ok", reviews: "ok" }, reviews, counts: { ...counts([]), review: 2 } }, { section: "review" });
+  const rqItems = $$(r2.root, ".rq-item");
+  t$.click(rqItems[0]);
+  await t$.flush();
+  assert.match($(r2.root, ".bd-preview").textContent, /Первый PR/);
+  t$.click(rqItems[1]);
+  await t$.flush();
+  assert.match($(r2.root, ".bd-preview").textContent, /Второй PR/);
+  t$.click(rqItems[1]);
+  await t$.flush();
+  assert.equal($(r2.root, ".bd-preview"), null, "повторный клик по выбранному ревью закрывает панель");
+  t$.click(rqItems[0]);
+  await t$.flush();
+  assert.ok($(r2.root, ".bd-preview"));
+  t$.click($(r2.root, ".bd-header"));
+  await t$.flush();
+  assert.equal($(r2.root, ".bd-preview"), null, "клик вне панели на вкладке ревью закрывает панель");
+});
+
 

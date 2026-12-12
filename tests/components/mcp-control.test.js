@@ -391,3 +391,82 @@ test("BUG-446 & BUG-448: редактор MCP отправляет draft:true и
   assert.equal(root.textContent.includes("teleharness api POST"), false);
 });
 
+test("FEAT-21.20: настраиваемый порог бюджета токенов MCP — валидация, сохранение (PUT /budget), динамический порог >2x и сброс к 15 000", async () => {
+  let savedWarn = 15000;
+  const putCalls = [];
+  const buildState = () => ({
+    ...SAMPLE_STATE,
+    tokenBudget: {
+      ...SAMPLE_STATE.tokenBudget,
+      totalTokens: 32000,
+      warnThreshold: savedWarn,
+      dangerThreshold: savedWarn * 2,
+      defaultWarnThreshold: 15000,
+      isDefaultThreshold: savedWarn === 15000,
+      level: 32000 >= savedWarn * 2 ? "danger" : 32000 >= savedWarn ? "warn" : "ok",
+    },
+    budgetSettings: {
+      warnThreshold: savedWarn,
+      dangerThreshold: savedWarn * 2,
+      defaultWarnThreshold: 15000,
+      minWarnThreshold: 1000,
+      maxWarnThreshold: 500000,
+      isDefault: savedWarn === 15000,
+    },
+  });
+
+  installFetch([
+    { method: "GET", path: "/teleharness/api/mcp/control/state", reply: () => buildState() },
+    {
+      method: "PUT",
+      path: "/teleharness/api/mcp/control/budget",
+      reply: (c) => {
+        putCalls.push(c.body);
+        savedWarn = c.body.warnThreshold === null ? 15000 : c.body.warnThreshold;
+        const st = buildState();
+        return { ok: true, budgetSettings: st.budgetSettings, state: st };
+      },
+    },
+  ]);
+
+  const { root } = t$.mount(ui.McpControlPlane);
+  await t$.waitFor(() => $(root, '[data-testid="mcp-budget-value"]'));
+  assert.match($(root, '[data-testid="mcp-budget-value"]').textContent, /15k порог/);
+  assert.match(root.textContent, /> 30k/);
+
+  // Открываем редактор порога: «По умолчанию» неактивна на дефолте
+  t$.click($(root, '[data-testid="mcp-budget-edit-btn"]'));
+  await t$.waitFor(() => $(root, '[data-testid="mcp-budget-editor"]'));
+  assert.equal($(root, '[data-testid="mcp-budget-reset"]').disabled, true);
+
+  // Невалидное значение (500 < 1000) — ошибка у формы, PUT не уходит
+  t$.typeInto($(root, '[data-testid="mcp-budget-input"]'), "500");
+  t$.click($(root, '[data-testid="mcp-budget-save"]'));
+  await t$.waitFor(() => $(root, '[data-testid="mcp-budget-error"]'));
+  assert.equal(putCalls.length, 0);
+
+  // Сохраняем 20 000 → уровень меняется с danger на warn, порог 20k
+  t$.typeInto($(root, '[data-testid="mcp-budget-input"]'), "20000");
+  t$.click($(root, '[data-testid="mcp-budget-save"]'));
+  await t$.waitFor(() => /20k порог/.test($(root, '[data-testid="mcp-budget-value"]').textContent));
+  assert.deepEqual(putCalls[0], { warnThreshold: 20000 });
+  assert.ok($(root, '[data-testid="mcp-budget-value"]').classList.contains("is-warn"));
+
+  // Сохраняем 10 000 → уровень danger с динамическим порогом > 20k
+  t$.click($(root, '[data-testid="mcp-budget-edit-btn"]'));
+  await t$.waitFor(() => $(root, '[data-testid="mcp-budget-input"]'));
+  assert.equal($(root, '[data-testid="mcp-budget-reset"]').disabled, false);
+  t$.typeInto($(root, '[data-testid="mcp-budget-input"]'), "10000");
+  t$.click($(root, '[data-testid="mcp-budget-save"]'));
+  await t$.waitFor(() => /10k порог/.test($(root, '[data-testid="mcp-budget-value"]').textContent));
+  assert.match(root.textContent, /> 20k/);
+
+  // Сброс к значению по умолчанию (15 000)
+  t$.click($(root, '[data-testid="mcp-budget-edit-btn"]'));
+  await t$.waitFor(() => $(root, '[data-testid="mcp-budget-reset"]'));
+  t$.click($(root, '[data-testid="mcp-budget-reset"]'));
+  await t$.waitFor(() => /15k порог/.test($(root, '[data-testid="mcp-budget-value"]').textContent));
+  assert.deepEqual(putCalls.at(-1), { warnThreshold: null });
+});
+
+

@@ -5,10 +5,11 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import "../costs.css";
-import { NO_DATA_TEXT, costApi, costBudgetEvent, costTick, dayTitle, fmtCost, fmtTokens, plural, turnsWord } from "../../lib/costs.js";
-import { fmtExactNum } from "../../lib/context-cost.js";
+import { NO_DATA_TEXT, costApi, costBudgetEvent, costTick, dayTitle, fmtCost, fmtTokens, turnsWord } from "../../lib/costs.js";
+import { chatContext, chatCost, chatTokens, contextHint, contextText, fmtExactNum } from "../../lib/context-cost.js";
+import { fmtNum } from "../../lib/normalize.js";
 import { api, explainApiError } from "../../lib/api.js";
-import { busyMap, handleEvent, refreshMessages, saveDraft, setNotice } from "../../lib/store.js";
+import { busyMap, handleEvent, providerCfg, refreshMessages, saveDraft, setNotice } from "../../lib/store.js";
 import { navigate } from "../../lib/router.js";
 import { locale, t } from "../../lib/i18n.js";
 import { useModalFocus } from "../Pickers.jsx";
@@ -23,7 +24,40 @@ const REASON_LONG = {
   "engine-silent": () => t("costs.reason.engineSilent"),
 };
 
-export function ChatCostSheet({ sid, onClose }) {
+function ChatContextCard({ messages, session }) {
+  const ctx = chatContext(messages, providerCfg.value, session);
+  const totalTok = chatTokens(messages, session);
+  if (!ctx && totalTok <= 0) return null;
+  const cost = chatCost(messages);
+  const costText = cost ? (cost.kind === "money" ? t("ctx.chatCost", { cost: cost.text }) + (cost.partial ? t("ctx.plusUnknown") : "") : cost.text) : "";
+  const isWarn = Boolean(ctx?.warn || ctx?.longCtxWarn);
+  const tokParts = [];
+  if (ctx?.window) tokParts.push(`${fmtNum(ctx.used)} / ${fmtNum(ctx.window)}`);
+  if (totalTok > 0 && ctx) tokParts.push(t("ctx.spentTotal", { total: fmtNum(totalTok) }));
+  if (costText) tokParts.push(costText);
+  const hintBase = ctx ? contextHint(ctx) : "";
+  const hintTotal = totalTok > 0 ? t("ctx.spentTotalExact", { total: fmtExactNum(totalTok) }) : "";
+  const fullHint = [hintBase, hintTotal].filter(Boolean).join(" · ");
+  return (
+    <section class={"cost-card chat-ctx-card" + (isWarn ? " is-warn" : "")} data-req="FEAT-01.118" title={fullHint || undefined}>
+      <div class="chat-ctx-head">
+        <h3>{t("ctx.sheetWindow")}</h3>
+        <span class={"chat-ctx-status" + (isWarn ? " is-warn" : "")}>
+          {isWarn && <span aria-hidden="true">⚠ </span>}
+          {ctx ? contextText(ctx) : t("ctx.spentTotal", { total: fmtNum(totalTok) })}
+        </span>
+      </div>
+      {ctx?.pct != null && (
+        <div class={"cost-bar chat-ctx-bar" + (isWarn ? " is-warn" : "")} aria-hidden="true">
+          <span style={`width:${Math.max(2, ctx.pct)}%`} />
+        </div>
+      )}
+      {tokParts.length > 0 && <p class="cost-muted cost-small">{tokParts.join(" · ")}</p>}
+    </section>
+  );
+}
+
+export function ChatCostSheet({ sid, onClose, messages = null, session = null, title = null }) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState(null);
   const tick = costTick.value;
@@ -40,15 +74,20 @@ export function ChatCostSheet({ sid, onClose }) {
     addEventListener("keydown", key);
     return () => { removeEventListener("keydown", key); };
   }, []);
+  const hasContext = Boolean(messages || session);
+  const canCompact = Boolean(sid && ((Array.isArray(messages) && messages.length > 0) || (session && (session.tokens?.total > 0 || session.contextUsed > 0))));
   const node = (
     <div class="sheet-backdrop" onMouseDown={(e) => e.target === e.currentTarget && closeRef.current?.()}>
       <div class="sheet chat-cost-sheet" role="dialog" aria-modal="true" aria-labelledby="chat-cost-title" tabIndex={-1} ref={ref} data-req="FEAT-20.6">
         <div class="sheet-handle" aria-hidden="true" />
         <div class="sheet-head">
-          <h2 class="sheet-title" id="chat-cost-title">{t("costs.chat.title")}</h2>
+          <h2 class="sheet-title" id="chat-cost-title">{title || t("costs.chat.title")}</h2>
           <button type="button" class="icon-btn" aria-label={t("common.close")} onClick={onClose}>✕</button>
         </div>
-        <div class="chat-cost">{err ? <ChatCostError err={err} /> : !data ? <p class="cost-muted" role="status">{t("costs.chat.loading")}</p> : <ChatCostBody data={data} sid={sid} onClose={onClose} />}</div>
+        <div class="chat-cost">
+          {hasContext && <ChatContextCard messages={messages} session={session} />}
+          {err ? <ChatCostError err={err} /> : !data ? <p class="cost-muted" role="status">{t("costs.chat.loading")}</p> : <ChatCostBody data={data} sid={sid} onClose={onClose} allowCompact={canCompact} />}
+        </div>
       </div>
     </div>
   );
@@ -109,7 +148,7 @@ function ChatTurnsWaterfall({ sid }) {
   );
 }
 
-export function ChatCostBody({ data, sid = null, onClose }) {
+export function ChatCostBody({ data, sid = null, onClose, allowCompact = false }) {
   const [compactBusy, setCompactBusy] = useState(null); // "compact" | "fork" | null
   const busy = Boolean(sid && busyMap.value[sid]);
   async function runCompact(mode) {
@@ -133,7 +172,24 @@ export function ChatCostBody({ data, sid = null, onClose }) {
       setCompactBusy(null);
     }
   }
-  if (data.turns === 0) return <p class="cost-muted">{t("costs.chat.empty")}</p>;
+  const compactControls = sid ? (
+    <div class="cost-actions">
+      <button type="button" class="btn" disabled={busy || Boolean(compactBusy)} onClick={() => runCompact("compact")}>
+        {compactBusy === "compact" ? "…" : t("ctx.compactAction")}
+      </button>
+      <button type="button" class="btn" disabled={busy || Boolean(compactBusy)} onClick={() => runCompact("fork")}>
+        {compactBusy === "fork" ? "…" : t("ctx.forkAction")}
+      </button>
+    </div>
+  ) : null;
+  if (data.turns === 0) {
+    return (
+      <>
+        {allowCompact && compactControls}
+        <p class="cost-muted">{t("costs.chat.empty")}</p>
+      </>
+    );
+  }
   const nd = data.noData;
   const total = data.totalMicro;
   const sub = data.billing === "subscription";
@@ -163,16 +219,7 @@ export function ChatCostBody({ data, sid = null, onClose }) {
         </p>
         {nd.count > 0 && !tokensHeadline && <p class="cost-small cost-warn-text"><span aria-hidden="true">? </span>{t("costs.chat.incomplete")}</p>}
       </div>
-      {sid && (
-        <div class="cost-actions">
-          <button type="button" class="btn" disabled={busy || Boolean(compactBusy)} onClick={() => runCompact("compact")}>
-            {compactBusy === "compact" ? "…" : t("ctx.compactAction")}
-          </button>
-          <button type="button" class="btn" disabled={busy || Boolean(compactBusy)} onClick={() => runCompact("fork")}>
-            {compactBusy === "fork" ? "…" : t("ctx.forkAction")}
-          </button>
-        </div>
-      )}
+      {compactControls}
       {data.byModel.length > 1 && (
         <div class="chat-cost-shares" aria-hidden="true">
           {data.byModel.filter((m) => m.micro > 0).map((m) => <span key={m.model} class={ENGINE_CLASS[m.engine] ?? ""} style={`width:${total > 0 ? (m.micro / total) * 100 : 0}%`} />)}

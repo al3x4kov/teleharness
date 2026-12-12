@@ -2187,6 +2187,9 @@
 .chat-menu {
   position: fixed;
   z-index: 60;
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px;
   background: var(--surface);
   color: var(--text);
@@ -2264,6 +2267,10 @@
 .chat-menu-note {
   font-size: 12.5px;
   color: var(--text-2);
+}
+
+.chat-menu-note.is-warn {
+  color: var(--warning);
 }
 
 .row-pin {

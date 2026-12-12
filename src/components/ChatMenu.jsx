@@ -68,7 +68,51 @@ const TerminalIcon = () => (
   </svg>
 );
 
-export function menuItems({ pinned = false, empty = false, offline = false, pinning = false, relay = false, running = false, git = false, terminal = false } = {}) {
+// FEAT-01.118: значок контекста (спидометр / кольцо заполнения)
+const ContextIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3.5 2" />
+  </svg>
+);
+
+// FEAT-01.118: значок усилия размышления (молния)
+const EffortIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M13 2 4.5 13h6.5l-1 9L19.5 11H13l0-9Z" />
+  </svg>
+);
+
+// FEAT-01.118: значок MCP (модули / узлы подключения)
+const McpIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <rect x="3" y="4" width="7" height="7" rx="1.5" />
+    <rect x="14" y="4" width="7" height="7" rx="1.5" />
+    <rect x="8.5" y="13" width="7" height="7" rx="1.5" />
+    <path d="M10 7.5h4M12 11v2" />
+  </svg>
+);
+
+export function menuItems({
+  pinned = false,
+  empty = false,
+  offline = false,
+  pinning = false,
+  context = false,
+  contextNote = null,
+  contextWarn = false,
+  mode = false,
+  modeLabel = null,
+  modeNote = null,
+  effort = false,
+  effortNote = null,
+  mcp = false,
+  mcpNote = null,
+  relay = false,
+  running = false,
+  git = false,
+  terminal = false,
+} = {}) {
   const off = offline ? t("chatMenu.offline") : null;
   return [
     {
@@ -78,6 +122,32 @@ export function menuItems({ pinned = false, empty = false, offline = false, pinn
       disabled: offline || pinning || (empty && !pinned),
     },
     { id: "rename", label: t("common.rename"), note: off, disabled: offline || empty },
+    // FEAT-01.118: управление контекстом и параметры хода в меню «⋯» (по аналогии с Relay)
+    ...(context ? [{
+      id: "context",
+      label: t("chatMenu.context"),
+      note: off ?? contextNote ?? (empty ? t("chatMenu.contextEmpty") : null),
+      warn: !off && Boolean(contextWarn),
+      disabled: offline,
+    }] : []),
+    ...(mode ? [{
+      id: "mode",
+      label: modeLabel || t("chatMenu.mode"),
+      note: off ?? modeNote,
+      disabled: offline,
+    }] : []),
+    ...(effort ? [{
+      id: "effort",
+      label: t("chatMenu.effort"),
+      note: off ?? effortNote,
+      disabled: offline,
+    }] : []),
+    ...(mcp ? [{
+      id: "mcp",
+      label: t("chatMenu.mcp"),
+      note: off ?? mcpNote,
+      disabled: offline,
+    }] : []),
     // FEAT-11.18: передача чата на другой движок или модель (в любой момент, пока ход не идёт)
     ...(relay ? [{ id: "relay", label: t("relay.title"), note: off ?? (empty ? t("chatMenu.sendFirst") : running ? t("chatMenu.waitTurn") : null), disabled: offline || empty || running }] : []),
     // «⋯ → Git»: the git screen of the chat folder (a folder outside git says so on the screen)
@@ -91,14 +161,34 @@ export function menuItems({ pinned = false, empty = false, offline = false, pinn
 // (320 px — Н12/У1); не помещается вниз — над кнопкой.
 export function menuPlacement(rect, { vw, vh, width = 248, height = 168, gap = 6, margin = 8 } = {}) {
   const w = Math.min(width, vw - margin * 2);
+  const effH = Math.min(height, Math.max(120, vh - margin * 2));
   let left = Math.min(rect.right - w, vw - margin - w);
   left = Math.max(margin, left);
   const below = rect.bottom + gap;
-  const top = below + height <= vh - margin ? below : Math.max(margin, rect.top - gap - height);
+  const top = below + effH <= vh - margin ? below : Math.max(margin, rect.top - gap - effH);
   return { left, top, width: w };
 }
 
-export default function ChatMenu({ sessionId, busy = null, empty = false, variant = "header", onDeleted = null, onRelay = null, onGit = null, onTerminal = null }) {
+export default function ChatMenu({
+  sessionId,
+  busy = null,
+  empty = false,
+  variant = "header",
+  onDeleted = null,
+  onContext = null,
+  contextNote = null,
+  contextWarn = false,
+  onMode = null,
+  modeLabel = null,
+  modeNote = null,
+  onEffort = null,
+  effortNote = null,
+  onMcp = null,
+  mcpNote = null,
+  onRelay = null,
+  onGit = null,
+  onTerminal = null,
+}) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState(null);
   const [renaming, setRenaming] = useState(false);
@@ -110,7 +200,26 @@ export default function ChatMenu({ sessionId, busy = null, empty = false, varian
   const pinned = pins.value.includes(sessionId);
   const running = busy ?? !!busyMap.value[sessionId];
   const offline = isOffline();
-  const items = menuItems({ pinned, empty, offline, pinning: pinBusy.value === sessionId, relay: typeof onRelay === "function", running, git: typeof onGit === "function", terminal: typeof onTerminal === "function" });
+  const items = menuItems({
+    pinned,
+    empty,
+    offline,
+    pinning: pinBusy.value === sessionId,
+    context: typeof onContext === "function",
+    contextNote,
+    contextWarn,
+    mode: typeof onMode === "function",
+    modeLabel,
+    modeNote,
+    effort: typeof onEffort === "function",
+    effortNote,
+    mcp: typeof onMcp === "function",
+    mcpNote,
+    relay: typeof onRelay === "function",
+    running,
+    git: typeof onGit === "function",
+    terminal: typeof onTerminal === "function",
+  });
 
   const close = (focusBtn = true) => {
     setOpen(false);
@@ -180,6 +289,10 @@ export default function ChatMenu({ sessionId, busy = null, empty = false, varian
     close(it.id === "pin");
     if (it.id === "pin") togglePin(sessionId);
     else if (it.id === "rename") setRenaming(true);
+    else if (it.id === "context") onContext?.(sessionId);
+    else if (it.id === "mode") onMode?.(sessionId);
+    else if (it.id === "effort") onEffort?.(sessionId);
+    else if (it.id === "mcp") onMcp?.(sessionId);
     else if (it.id === "relay") onRelay?.(sessionId);
     else if (it.id === "git") onGit?.(sessionId);
     else if (it.id === "terminal") onTerminal?.(sessionId);
@@ -199,6 +312,18 @@ export default function ChatMenu({ sessionId, busy = null, empty = false, varian
   };
 
   const dotsLabel = t("chatMenu.actions");
+  const iconFor = (id) => {
+    if (id === "pin") return <PinIcon off={pinned} size={20} />;
+    if (id === "context") return <ContextIcon />;
+    if (id === "mode") return <Glyph name="shield" size={20} />;
+    if (id === "effort") return <EffortIcon />;
+    if (id === "mcp") return <McpIcon />;
+    if (id === "relay") return <RelayIcon />;
+    if (id === "git") return <GitIcon />;
+    if (id === "terminal") return <TerminalIcon />;
+    return <Glyph name={id === "rename" ? "pencil" : "trash"} size={20} />;
+  };
+
   return (
     <>
       <button
@@ -238,11 +363,11 @@ export default function ChatMenu({ sessionId, busy = null, empty = false, varian
                 onClick={() => pick(it)}
               >
                 <span class="chat-menu-ico" aria-hidden="true">
-                  {it.id === "pin" ? <PinIcon off={pinned} size={20} /> : it.id === "relay" ? <RelayIcon /> : it.id === "git" ? <GitIcon /> : it.id === "terminal" ? <TerminalIcon /> : <Glyph name={it.id === "rename" ? "pencil" : "trash"} size={20} />}
+                  {iconFor(it.id)}
                 </span>
                 <span class="chat-menu-text">
                   <span class="chat-menu-label">{it.label}</span>
-                  {it.note && <span class="chat-menu-note">{it.note}</span>}
+                  {it.note && <span class={"chat-menu-note" + (it.warn ? " is-warn" : "")}>{it.note}</span>}
                 </span>
               </button>
             ))}

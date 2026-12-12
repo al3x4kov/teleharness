@@ -6,6 +6,20 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.27.0] — 2026-12-12
+
+Minor feature release streamlining the chat composer on desktop and mobile, adding a configurable MCP token budget warning threshold, switching the Attention Board preview to a non-reflowing slide-over drawer, and fixing iOS Safari empty composer textarea height.
+
+### Added
+- **Configurable MCP token budget threshold (`lib/mcp-control.js`, `routes/mcp-control.js`, `src/components/settings/McpControlPlane.jsx`, `src/components/settings/mcp-control.css`, `src/lib/api.js`, `src/lib/i18n/`).** Made the MCP Control Plane token budget warning threshold (default `15 000` tokens, critical `×2 = 30 000`) editable in **Settings → MCP** (`1 000`–`500 000` tokens) with an inline editor, live `×2` critical preview, one-click reset to default, and admin-only `PUT /teleharness/api/mcp/control/budget` persistence in `data/mcp-control-settings.json` (`0600`). Sync planning (`planSync`) and danger banners dynamically reflect the configured threshold across all 11 languages.
+
+### Changed
+- **Clean chat composer and header «⋯» menu controls (`src/components/chat/ModelBar.jsx`, `src/components/chat/ChatControlSheets.jsx`, `src/components/ChatMenu.jsx`, `src/components/chat/ChatCost.jsx`, `src/components/views/ChatView.jsx`, `src/components/views.css`, `src/components/costs.css`, `src/lib/i18n/`).** Removed the bottom context/subscription/compact bar and the permission mode, thinking effort, and MCP pills from underneath the composer in both desktop and mobile views — keeping only `[Model]` and `[Agent]` pills below the input. Moved all four controls (*Context management*, *Permission mode*, *Thinking*, and *MCP*) into the chat header **«⋯»** menu with live status subtitles (including warning highlight when context is high) and dedicated sheets matching *Continue in another engine*, while keeping the sidebar chat row menu compact.
+- **Attention Board slide-over preview (`src/components/views/BoardView.jsx`, `src/components/board.css`).** Converted the desktop (`≥ 768 px`) Board item and Review Queue preview panel into a fixed right-side slide-over drawer (`max-width: 420px`, RTL-aware) so opening a preview never reflows or squeezes the 4-column board layout; added outside-click, toggle-reclick, section-switch, and `Escape` dismissal.
+
+### Fixed
+- **iOS Safari empty composer textarea height (`src/components/chat/Composer.jsx`, `src/components/chat.css`, `src/claude-look.css`).** Added explicit CSS `min-height: 44px` (`40px` when the on-screen keyboard is open) and avoided setting inline `height` when the textarea is empty, preventing WebKit `scrollHeight=0/22` collapse from clipping the composer placeholder on iPhone.
+
 ## [2.26.4] — 2026-12-11
 
 Patch maintenance release publishing the Windows CI sandbox unit test fix committed after `v2.26.3`.

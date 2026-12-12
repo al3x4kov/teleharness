@@ -2640,7 +2640,7 @@ export default {
   "costs.chat.errGeneric": "Не удалось загрузить расход чата.",
   "costs.chat.empty": "Расхода пока нет: в журнале нет ответов этого чата.",
   "costs.chat.apiPricesMeta": "по ценам API · {turns}",
-  "costs.chat.tokensHeadline": "{n}\u00a0ток.",
+  "costs.chat.tokensHeadline": "{n} ток.",
   "costs.chat.noPriceMeta": "нет цены API · {turns}",
   "costs.chat.subNote": " · подписка: деньги за них не списывались",
   "costs.chat.incomplete": "Сумма неполная: часть ходов посчитать нельзя",
@@ -4009,7 +4009,7 @@ export default {
   "mcpCtrl.refresh": "Обновить",
   "mcpCtrl.budgetLabel": "Бюджет контекста ({count} активных MCP)",
   "mcpCtrl.threshold": "порог",
-  "mcpCtrl.budgetDanger": "✕ Активные MCP занимают {tokens} (> 30k) — это снижает качество и ускоряет лимит.",
+  "mcpCtrl.budgetDanger": "✕ Активные MCP занимают {tokens} (> {limit}) — это снижает качество и ускоряет лимит.",
   "mcpCtrl.profileMinimal": "Профиль «Минимальный»",
   "mcpCtrl.switchMinimal": "Переключить на Минимальный",
   "mcpCtrl.profilesAria": "Профили MCP",
@@ -4935,9 +4935,6 @@ export default {
   "notify.kinds.masterOffHint": "Уведомления на этом устройстве выключены — настройки ниже начнут действовать после включения.",
   "worktree.view.goChats": "К чатам",
   "worktree.view.pickProject": "Выберите проект, чтобы посмотреть его рабочие копии",
-
-  // BUG-462: пробы самопроверки, причины журнала безопасности и находки Firewall —
-  // сервер отдаёт коды/ключи, клиент локализует.
   "sec.selftest.probe.run": "Запуск команды в песочнице",
   "sec.selftest.probe.write_own": "Запись в свою папку",
   "sec.selftest.probe.write_outside": "Запрет записи вне папки",
@@ -4994,9 +4991,6 @@ export default {
   "firewall.finding.mcp-insecure-http": "Внешний MCP-сервер использует http:// вместо https:// — возможна подмена ответов в сети",
   "firewall.finding.mcp-insecure-tls": "Переменная {name}=0 отключает проверку сертификатов для MCP-сервера",
   "firewall.finding.mcp-insecure-tls-arg": "Аргумент отключает проверку TLS-сертификата для MCP-сервера",
-
-  // Ключи из компонентов (волны 1C/2D) — найдены проверкой дрейфа словарей BUG-477,
-  // раньше отсутствовали во всех словарях.
   "temporal.ext.notFoundText": "Workflow «{id}» не найден в Temporal. Возможно, он удалён, истёк срок хранения истории или ссылка неверна.",
   "temporal.ext.notFoundTitle": "Workflow не найден",
   "temporal.rd.cancel2Resume": "Следующие шаги не начнутся. Этот запуск нельзя продолжить напрямую, но после отмены можно нажать «Продолжить с шага…» или запустить заново.",
@@ -5024,8 +5018,6 @@ export default {
   "temporal.gh.newIssue": "новая задача",
   "review.status.accepted": "Принято",
   "review.status.dismissed": "Закрыто",
-
-  // v2.25.0: снижение токенов, управление контекстом, телеметрия и BUG-398
   "ctx.longCtxWarn": " · длинный контекст",
   "ctx.compactShort": "Сжать",
   "ctx.compactHint": "Сжать историю или продолжить в свежем контексте с передачей журнала",
@@ -5114,4 +5106,21 @@ export default {
   "browser.frameAlt": "Трансляция окна браузера",
   "browser.typePlaceholder": "Ввод текста в браузер…",
   "browser.sendText": "Отправить",
+  "chatMenu.context": "Управление контекстом",
+  "chatMenu.contextEmpty": "Нет данных о контексте",
+  "chatMenu.mode": "Режим прав",
+  "chatMenu.effort": "Думать",
+  "chatMenu.mcp": "MCP",
+  "ctx.sheetWindow": "Окно контекста",
+  "mcpCtrl.editThreshold": "Порог",
+  "mcpCtrl.editThresholdAria": "Изменить порог предупреждения бюджета токенов MCP",
+  "mcpCtrl.thresholdField": "Порог предупреждения (токены)",
+  "mcpCtrl.thresholdHint": "Критический порог (×2): {danger} · По умолчанию: {def}",
+  "mcpCtrl.thresholdSave": "Сохранить",
+  "mcpCtrl.thresholdReset": "По умолчанию ({def})",
+  "mcpCtrl.thresholdCancel": "Отмена",
+  "mcpCtrl.thresholdInvalid": "Укажите целое число от {min} до {max}.",
+  "mcpCtrl.thresholdSaved": "Порог предупреждения сохранён: {warn} (критический {danger}).",
+  "mcpCtrl.thresholdResetDone": "Порог возвращён к значению по умолчанию ({def}).",
+  "mcpCtrl.thresholdErr": "Не удалось сохранить порог бюджета токенов."
 };

@@ -9,7 +9,11 @@ import { $, createHarness, loadUI } from "./helpers/load.mjs";
 
 let ui, t$;
 before(async () => {
-  ui = await loadUI({ ModelBar: "src/components/chat/ModelBar.jsx", MessageBubble: "src/components/chat/MessageBubble.jsx" });
+  ui = await loadUI({
+    ContextMeter: "src/components/chat/ContextMeter.jsx",
+    ModelBar: "src/components/chat/ModelBar.jsx",
+    MessageBubble: "src/components/chat/MessageBubble.jsx",
+  });
   t$ = createHarness(ui);
 });
 afterEach(() => {
@@ -33,14 +37,16 @@ const answer = (providerID, modelID, tokens, extra = {}) => ({
   parts: [{ type: "text", text: "ответ" }],
 });
 
-function mountBar(model, messages) {
+function mountMeter(model, messages) {
   ui.store.providerCfg.value = CFG;
-  ui.store.sessions.value = [{ id: "ses_c", title: "t", directory: "C:\\Home", time: { created: 1, updated: 1 }, teleharness: { model, agent: null, prompted: true } }];
-  return t$.mount(ui.ModelBar, { sessionId: "ses_c", hasMessages: true, messages }).root;
+  const session = { id: "ses_c", title: "t", directory: "C:\\Home", time: { created: 1, updated: 1 }, teleharness: { model, agent: null, prompted: true } };
+  ui.store.sessions.value = [session];
+  return t$.mount(ui.ContextMeter, { messages, sid: "ses_c", session }).root;
 }
 
-test("обычный чат: «Контекст 42 %», полоска, итог чата в долларах, без предупреждения", () => {
-  const root = mountBar({ providerID: "zai", modelID: "glm-5.3" }, [user, answer("zai", "glm-5.3", { input: 4000, output: 10, cache: { read: 80000, write: 0 } }, { cost: 0.0123 })]);
+test("обычный чат: «Контекст 42 %», полоска, итог чата в долларах, без предупреждения; ModelBar без полоски (FEAT-01.118)", () => {
+  const msgs = [user, answer("zai", "glm-5.3", { input: 4000, output: 10, cache: { read: 80000, write: 0 } }, { cost: 0.0123 })];
+  const root = mountMeter({ providerID: "zai", modelID: "glm-5.3" }, msgs);
   const m = $(root, ".ctx-meter");
   assert.ok(m, "строка контекста есть");
   assert.equal(m.classList.contains("is-warn"), false);
@@ -48,11 +54,14 @@ test("обычный чат: «Контекст 42 %», полоска, итог
   assert.ok($(m, ".ctx-bar .ctx-fill"));
   assert.equal($(m, ".ctx-cost").textContent, "· чат $0,0123");
   assert.match(m.textContent, /84k из 200k токенов/, "подсказка для чтения с экрана");
-  assert.equal($(root, ".model-bar-note"), null, "подсказка «закрепятся» после первого сообщения скрыта");
+  t$.cleanup();
+  const bar = t$.mount(ui.ModelBar, { sessionId: "ses_c", hasMessages: true, messages: msgs }).root;
+  assert.equal($(bar, ".ctx-meter"), null, "FEAT-01.118: под композером полоски контекста нет");
+  assert.equal($(bar, ".model-bar-note"), null, "подсказка «закрепятся» после первого сообщения скрыта");
 });
 
 test("> 80 %: «почти заполнен» и ⚠ текстом; Claude-подписка — без денег", () => {
-  const root = mountBar(
+  const root = mountMeter(
     { providerID: "anthropic", modelID: "claude-sonnet-4-6" },
     [user, answer("anthropic", "claude-sonnet-4-6", { input: 20, output: 300, cache: { read: 300000, write: 2000 }, context: 170000 }, { cost: 0.42 })],
   );
@@ -65,7 +74,7 @@ test("> 80 %: «почти заполнен» и ⚠ текстом; Claude-по
 });
 
 test("окно модели неизвестно: процента и полоски нет, только токены; cost 0 — «цена неизвестна»", () => {
-  const root = mountBar({ providerID: "kosmik", modelID: "mystery" }, [user, answer("kosmik", "mystery", { input: 170000, output: 5 }, { cost: 0 })]);
+  const root = mountMeter({ providerID: "kosmik", modelID: "mystery" }, [user, answer("kosmik", "mystery", { input: 170000, output: 5 }, { cost: 0 })]);
   const m = $(root, ".ctx-meter");
   assert.doesNotMatch(m.textContent, /%/);
   assert.equal($(m, ".ctx-bar"), null);
@@ -75,7 +84,7 @@ test("окно модели неизвестно: процента и полос
 });
 
 test("нет ответа с токенами — строки нет", () => {
-  const root = mountBar({ providerID: "zai", modelID: "glm-5.3" }, [user, answer("zai", "glm-5.3", undefined)]);
+  const root = mountMeter({ providerID: "zai", modelID: "glm-5.3" }, [user, answer("zai", "glm-5.3", undefined)]);
   assert.equal($(root, ".ctx-meter"), null);
 });
 

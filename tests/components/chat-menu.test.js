@@ -103,7 +103,10 @@ test("У1: «⋯» открывает меню из трёх пунктов; Esc
   const { root } = await openChat();
   t$.click(dots(root));
   assert.ok(menu(), "меню открыто");
-  assert.deepEqual($$(menu(), '[role="menuitem"] .chat-menu-label').map((e) => e.textContent), ["Закрепить", "Переименовать", "Продолжить в другом движке", "Git", "Удалить"]); // FEAT-11.18: пункт передачи; FEAT-18.8: «⋯ → Git»
+  assert.deepEqual(
+    $$(menu(), '[role="menuitem"] .chat-menu-label').map((e) => e.textContent),
+    ["Закрепить", "Переименовать", "Управление контекстом", "Режим прав", "Думать", "Продолжить в другом движке", "Git", "Удалить"],
+  ); // FEAT-01.118 + FEAT-11.18 + FEAT-18.8
   assert.ok(item("delete").classList.contains("is-danger"));
   assert.equal(dots(root).getAttribute("aria-expanded"), "true");
   assert.equal(document.activeElement, item("pin"), "фокус на первом пункте");
@@ -293,6 +296,135 @@ test("боковая панель: «Закреплённые» над «Нед�
   const btn = $(pinned, '.drawer-row button.row-menu-btn[aria-haspopup="menu"]');
   assert.ok(btn);
   t$.click(btn);
-  assert.equal(item("pin").textContent.includes("Открепить"), true);
+  assert.deepEqual(
+    $$(menu(), '[role="menuitem"] .chat-menu-label').map((e) => e.textContent),
+    ["Открепить", "Переименовать", "Удалить"],
+    "Drawer row menu stays compact without chat control items",
+  );
   t$.key(document.activeElement, "Escape");
 });
+
+test("FEAT-01.118: под композером только модель и агент; контекст, режим прав, думать и MCP — в меню «⋯» со своими листами", async () => {
+  const CLAUDE_S = {
+    ...SESSION,
+    id: "ses_c118",
+    teleharness: {
+      engine: "claude",
+      model: { providerID: "anthropic", modelID: "claude-opus-5-5" },
+      agent: null,
+      prompted: true,
+      permMode: "full",
+      effort: "high",
+      mcpProfile: "none",
+    },
+  };
+  const MSGS_C = [
+    { info: { id: "u1", role: "user", time: { created: 1000 } }, parts: [{ type: "text", text: "Привет" }] },
+    {
+      info: {
+        id: "a1",
+        role: "assistant",
+        providerID: "anthropic",
+        modelID: "claude-opus-5-5",
+        tokens: { input: 20_000, output: 1_000, cache: { read: 150_000, write: 0 }, context: 170_000 },
+        time: { created: 1001, completed: 1002 },
+      },
+      parts: [{ type: "text", text: "Готово" }],
+    },
+  ];
+  const CFG_C = {
+    models: [{ id: "claude-opus-5-5", providerID: "anthropic", label: "Claude Opus 5.5 (anthropic)", contextLimit: 1_000_000 }],
+  };
+  const RAW_PROVIDERS = {
+    connected: ["anthropic"],
+    all: [{
+      id: "anthropic",
+      name: "Anthropic",
+      models: {
+        "claude-opus-5-5": { id: "claude-opus-5-5", name: "Claude Opus 5.5", limit: { context: 1_000_000 } },
+      },
+    }],
+  };
+  installFetch([
+    { method: "GET", path: "/teleharness/api/session", reply: () => [CLAUDE_S] },
+    { method: "GET", path: "/teleharness/api/provider", reply: () => RAW_PROVIDERS },
+    { method: "GET", path: "/teleharness/api/session/ses_c118/message", reply: () => MSGS_C },
+    {
+      method: "GET",
+      path: "/teleharness/api/costs/chat/ses_c118",
+      reply: () => ({
+        turns: 1,
+        totalMicro: 120_000,
+        priced: 1,
+        billing: "subscription",
+        byModel: [],
+        subagents: { count: 0, micro: 0, noData: 0 },
+        service: { count: 0, micro: 0, noData: 0 },
+        noData: { count: 0, byReason: {}, last: null },
+        tokens: { in: 20_000, out: 1_000, cacheRead: 150_000, w5m: 0, w1h: 0 },
+      }),
+    },
+    { method: "GET", path: "/teleharness/api/mcp/profiles", reply: () => ({ profiles: [{ id: "minimal", name: "Минимальный", enabledServers: [] }] }) },
+  ]);
+  ui.store.me.value = { id: "admin", role: "admin" };
+  ui.store.providerCfg.value = CFG_C;
+  ui.store.sessions.value = [CLAUDE_S];
+
+  const { root } = t$.mount(ui.ChatView, { id: "ses_c118" });
+  await t$.waitFor(() => $$(root, ".msg").length >= 2);
+
+  // Под композером только 2 пилюли (модель + агент), без контекста/режима/усилия/MCP/сжать
+  assert.equal($$(root, ".model-bar .model-pill").length, 2);
+  assert.equal($(root, ".model-bar .perm-pill"), null);
+  assert.equal($(root, ".model-bar .tune-pill"), null);
+  assert.equal($(root, ".model-bar .ctx-meter"), null);
+  assert.equal($(root, ".model-bar .ctx-compact-btn"), null);
+
+  // В «⋯» у admin есть все 4 контрола с живыми подписями
+  t$.click(dots(root));
+  assert.ok(item("context"), "есть пункт «Управление контекстом»");
+  assert.match(item("context").textContent, /17\s%/);
+  assert.match(item("mode").textContent, /Без вопросов/);
+  assert.match(item("effort").textContent, /Высокая/);
+  assert.match(item("mcp").textContent, /Без MCP/);
+
+  // 1) Управление контекстом → лист с карточкой контекста и кнопками сжатия
+  t$.click(item("context"));
+  await t$.waitFor(() => document.querySelector(".sheet.chat-cost-sheet .cost-actions button"));
+  assert.match(document.querySelector(".sheet.chat-cost-sheet").textContent, /Управление контекстом/);
+  assert.match(document.querySelector(".sheet.chat-cost-sheet").textContent, /17\s%/);
+  assert.match(document.querySelector(".sheet.chat-cost-sheet").textContent, /Сжать контекст/);
+  t$.key(document, "Escape");
+  await t$.waitFor(() => !document.querySelector(".sheet"));
+
+  // 2) Режим прав → лист выбора режима
+  t$.click(dots(root));
+  t$.click(item("mode"));
+  await t$.waitFor(() => document.querySelector('.sheet[aria-label="Режим прав"]'));
+  t$.key(document, "Escape");
+  await t$.waitFor(() => !document.querySelector(".sheet"));
+
+  // 3) Думать → лист выбора усилия
+  t$.click(dots(root));
+  t$.click(item("effort"));
+  await t$.waitFor(() => document.querySelector('.sheet[aria-label="Глубина размышлений"]'));
+  t$.key(document, "Escape");
+  await t$.waitFor(() => !document.querySelector(".sheet"));
+
+  // 4) MCP → лист профилей MCP
+  t$.click(dots(root));
+  t$.click(item("mcp"));
+  await t$.waitFor(() => document.querySelector('.sheet[aria-label="Профиль MCP"]'));
+  t$.key(document, "Escape");
+  await t$.waitFor(() => !document.querySelector(".sheet"));
+
+  // Тенант не видит пункт MCP в меню «⋯»
+  ui.store.me.value = { id: "u_t", role: "user" };
+  await t$.flush();
+  t$.click(dots(root));
+  assert.ok(item("context"));
+  assert.ok(item("mode"));
+  assert.ok(item("effort"));
+  assert.equal(item("mcp"), null, "тенант не видит admin-only MCP в меню «⋯»");
+});
+

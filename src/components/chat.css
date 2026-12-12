@@ -1503,6 +1503,7 @@ button.attach.is-link::after {
   font-size: 16px;
   line-height: 22px;
   padding: 11px 4px;
+  min-height: 44px;
   max-height: 154px; /* 6 lines + vertical padding, keep in sync with MAX_H */
   color: var(--text);
   scrollbar-width: thin;
@@ -2290,8 +2291,9 @@ button.attach.is-link::after {
   /* BUG-102: высоту пилюль здесь не опускаем (было 28 px) — тап-цель
      40 px видимой высоты + хит-зона 44 (claude-look.css .model-pill::after). */
   .chat-bottom .composer-ta {
-    max-height: 88px; /* 3 lines + padding on short screens */
-    padding: 8px 4px;
+    max-height: 88px; /* 3 lines (66) + vertical padding (22) on short screens */
+    min-height: 44px;
+    padding: 11px 4px;
   }
   .chat-bottom .stall-bar {
     padding-top: 6px;

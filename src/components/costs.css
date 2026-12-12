@@ -110,3 +110,11 @@
   .cost-tile { padding: 12px; }
   .cost-big { font-size: 24px; }
 }
+/* Context window summary card inside Context Management sheet */
+.chat-ctx-card { display: flex; flex-direction: column; gap: 6px; }
+.chat-ctx-card.is-warn { border-color: color-mix(in srgb, var(--warning) 60%, var(--border)); }
+.chat-ctx-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; }
+.chat-ctx-head h3 { margin: 0; }
+.chat-ctx-status { font-size: 13px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.chat-ctx-status.is-warn { color: var(--warning); }
+.chat-ctx-bar { height: 6px; border-radius: 3px; margin-top: 0; }

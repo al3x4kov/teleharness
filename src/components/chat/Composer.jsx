@@ -186,9 +186,18 @@ export default function Composer({ status = "idle", onSend, onStop, onStopHidden
   useEffect(() => {
     const ta = taRef.current;
     if (!ta) return;
+    // In iOS Safari / WebKit an empty <textarea rows="1"> can report scrollHeight=0 or 22
+    // (without vertical padding), collapsing content-box with box-sizing:border-box and clipping placeholder.
+    const val = partial ? (text ? `${text} ${partial}` : partial) : text;
+    if (!val) {
+      ta.style.height = "";
+      return;
+    }
     ta.style.height = "auto";
-    ta.style.height = Math.min(ta.scrollHeight, MAX_H) + "px";
-  }, [text]);
+    const minH = parseFloat(getComputedStyle(ta).minHeight) || 0;
+    const sh = ta.scrollHeight;
+    ta.style.height = sh > 0 ? Math.min(Math.max(sh, minH), MAX_H) + "px" : "";
+  }, [text, partial]);
 
   // The clear after a submit must not wipe a draft the store re-parks when
   // that send fails (sendParts saves it) — submit() clears it itself.

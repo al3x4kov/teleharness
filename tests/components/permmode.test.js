@@ -9,7 +9,12 @@ import { fetchCalls, installFetch } from "./helpers/dom.mjs";
 
 let ui, t$;
 before(async () => {
-  ui = await loadUI({ ModelBar: "src/components/chat/ModelBar.jsx", HomeView: "src/components/views/HomeView.jsx" });
+  ui = await loadUI({
+    ModelBar: "src/components/chat/ModelBar.jsx",
+    ChatModeSheet: "src/components/chat/ChatControlSheets.jsx#ChatModeSheet",
+    chatControlSummary: "src/components/chat/ChatControlSheets.jsx#chatControlSummary",
+    HomeView: "src/components/views/HomeView.jsx",
+  });
   t$ = createHarness(ui);
 });
 afterEach(() => {
@@ -31,18 +36,20 @@ function seed(teleharness, role = "admin") {
   ui.store.providerCfg.value = CFG;
   ui.store.sessions.value = [{ id: "ses_m", title: "", directory: "C:\\Home", time: { created: 1, updated: 1 }, teleharness }];
 }
-const permPill = (root) => $(root, ".model-bar .perm-pill");
+const modeSummary = (admin = true) => ui.chatControlSummary(ui.store.sessions.value[0], { cfg: CFG, admin });
 const sheetRows = () => [...document.querySelectorAll(".sheet button.picker-row")];
 const titles = () => sheetRows().map((r) => r.querySelector(".picker-row-title").textContent);
 
-test("admin, Claude-чат без выбора: пилюля «Без вопросов» (умолчание), три режима; выбор «Спрашивать» → PATCH {permMode}", async () => {
+test("admin, Claude-чат без выбора: в меню «⋯» «Без вопросов» (умолчание), три режима; выбор «Спрашивать» → PATCH {permMode}; в ModelBar пилюли нет", async () => {
   installFetch([{ method: "PATCH", path: /\/binding$/, reply: (c) => ({ teleharness: { engine: "claude", model: OPUS, agent: null, prompted: true, permMode: c.body.permMode } }) }]);
   seed({ model: OPUS, agent: null, prompted: true });
   const { root } = t$.mount(ui.ModelBar, { sessionId: "ses_m", hasMessages: true });
   assert.equal($$(root, ".model-pill").length, 2, "пилюли модели и агента не тронуты");
-  assert.equal(permPill(root).textContent.trim(), "Без вопросов");
-  assert.equal(permPill(root).getAttribute("aria-label"), "Режим прав: Без вопросов. Сменить");
-  t$.click(permPill(root));
+  assert.equal($(root, ".perm-pill"), null, "FEAT-01.118: пилюли режима прав под композером нет");
+  assert.equal(modeSummary(true).modeNote, "Без вопросов");
+  t$.cleanup();
+
+  t$.mount(ui.ChatModeSheet, { sessionId: "ses_m", onClose: () => {} });
   await t$.flush();
   assert.equal(document.querySelector(".sheet").getAttribute("aria-label"), "Режим прав");
   assert.deepEqual(titles(), ["Спрашивать", "Правки без вопросов", "Без вопросов"]);
@@ -51,15 +58,13 @@ test("admin, Claude-чат без выбора: пилюля «Без вопро
   t$.click(sheetRows()[0]);
   await t$.waitFor(() => fetchCalls.some((c) => c.method === "PATCH"));
   assert.deepEqual(fetchCalls.find((c) => c.method === "PATCH").body, { permMode: "ask" });
-  await t$.waitFor(() => permPill(root).textContent.trim() === "Спрашивать");
-  assert.ok(permPill(root).classList.contains("is-ask"));
+  await t$.waitFor(() => modeSummary(true).modeNote === "Спрашивать");
 });
 
 test("тенант: умолчание «Правки», пункта «Без вопросов» нет", async () => {
   seed({ model: OPUS, agent: null, prompted: true }, "user");
-  const { root } = t$.mount(ui.ModelBar, { sessionId: "ses_m", hasMessages: true });
-  assert.equal(permPill(root).textContent.trim(), "Правки");
-  t$.click(permPill(root));
+  assert.equal(modeSummary(false).modeNote, "Правки");
+  t$.mount(ui.ChatModeSheet, { sessionId: "ses_m", onClose: () => {} });
   await t$.flush();
   assert.deepEqual(titles(), ["Спрашивать", "Правки без вопросов"]);
   assert.match(document.querySelector(".sheet .picker-foot").textContent, /только администратору/);
@@ -67,13 +72,10 @@ test("тенант: умолчание «Правки», пункта «Без �
 
 test("тенант: сохранённый «full» не показывается шире роли; opencode-чат тенанта — режима прав нет, «Сначала план» серый с причиной (FEAT-20.1 N-22)", async () => {
   seed({ model: OPUS, agent: null, prompted: true, permMode: "full" }, "user");
-  let m = t$.mount(ui.ModelBar, { sessionId: "ses_m", hasMessages: true });
-  assert.equal(permPill(m.root).textContent.trim(), "Правки");
-  t$.cleanup();
+  assert.equal(modeSummary(false).modeNote, "Правки");
   seed({ model: GLM, agent: "ask", prompted: true }, "user");
-  m = t$.mount(ui.ModelBar, { sessionId: "ses_m", hasMessages: true });
-  assert.equal(permPill(m.root).textContent.trim(), "План", "режима прав нет — пилюля ведёт только к «Сначала план»");
-  t$.click(permPill(m.root));
+  assert.equal(modeSummary(false).modeNote, "План", "режима прав нет — пункт ведёт только к «Сначала план»");
+  t$.mount(ui.ChatModeSheet, { sessionId: "ses_m", onClose: () => {} });
   await t$.flush();
   assert.equal(sheetRows().length, 0, "режимов прав opencode тенанту нет");
   const box = document.querySelector(".sheet .pl-toggle input");
@@ -84,8 +86,7 @@ test("тенант: сохранённый «full» не показываетс�
 test("во время хода режим не меняется: пункты выключены, подсказка", async () => {
   seed({ model: OPUS, agent: null, prompted: true, permMode: "ask" });
   ui.store.busyMap.value = { ses_m: { type: "busy" } };
-  const { root } = t$.mount(ui.ModelBar, { sessionId: "ses_m", hasMessages: true });
-  t$.click(permPill(root));
+  t$.mount(ui.ChatModeSheet, { sessionId: "ses_m", onClose: () => {} });
   await t$.flush();
   assert.ok(sheetRows().every((r) => r.disabled));
   assert.match(document.querySelector(".sheet").textContent, /Идёт ответ/);
@@ -94,13 +95,12 @@ test("во время хода режим не меняется: пункты в
 test("отказ сервера (403) — откат режима и понятный текст", async () => {
   installFetch([{ method: "PATCH", path: /\/binding$/, reply: () => ({ status: 403, body: { error: "permission mode not allowed" } }) }]);
   seed({ model: OPUS, agent: null, prompted: true, permMode: "ask" });
-  const { root } = t$.mount(ui.ModelBar, { sessionId: "ses_m", hasMessages: true });
-  t$.click(permPill(root));
+  t$.mount(ui.ChatModeSheet, { sessionId: "ses_m", onClose: () => {} });
   await t$.flush();
   t$.click(sheetRows()[1]);
   await t$.waitFor(() => ui.store.notice.value);
   assert.match(String(ui.store.notice.value?.text ?? ui.store.notice.value), /только администратору/);
-  await t$.waitFor(() => permPill(root).textContent.trim() === "Спрашивать");
+  await t$.waitFor(() => modeSummary(true).modeNote === "Спрашивать");
 });
 
 const NOW = Date.now();

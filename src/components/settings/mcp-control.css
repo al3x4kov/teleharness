@@ -135,6 +135,13 @@
   font-size: 13.5px;
 }
 
+.mcpc-budget-val-wrap {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .mcpc-budget-val {
   font-family: var(--font-mono);
   font-weight: 600;
@@ -143,6 +150,37 @@
 .mcpc-budget-val.is-ok { color: var(--success); }
 .mcpc-budget-val.is-warn { color: var(--warning); }
 .mcpc-budget-val.is-danger { color: var(--error); }
+
+.mcpc-budget-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
+  background: var(--bg);
+}
+
+.mcpc-budget-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.mcpc-budget-input {
+  max-width: 180px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mcpc-budget-hint {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.mcpc-budget .mcpc-btn.is-sm {
+  min-height: 44px;
+}
 
 .mcpc-bar {
   height: 8px;

@@ -12,6 +12,7 @@ import { patchOpencode, readOpencode } from "../lib/mcp-adapters/opencode.js";
 import {
   applySync,
   deleteProfile,
+  getTokenBudgetSettings,
   inspectAll,
   listBackups,
   planSync,
@@ -20,6 +21,7 @@ import {
   restoreBackup,
   sanitizePlanForClient,
   saveProfile,
+  saveTokenBudgetSettings,
   validateProbeUrl,
 } from "../lib/mcp-control.js";
 
@@ -416,3 +418,59 @@ test("resolveAdapterPaths: пустая строка claudeMcpConfig откат�
     if (prev !== undefined) process.env.TELEHARNESS_MCP_ACP_FILE = prev;
   }
 });
+
+test("FEAT-21.20: управляемый порог бюджета токенов MCP (дефолт 15k/30k, сохранение 0600, пересчёт inspectAll и planSync, сброс, валидация)", (t) => {
+  const env = mkEnv(t);
+  fs.writeFileSync(env.claudeFile, JSON.stringify({
+    mcpServers: {
+      playwright: { command: "npx", args: ["@playwright/mcp"] }, // ~4400 tok
+      github: { command: "npx", args: ["-y", "@modelcontextprotocol/server-github"] }, // ~3200 tok (total 7600)
+    },
+  }));
+  const def = getTokenBudgetSettings(env);
+  assert.equal(def.warnThreshold, 15000);
+  assert.equal(def.dangerThreshold, 30000);
+  assert.equal(def.isDefault, true);
+  assert.equal(inspectAll(env).tokenBudget.level, "ok");
+
+  // Невалидные значения отклоняются с 422
+  for (const bad of [0, 999, 500001, 15000.5, "15000", NaN, -100]) {
+    const r = saveTokenBudgetSettings(env, { warnThreshold: bad });
+    assert.equal(r.ok, false);
+    assert.equal(r.status, 422);
+  }
+
+  // Сохранение порога 3000 → dangerThreshold = 6000 → 7600 токенов = danger
+  const saved = saveTokenBudgetSettings(env, { warnThreshold: 3000 });
+  assert.equal(saved.ok, true);
+  assert.equal(saved.budgetSettings.warnThreshold, 3000);
+  assert.equal(saved.budgetSettings.dangerThreshold, 6000);
+  assert.equal(saved.budgetSettings.isDefault, false);
+  assert.equal(saved.tokenBudget.level, "danger");
+
+  const stFile = path.join(env.dataDir, "mcp-control-settings.json");
+  assert.ok(fs.existsSync(stFile));
+  assert.equal(fs.statSync(stFile).mode & 0o777, 0o600);
+
+  // planSync использует сохранённый порог в warnings (без зашитого "> 30k")
+  const plan = planSync(env, { mode: "align", serverName: "playwright", sourceCli: "claude", targetClis: ["opencode"], createMissing: true });
+  assert.equal(plan.ok, true);
+  assert.equal(plan.budgetAfter.warnThreshold, 3000);
+  assert.equal(plan.budgetAfter.dangerThreshold, 6000);
+  assert.ok(plan.warnings.some((w) => w.includes("> 6k")), `warnings должны содержать > 6k: ${JSON.stringify(plan.warnings)}`);
+
+  // Порог 6000 → danger 12000 → 7600 = warn, warning содержит > 6k
+  const warnSave = saveTokenBudgetSettings(env, { warnThreshold: 6000 });
+  assert.equal(warnSave.tokenBudget.level, "warn");
+  const planWarn = planSync(env, { mode: "align", serverName: "playwright", sourceCli: "claude", targetClis: ["opencode"], createMissing: true });
+  assert.ok(planWarn.warnings.some((w) => w.includes("> 6k")));
+
+  // Сброс к значению по умолчанию
+  const reset = saveTokenBudgetSettings(env, { warnThreshold: null });
+  assert.equal(reset.ok, true);
+  assert.equal(reset.budgetSettings.warnThreshold, 15000);
+  assert.equal(reset.budgetSettings.dangerThreshold, 30000);
+  assert.equal(reset.budgetSettings.isDefault, true);
+  assert.equal(reset.tokenBudget.level, "ok");
+});
+
