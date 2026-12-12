@@ -527,6 +527,8 @@
   border-radius: 5px;
   background: var(--surface);
   border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .doc-prose kbd {
@@ -542,6 +544,7 @@
 
 /* Code blocks */
 .code-block {
+  max-width: 100%;
   border-radius: 12px;
   overflow: hidden;
   background: var(--ui-bg);
@@ -599,6 +602,8 @@
   padding: 0;
   color: inherit;
   font-size: inherit;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 /* Tables */
