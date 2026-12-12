@@ -19,6 +19,7 @@
 [![Платформы](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-0ea5e9?style=flat-square)](#поддержка-платформ)
 
 [Сайт](https://al3x4kov.github.io/teleharness/ru/) •
+[Руководство](https://al3x4kov.github.io/teleharness/ru/docs/) •
 [Живое демо](https://al3x4kov.github.io/teleharness/demo/?lang=ru) •
 [Попробовать за 10 с](#попробовать-за-10-секунд) •
 [Сравнение](#сравнение-с-альтернативами) •
@@ -92,7 +93,7 @@ Teleharness запускает **настоящие локальные CLI** (с
 - **Shared Portal Security и Skill/MCP Firewall:** fail-closed песочница команд (Linux Docker / macOS Seatbelt), egress-прокси с заявками на домены, Memory Guard для защищённых файлов, самопроверка песочницы 11/11, гейт Codex, аудит-журнал, а также **Skill & MCP Security Firewall** (сканер по 16 правилам на BiDi/zero-width/prompt-injection/curl-pipe/кражу секретов/опасный MCP, SHA-256 lockfile против rug-pull дрейфа, fail-closed гейт MCP sync и **Taint-режим** с обязательным подтверждением для внешних GitHub-триггеров).
 - **Пайпы на Temporal, гейт верификации, агент-доводчик и фоновые агенты GitHub (опционально):** цепочки из Claude, Codex, Gemini (ACP), opencode, allowlist-команд, кросс-семейственных шагов **Верификация** (`block` / `approve` с циклом доработки / `report`) и ручных подтверждений, которые переживают рестарт, продолжаются с любого шага и запускаются по GitHub Issues или упавшему CI. Опциональный durable **агент-доводчик** (`TeleharnessPipelineSupervisorV1`) сопровождает запуск без расхода квоты моделей, пока всё идёт штатно; при `FAILED`/`TIMED_OUT` он сам открывает живую чат-сессию диагностики и починки и перезапускает пайп с упавшего шага (1–5 попыток, защита от рекурсии, кнопка остановки в 1 клик) либо эскалирует сводку в Доску внимания, Telegram и Web Push. ([Подробнее](docs/temporal.md))
 
-Все экраны, анимации и полная таблица возможностей: **[Визуальный тур (`docs/tour.ru.md`)](docs/tour.ru.md)**.
+Пошаговый справочник по всем функциям: **[Руководство пользователя](https://al3x4kov.github.io/teleharness/ru/docs/)** ([в репо `docs/guide/ru/`](docs/guide/ru/getting-started.md), [`llms.txt`](https://al3x4kov.github.io/teleharness/ru/llms.txt)) · Все экраны и таблица возможностей: **[Визуальный тур (`docs/tour.ru.md`)](docs/tour.ru.md)**.
 
 ---
 

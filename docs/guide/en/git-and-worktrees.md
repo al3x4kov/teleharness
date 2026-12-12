@@ -1,0 +1,29 @@
+---
+title: Work with Git branches and isolated Worktrees
+nav: Git & Worktrees
+summary: Inspect diffs, switch or create branches, commit and push from the browser, and isolate parallel agent chats in separate Git worktrees.
+where: ["{{ui:chatMenu.git}} | #/git", "{{ui:worktree.view.title}} | #/worktrees", "{{ui:common.settings > settings.section.git}} | #/settings/git"]
+keywords: [git, branches, commit, push, fetch, worktrees, parallel, conflict, dry-run, merge]
+related: [workspaces, diff-review-and-verify, conversations]
+---
+
+Teleharness provides a dedicated Git view for every project and chat, plus first-class **Git Worktrees** so multiple agents can edit the same repository simultaneously without overwriting each other's files.
+
+## Multi-branch Git view
+
+Open {{ui:chatMenu.git}} from a chat header {{ui:"⋯"}} menu (`#/git/:id`) or from {{ui:common.projects}} (`#/git?directory=...`):
+
+- View working-tree status, staged and unstaged diffs, and recent commit log.
+- Run `fetch`, switch branches, or create a new branch without leaving the browser.
+- Stage files, commit with a message, and push (with clear warnings if `origin` has new commits).
+- Configure personal Git defaults in {{ui:common.settings > settings.section.git}} (`#/settings/git`).
+
+## Isolate parallel chats with Git Worktrees
+
+When you want two or more agents to work on separate features in the same repository at the same time:
+
+1. When starting a new chat (or from {{ui:worktree.view.title}} at `#/worktrees`), enable **{{ui:worktree.chip.label}}**.
+2. Teleharness creates a dedicated branch and sibling folder for that chat.
+3. On {{ui:worktree.view.title}} (`#/worktrees`), monitor every active worktree, spot **file-overlap warnings** when two branches touch the same file, run a **dry-run conflict check** before merging, merge or delete finished worktrees, or click **Continue in this worktree** to open a new chat inside an existing checkout.
+
+![Git Worktrees screen showing parallel isolated branches and overlap checks](screenshot:desktop-light-worktrees)

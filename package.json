@@ -18,6 +18,8 @@
     "test:server": "node tests/run-tests.mjs server",
     "test:components": "node --test --test-timeout=60000 \"tests/components/*.test.js\"",
     "test:batched": "node tests/run-tests.mjs all --batch=4",
+    "docs:check": "node scripts/build-guide.mjs --check",
+    "docs:stamp": "node scripts/build-guide.mjs --stamp",
     "graph:fresh": "node scripts/graph-fresh.mjs",
     "prepublishOnly": "npm run build"
   },

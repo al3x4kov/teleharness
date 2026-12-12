@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "site/**"
+      - "docs/guide/**"
+      - "scripts/build-guide.mjs"
       - "scripts/build-pages.mjs"
       - "scripts/fetch-scorecard-badge.mjs"
       - "fixtures-demo/**"
@@ -45,9 +47,10 @@ jobs:
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - name: Install build dependencies
         run: npm ci --omit=optional
-      - name: Build frontend and static Pages bundle (landing + live demo)
+      - name: Build frontend and static Pages bundle (landing + live demo + user guide)
         run: |
           npm run build
+          node scripts/build-guide.mjs --check
           node scripts/build-pages.mjs --out _site
           node scripts/fetch-scorecard-badge.mjs --out _site/badges/scorecard.json
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
@@ -72,6 +75,6 @@ jobs:
         env:
           INDEXNOW_KEY: "0c93fdc9422ac2193f9079e8ba1379a9"
         run: |
-          BODY="{\"host\":\"al3x4kov.github.io\",\"key\":\"${INDEXNOW_KEY}\",\"keyLocation\":\"https://al3x4kov.github.io/teleharness/${INDEXNOW_KEY}.txt\",\"urlList\":[\"https://al3x4kov.github.io/teleharness/\",\"https://al3x4kov.github.io/teleharness/ru/\",\"https://al3x4kov.github.io/teleharness/demo/\"]}"
+          BODY="{\"host\":\"al3x4kov.github.io\",\"key\":\"${INDEXNOW_KEY}\",\"keyLocation\":\"https://al3x4kov.github.io/teleharness/${INDEXNOW_KEY}.txt\",\"urlList\":[\"https://al3x4kov.github.io/teleharness/\",\"https://al3x4kov.github.io/teleharness/ru/\",\"https://al3x4kov.github.io/teleharness/demo/\",\"https://al3x4kov.github.io/teleharness/docs/\",\"https://al3x4kov.github.io/teleharness/ru/docs/\"]}"
           curl -fsS -X POST "https://api.indexnow.org/indexnow" -H "Content-Type: application/json; charset=utf-8" -d "$BODY" || true
           curl -fsS -X POST "https://yandex.com/indexnow" -H "Content-Type: application/json; charset=utf-8" -d "$BODY" || true

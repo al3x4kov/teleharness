@@ -1,0 +1,106 @@
+{
+  "sections": [
+    {
+      "id": "start",
+      "title": {
+        "en": "Getting started",
+        "ru": "Начало работы"
+      },
+      "summary": {
+        "en": "Go from zero to your first chat, install locally or with Docker, learn the layout, and connect your phone.",
+        "ru": "От первого запуска до первого чата: локальная установка и Docker, обзор интерфейса и подключение телефона."
+      },
+      "pages": [
+        "getting-started",
+        "installation",
+        "interface-tour",
+        "mobile-and-pwa"
+      ]
+    },
+    {
+      "id": "chat",
+      "title": {
+        "en": "Chat & CLI engines",
+        "ru": "Чат и движки CLI"
+      },
+      "summary": {
+        "en": "Run Claude Code, Codex, Gemini/Copilot ACP, and OpenCode side by side with Plan-First, Auto-Relay, voice, and Obsidian memory.",
+        "ru": "Работайте с Claude Code, Codex, Gemini/Copilot ACP и OpenCode в одном окне: сначала план, Auto-Relay, голос и память Obsidian."
+      },
+      "pages": [
+        "engines-and-models",
+        "conversations",
+        "plan-first-and-permissions",
+        "cross-cli-relay",
+        "voice-and-memory"
+      ]
+    },
+    {
+      "id": "code",
+      "title": {
+        "en": "Workspaces, Git & review",
+        "ru": "Проекты, Git и ревью"
+      },
+      "summary": {
+        "en": "Manage multiple repositories, triage waiting sessions on the Attention Board, review diffs with adversarial verification, and isolate work in git worktrees.",
+        "ru": "Мульти-репозиторные проекты, Доска внимания, построчное ревью с кросс-модельной верификацией, git worktrees и OpenSpec."
+      },
+      "pages": [
+        "workspaces",
+        "attention-board",
+        "diff-review-and-verify",
+        "git-and-worktrees",
+        "openspec-workbench"
+      ]
+    },
+    {
+      "id": "tools",
+      "title": {
+        "en": "Tools, MCP & browser",
+        "ru": "Инструменты, MCP и браузер"
+      },
+      "summary": {
+        "en": "Control MCP servers and token budgets across all CLIs, inspect skills and live turn plans, stream a stealth browser, and open a web terminal.",
+        "ru": "Единое управление MCP и бюджетом токенов для всех CLI, панель навыков и плана, живой стрим браузера и веб-терминал."
+      },
+      "pages": [
+        "mcp-control-plane",
+        "skills-and-right-panel",
+        "stealth-browser",
+        "web-terminal"
+      ]
+    },
+    {
+      "id": "automation",
+      "title": {
+        "en": "Automation & pipelines",
+        "ru": "Автоматизация и пайплайны"
+      },
+      "summary": {
+        "en": "Chain agents into durable Temporal pipelines, auto-heal failures with Supervisor, react to GitHub issues and CI, and approve actions from Telegram.",
+        "ru": "Долгоживущие пайплайны Temporal, самовосстановление через Supervisor, фоновые агенты GitHub и подтверждения в Telegram."
+      },
+      "pages": [
+        "temporal-pipelines",
+        "supervisor-and-github-agents",
+        "telegram-and-notifications"
+      ]
+    },
+    {
+      "id": "admin",
+      "title": {
+        "en": "Security, costs & operations",
+        "ru": "Безопасность, расходы и администрирование"
+      },
+      "summary": {
+        "en": "Scan skills and MCP tools with the 16-rule Firewall, isolate non-admin users, track subscription usage and costs, and inspect host systemd units.",
+        "ru": "16-правильный Firewall навыков и MCP, песочница для пользователей, учёт подписок и расходов, мониторинг systemd."
+      },
+      "pages": [
+        "security-and-firewall",
+        "costs-and-subscriptions",
+        "users-and-systemd"
+      ]
+    }
+  ]
+}

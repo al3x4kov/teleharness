@@ -6,6 +6,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statS
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { buildGuide } from "./build-guide.mjs";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
@@ -135,8 +136,22 @@ async function main() {
     plugins: [fixturesPlugin],
   });
 
+  const guideSummary = buildGuide({
+    rootDir: ROOT,
+    outDir,
+    version: pkg.version || "2.27.0",
+  });
+  for (const file of guideSummary.screenshotsUsed) {
+    const enDest = path.join(outDir, "assets", file);
+    const ruDest = path.join(outDir, "assets", "ru", file);
+    if (!existsSync(enDest)) cpSync(path.join(ROOT, "docs", "screenshots", file), enDest);
+    if (!existsSync(ruDest)) cpSync(path.join(ROOT, "docs", "screenshots", "ru", file), ruDest);
+  }
+
   const shimKb = (statSync(shimOut).size / 1024).toFixed(1);
-  console.log(`Built GitHub Pages site → ${outDir} (demo-shim.js: ${shimKb} KB, fixtures: ${Object.keys(fixtures).length} files)`);
+  console.log(
+    `Built GitHub Pages site → ${outDir} (demo-shim.js: ${shimKb} KB, fixtures: ${Object.keys(fixtures).length} files, guide: ${guideSummary.pageCount} pages × 2 langs)`
+  );
 }
 
 main().catch((err) => {

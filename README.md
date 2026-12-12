@@ -19,6 +19,7 @@
 [![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-0ea5e9?style=flat-square)](#platform-support)
 
 [Website](https://al3x4kov.github.io/teleharness/) •
+[User Guide](https://al3x4kov.github.io/teleharness/docs/) •
 [Live Demo](https://al3x4kov.github.io/teleharness/demo/?lang=en) •
 [Try in 10s](#try-it-in-10-seconds) •
 [Comparison](#how-teleharness-compares) •
@@ -92,7 +93,7 @@ Teleharness launches the **real local CLIs** installed on your machine (keeping 
 - **Shared Portal Security & Skill/MCP Firewall:** fail-closed tenant OS sandbox (Linux Docker / macOS Seatbelt), host egress proxy with domain approval workflow, Memory Guard for protected instruction files, 11-probe sandbox selftest, Codex gate, redacted audit journal, plus **Skill & MCP Security Firewall** (16-rule static scanner for BiDi/zero-width/prompt-injection/curl-pipe/secret-harvest/unsafe-MCP, SHA-256 lockfile rug-pull detection, fail-closed MCP sync gate, and external GitHub trigger **Taint Mode** approval gates).
 - **Temporal pipelines, Adversarial Verify Gate, Self-Healing Supervisor & GitHub background agents (optional):** chain Claude, Codex, Gemini (ACP), opencode, allowlisted shell commands, cross-family **Verify** gates (`block` / `approve` + rework loop / `report`), and human approval gates into durable workflows that survive restarts, resume from any step, and trigger from GitHub issues or failed CI. An optional detached **Pipeline Supervisor Agent** (`TeleharnessPipelineSupervisorV1`) watches each run with zero LLM quota usage while healthy; on `FAILED`/`TIMED_OUT` it opens a scoped healing agent chat, diagnoses and fixes the root cause, and automatically resumes from the failed step (1–5 attempts, recursion-guarded, one-click Stop) or escalates to the Attention Board, Telegram, and Web Push. ([Details](docs/temporal.md))
 
-Full screen-by-screen walkthrough and feature table: **[Visual Tour (`docs/tour.md`)](docs/tour.md)**.
+Task-by-task manual: **[User Guide](https://al3x4kov.github.io/teleharness/docs/)** ([in-repo `docs/guide/en/`](docs/guide/en/getting-started.md), [`llms.txt`](https://al3x4kov.github.io/teleharness/llms.txt)) · Full screen-by-screen walkthrough: **[Visual Tour (`docs/tour.md`)](docs/tour.md)**.
 
 ---
 
