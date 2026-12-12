@@ -749,8 +749,8 @@ function renderShell({
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(fullTitle)}</title>
   <meta name="description" content="${escapeHtml(description)}">
-  <meta name="theme-color" content="#ebe5e3" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#161413" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f7f7f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)">
   <link rel="canonical" href="${SITE_ORIGIN}${canonicalPath}">
   <link rel="alternate" hreflang="en" href="${SITE_ORIGIN}${altEnPath}">
   <link rel="alternate" hreflang="ru" href="${SITE_ORIGIN}${altRuPath}">
@@ -763,9 +763,7 @@ function renderShell({
   <meta property="og:description" content="${escapeHtml(description)}">
   <meta property="og:url" content="${SITE_ORIGIN}${canonicalPath}">
   <meta property="og:image" content="${SITE_ORIGIN}/assets/${lang === "ru" ? "ru/" : ""}social-preview.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400;1,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="${rootPrefix}fonts.css">
   <link rel="stylesheet" href="${rootPrefix}site.css">
   <link rel="stylesheet" href="${rootPrefix}docs.css">
   <script>

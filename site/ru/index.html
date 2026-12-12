@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="google-site-verification" content="l3WPHfrvuyT_YZiqairKB2M7sJEGxPHQZstT0MyvoI8">
-  <title>Teleharness: self-hosted веб-пульт для Claude Code, Codex, Gemini и OpenCode</title>
-  <meta name="description" content="Teleharness (al3x4kov/teleharness) это открытый self-hosted веб-интерфейс и мобильная PWA для Claude Code, OpenAI Codex, Gemini ACP и OpenCode на текущих подписках. Включает 16-правильный файрвол скиллов и MCP, мульти-репо рабочие пространства, радар Dev-сервисов, пайпы Temporal, Web PTY и интерфейс на 11 языках с RTL.">
-  <meta name="keywords" content="teleharness, claude code веб интерфейс, codex web ui, opencode web ui, self-hosted агент, панель mcp, файрвол скиллов, openspec, веб терминал pty, telegram мост, git worktrees, ревью диффов, temporal пайпы, мобильная pwa">
-  <meta name="theme-color" content="#ebe5e3" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#161413" media="(prefers-color-scheme: dark)">
+  <title>Teleharness: Self-hosted веб-пульт для Claude Code, Codex, ACP и OpenCode</title>
+  <meta name="description" content="Teleharness (al3x4kov/teleharness): открытый self-hosted веб-интерфейс и мобильная PWA для Claude Code, OpenAI Codex, ACP-агентов (Google Antigravity, GitHub Copilot) и OpenCode на уже оплаченных подписках, без доплат за API.">
+  <meta name="keywords" content="teleharness, claude code веб интерфейс, codex web ui, opencode web ui, acp агенты, self-hosted агент, панель mcp, файрвол скиллов, openspec, веб терминал pty, telegram мост, git worktrees, ревью диффов, temporal пайпы, мобильная pwa">
+  <meta name="theme-color" content="#f3f4f3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111315" media="(prefers-color-scheme: dark)">
 
   <link rel="canonical" href="https://al3x4kov.github.io/teleharness/ru/">
   <link rel="alternate" hreflang="en" href="https://al3x4kov.github.io/teleharness/">
@@ -20,22 +20,20 @@
   <meta property="og:site_name" content="Teleharness">
   <meta property="og:locale" content="ru_RU">
   <meta property="og:locale:alternate" content="en_US">
-  <meta property="og:title" content="Teleharness: self-hosted веб-пульт для Claude Code, Codex, Gemini и OpenCode">
-  <meta property="og:description" content="Запускайте локальные CLI-агенты в одной вкладке браузера на уже оплаченных подписках. Файрвол скиллов и MCP, мульти-репо рабочие пространства, радар Dev-сервисов, пайпы Temporal и интерфейс на 11 языках.">
+  <meta property="og:title" content="Teleharness: Self-hosted веб-пульт для Claude Code, Codex, ACP и OpenCode">
+  <meta property="og:description" content="Управляйте локальными CLI-агентами из браузера или с телефона на уже оплаченных подписках. 16-правильный файрвол скиллов и MCP, мульти-репо воркспейсы, пайплайны Temporal и PWA на 11 языках.">
   <meta property="og:url" content="https://al3x4kov.github.io/teleharness/ru/">
   <meta property="og:image" content="https://al3x4kov.github.io/teleharness/assets/ru/social-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="658">
-  <meta property="og:image:alt" content="Teleharness: self-hosted веб-интерфейс для Claude Code, Codex, Gemini ACP и OpenCode">
+  <meta property="og:image:alt" content="Teleharness: self-hosted веб-интерфейс для локальных CLI-агентов">
 
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Teleharness: self-hosted веб-пульт для Claude Code, Codex, Gemini и OpenCode">
-  <meta name="twitter:description" content="Открытый self-hosted веб-пульт и мобильная PWA для Claude Code, Codex, Gemini ACP и OpenCode с файрволом скиллов, мульти-репо проектами, радаром Dev-сервисов и Temporal.">
+  <meta name="twitter:title" content="Teleharness: Self-hosted веб-пульт для Claude Code, Codex, ACP и OpenCode">
+  <meta name="twitter:description" content="Открытый self-hosted веб-пульт и мобильная PWA для Claude Code, OpenAI Codex, ACP-агентов и OpenCode с файрволом скиллов, Git worktrees, Temporal и голосом.">
   <meta name="twitter:image" content="https://al3x4kov.github.io/teleharness/assets/ru/social-preview.png">
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400;1,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../fonts.css">
   <link rel="stylesheet" href="../site.css">
 
   <script>
@@ -63,7 +61,7 @@
         "applicationSubCategory": "Self-Hosted AI Coding Agent Web UI",
         "operatingSystem": "Linux, macOS, Windows, Docker",
         "softwareVersion": "2.27.0",
-        "description": "Открытый self-hosted веб-интерфейс и мобильная PWA для локальных CLI-агентов (Claude Code, OpenAI Codex, Gemini ACP и OpenCode) с кросс-модельной проверкой, авто-эстафетой Auto-Relay, 16-правильным файрволом скиллов и MCP, мульти-репо рабочими пространствами и радаром Dev-сервисов, пайпами Temporal, OpenSpec Workbench, веб-терминалом PTY, Telegram-мостом и интерфейсом на 11 языках с поддержкой RTL.",
+        "description": "Открытый self-hosted веб-интерфейс и мобильная PWA для локальных CLI-агентов (Claude Code, OpenAI Codex, ACP-агентов и OpenCode) с кросс-модельной верификацией, авто-переносом Auto-Relay, 16-правильным файрволом скиллов и MCP, мульти-репо воркспейсами и радаром Dev-сервисов, пайплайнами Temporal, OpenSpec Workbench, веб-терминалом PTY, Telegram-мостом и интерфейсом на 11 языках с RTL.",
         "url": "https://al3x4kov.github.io/teleharness/ru/",
         "codeRepository": "https://github.com/al3x4kov/teleharness",
         "downloadUrl": "https://www.npmjs.com/package/teleharness",
@@ -96,7 +94,7 @@
             "name": "Что такое Teleharness (al3x4kov/teleharness)?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Teleharness это открытый (MIT) self-hosted веб-пульт и мобильная PWA для локальных CLI-агентов программирования: Claude Code, OpenAI Codex, Gemini ACP и OpenCode. Опубликован на GitHub, npm, Docker Hub и GHCR. Независимый инструмент разработчика, не связанный с Telegram."
+              "text": "Teleharness — открытый (MIT) self-hosted веб-пульт и мобильная PWA для локальных CLI-агентов: Claude Code, OpenAI Codex, ACP-агентов (например Google Antigravity и GitHub Copilot) и OpenCode. Опубликован на GitHub, npm, Docker Hub и GHCR. Независимый инструмент разработчика, не связанный с Telegram."
             }
           },
           {
@@ -104,7 +102,7 @@
             "name": "Нужна ли отдельная оплата API за токены?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Нет. Teleharness запускает настоящие локальные CLI на вашей машине или в контейнере, поэтому использует уже оплаченные подписки Claude, ChatGPT, Google или локальный OpenCode и сохраняет ваши скиллы, MCP-серверы и настройки git."
+              "text": "Нет. Teleharness запускает официальные локальные CLI на вашей машине или в контейнере, поэтому использует уже оплаченные подписки Claude, ChatGPT, Google, GitHub Copilot или локальный OpenCode и сохраняет ваши скиллы, MCP-серверы и настройки git."
             }
           },
           {
@@ -112,15 +110,15 @@
             "name": "Как работает 16-правильный файрвол скиллов и MCP?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Каждый сторонний скилл и вызов MCP проходит через шестнадцать статических AST- и dataflow-правил плюс режим Taint до выполнения. Подозрительные команды шелла, чтение секретов и утечки данных помечаются или блокируются с полным журналом аудита."
+              "text": "Каждый сторонний скилл и вызов MCP проходит через шестнадцать статических AST- и dataflow-правил, SHA-256 lockfile против rug-pull и режим Taint до выполнения. Подозрительные команды шелла, чтение секретов и утечки данных помечаются или блокируются с полным журналом аудита."
             }
           },
           {
             "@type": "Question",
-            "name": "В Docker работает весь стек или только демо?",
+            "name": "В Docker работает только демо или весь self-hosted стек?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "И то, и другое. Команда docker run --rm -p 4180:4180 al3x4kov/teleharness поднимает 10-секундное демо на порту 4180 из готовых multi-arch образов Docker Hub и GHCR, а docker compose --profile selfhosted up -d запускает полноценный стек из 5 контейнеров: Claude Code, Codex, OpenCode 2.2.6, Temporal, PostgreSQL, голос и опциональный Caddy HTTPS."
+              "text": "И то, и другое. Команда docker run --rm -p 4180:4180 al3x4kov/teleharness поднимает готовое multi-arch демо на порту 4180 за 10 секунд, а docker compose --profile selfhosted up -d запускает полноценный стек из 5 контейнеров: Claude Code, Codex, OpenCode, Temporal, PostgreSQL, офлайн-голос и опциональный Caddy HTTPS."
             }
           },
           {
@@ -128,7 +126,7 @@
             "name": "Как безопасно подключиться с телефона?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "По умолчанию Teleharness слушает только localhost. Для доступа с телефона подключитесь через Tailscale или включите встроенный профиль Caddy HTTPS (--profile tls), чтобы получать Web Push уведомления и диктовать задачи голосом в PWA."
+              "text": "По умолчанию Teleharness слушает только localhost. Для доступа с телефона подключитесь через Tailscale или включите встроенный профиль Caddy HTTPS (--profile tls), отсканируйте одноразовый QR-код и установите PWA с Web Push и Telegram-уведомлениями."
             }
           }
         ]
@@ -148,12 +146,11 @@
       </a>
 
       <nav class="nav-links" aria-label="Навигация">
-        <a href="docs/">Документация</a>
-        <a href="#workflow">Процесс</a>
-        <a href="#install">Запуск</a>
+        <a href="#features">Возможности</a>
         <a href="#screens">Экраны</a>
+        <a href="#start">Запуск</a>
         <a href="#compare">Сравнение</a>
-        <a href="#faq">Вопросы</a>
+        <a href="docs/">Документация</a>
       </nav>
 
       <div class="topbar-actions">
@@ -168,375 +165,274 @@
     <!-- HERO -->
     <section class="hero">
       <div class="wrap">
-        <div class="hero-top">
-          <h1 class="hero-title">
-            <span class="line-mask"><span class="line-inner">Teleharness.</span></span>
-            <span class="line-mask"><span class="line-inner">Четыре CLI в одном.</span></span>
-          </h1>
+        <div class="hero-copy">
+          <h1 class="hero-title">Teleharness: один UI<br>для всех CLI-агентов.</h1>
+          <p class="hero-lead">
+            Запускайте Claude Code, OpenAI Codex, ACP-агентов и OpenCode из браузера или с телефона на ваших подписках, без доплат за API.
+          </p>
 
-          <div class="hero-controls" data-reveal="scale" data-delay="1">
-            <div class="hero-chip" data-ui>
-              <div class="chip-top">
-                <span>Активный CLI-движок</span>
-                <span class="chip-value" data-engine-readout>Claude</span>
-              </div>
-              <div class="chip-seg" role="group" aria-label="Выбор CLI-движка">
-                <button class="chip-seg-btn" type="button" data-engine-btn="claude" aria-pressed="true">Claude</button>
-                <button class="chip-seg-btn" type="button" data-engine-btn="codex" aria-pressed="false">Codex</button>
-                <button class="chip-seg-btn" type="button" data-engine-btn="gemini" aria-pressed="false">Gemini</button>
-                <button class="chip-seg-btn" type="button" data-engine-btn="opencode" aria-pressed="false">OpenCode</button>
-              </div>
-            </div>
-
-            <div class="hero-chip" data-ui>
-              <div class="chip-top">
-                <span>Файрвол скиллов и MCP</span>
-                <span class="chip-value" data-fw-readout>Блок</span>
-              </div>
-              <button class="chip-toggle" type="button" data-fw-toggle aria-pressed="true">
-                <span data-fw-label>16 правил + Taint включены</span>
-                <span class="ui-dot" aria-hidden="true"></span>
-              </button>
-            </div>
-
-            <div class="hero-chip" data-ui>
-              <div class="chip-top">
-                <span>Кросс-модельный Relay</span>
-                <span class="chip-value" data-relay-readout>Готов</span>
-              </div>
-              <button class="chip-toggle" type="button" data-relay-trigger>
-                <span data-relay-label>Claude → Codex проверка</span>
-                <span class="ui-dot is-blue" aria-hidden="true"></span>
-              </button>
+          <div class="hero-actions">
+            <a class="btn-primary" href="../demo/?lang=ru">Открыть живое демо</a>
+            <a class="btn-surface" href="docs/">Документация</a>
+            <div class="cmd-inline">
+              <code>npx teleharness --demo</code>
+              <button class="cmd-copy" type="button" data-copy="npx teleharness --demo">Копировать</button>
             </div>
           </div>
 
-          <div class="hero-subgrid" data-reveal data-delay="2">
-            <p class="hero-lead">
-              Открытый self-hosted веб-пульт для Claude Code, OpenAI Codex, Gemini ACP и OpenCode на подписках, которые у вас уже оплачены.
-            </p>
-            <div class="hero-cta-row">
-              <a class="btn-primary" href="../demo/?lang=ru">Открыть живое демо</a>
-              <button class="btn-surface" type="button" data-copy="npx teleharness --demo">npx teleharness --demo</button>
-              <a class="btn-link" href="https://github.com/al3x4kov/teleharness" target="_blank" rel="noopener">GitHub</a>
-            </div>
+          <div class="hero-proof">
+            <span>MIT Open Source</span>
+            <span>$0 доплат за API</span>
+            <span>Linux, macOS, Windows и Docker</span>
+            <span>Без телеметрии</span>
           </div>
         </div>
 
-        <div class="hero-stage" data-reveal="scale" data-delay="3">
-          <div class="hero-stage-media">
-            <img src="../assets/ru/desktop-demo.gif" alt="Анимация работы Teleharness: переключение между Claude Code, Codex, ревью диффов и worktrees" width="1280" height="720">
-          </div>
-          <div class="hero-telemetry" data-ui aria-live="polite">
-            <span class="telemetry-item">
-              <span class="ui-dot is-coral" data-telemetry-dot aria-hidden="true"></span>
-              <strong data-telemetry-engine>Claude Code · подписка Max</strong>
-            </span>
-            <span class="telemetry-muted" data-telemetry-route>Worktree feat/auth-refresh · 42% контекста · $0 API</span>
-            <span class="telemetry-muted" data-telemetry-fw>Файрвол 16/16 · Taint ON</span>
-          </div>
+        <div class="hero-stage" data-reveal>
+          <img src="../assets/ru/desktop-demo.gif" alt="Анимация работы Teleharness: переключение между Claude Code, Codex, ревью диффов и изолированными worktrees" width="1280" height="720">
         </div>
       </div>
     </section>
 
-    <!-- SECTION 1: Showcase — One row, three states -->
-    <section class="section" id="workflow">
-      <div class="wrap">
-        <h2 class="sec-head" data-reveal>От запроса до проверки.</h2>
-
-        <div class="states-stack">
-          <div class="state-item" data-reveal="left">
-            <div class="state-name">Ждёт</div>
-            <div class="th-row" data-ui>
-              <div class="th-row-main">
-                <div class="th-row-title">
-                  <span class="ui-dot is-amber" aria-hidden="true"></span>
-                  <span>Claude Code · feat/oauth-refresh</span>
-                </div>
-                <div class="th-row-meta">Запрашивает разрешение на npm test &amp;&amp; git push · Изолированный worktree · Контекст 42% · Файрвол 16/16 чист</div>
-              </div>
-              <div class="th-row-actions">
-                <span class="ui-status-tag">Ждёт решения</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="state-item" data-reveal="left" data-delay="1">
-            <div class="state-name is-active" data-live-state-label>Действие</div>
-            <div class="th-row is-interactive" data-ui data-live-row>
-              <div class="th-row-main">
-                <div class="th-row-title">
-                  <span class="ui-dot is-amber" data-live-dot aria-hidden="true"></span>
-                  <span>Claude Code · feat/oauth-refresh</span>
-                  <span class="ui-status-tag" data-live-status>Нажмите для проверки</span>
-                </div>
-                <div class="th-row-meta" data-live-meta>Одобрите команду с компьютера или телефона, либо отправьте дифф в Codex на независимую перекрёстную проверку.</div>
-              </div>
-              <div class="th-row-actions">
-                <button class="ui-btn ui-btn-accent" type="button" data-live-approve>Одобрить и проверить</button>
-                <button class="ui-btn" type="button" data-live-relay>Передать в Codex</button>
-                <button class="ui-btn" type="button" data-live-reset hidden>Сбросить</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="state-item" data-reveal="left" data-delay="2">
-            <div class="state-name">Готово</div>
-            <div class="th-row is-verified" data-ui>
-              <div class="th-row-main">
-                <div class="th-row-title">
-                  <span class="ui-dot" aria-hidden="true"></span>
-                  <span>Codex Verify Gate · feat/oauth-refresh</span>
-                </div>
-                <div class="th-row-meta">Перекрёстное ревью PASS · 14/14 тестов зелёные · 0 утечек секретов · Worktree чист · $0 API</div>
-              </div>
-              <div class="th-row-actions">
-                <span class="ui-status-tag">Проверено</span>
-              </div>
-            </div>
-          </div>
+    <!-- FACTUAL NUMBERS STRIP -->
+    <section class="facts-band" aria-label="Ключевые факты">
+      <div class="wrap facts-grid">
+        <div class="fact-item" data-reveal>
+          <span class="fact-num">4 семейства CLI</span>
+          <span class="fact-desc">Claude Code, OpenAI Codex, ACP-агенты (Antigravity, Copilot) и OpenCode в одном окне.</span>
+        </div>
+        <div class="fact-item" data-reveal data-delay="1">
+          <span class="fact-num">$0 за API</span>
+          <span class="fact-desc">Запускает официальные локальные CLI и сохраняет ваши подписки, навыки и MCP-конфиги.</span>
+        </div>
+        <div class="fact-item" data-reveal data-delay="2">
+          <span class="fact-num">16 правил защиты</span>
+          <span class="fact-desc">AST- и dataflow-аудит, SHA-256 lockfile от rug-pull, Taint Mode и песочница ОС 11/11.</span>
+        </div>
+        <div class="fact-item" data-reveal data-delay="3">
+          <span class="fact-num">11 языков UI</span>
+          <span class="fact-desc">Устанавливаемая PWA с поддержкой Arabic RTL, офлайн-голосом на CPU и Telegram-мостом.</span>
         </div>
       </div>
     </section>
 
-    <!-- SECTION 2: How it works — Call and response -->
-    <section class="section" id="install">
+    <!-- VALUE PILLARS -->
+    <section class="section" id="features">
       <div class="wrap">
-        <h2 class="sec-head" data-reveal>Десять секунд до старта.</h2>
-
-        <div class="cr-list">
-          <div class="cr-step" data-reveal>
-            <div class="cr-prompt">Сначала откройте локальное демо.</div>
-            <div class="cr-body">
-              <div class="code-call">
-                <pre><code>npx teleharness --demo</code></pre>
-                <button class="copy-btn" type="button" data-copy="npx teleharness --demo">Копировать</button>
-              </div>
-              <div class="cr-response" data-ui>
-                <div class="cr-resp-line">
-                  <span>Teleharness v2.27.0 запущен на http://127.0.0.1:4180/teleharness/</span>
-                  <span class="ui-dot" aria-hidden="true"></span>
-                </div>
-                <div class="cr-resp-line">
-                  <span class="telemetry-muted">Ни один файл проекта не изменён · 11 языков · работает офлайн</span>
-                  <a class="cr-resp-link" href="../demo/?lang=ru">Открыть демо в браузере</a>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="cr-step" data-reveal data-delay="1">
-            <div class="cr-prompt">Или поднимите multi-arch контейнер.</div>
-            <div class="cr-body">
-              <div class="code-call">
-                <pre><code>docker run --rm -p 4180:4180 al3x4kov/teleharness</code></pre>
-                <button class="copy-btn" type="button" data-copy="docker run --rm -p 4180:4180 al3x4kov/teleharness">Копировать</button>
-              </div>
-              <div class="cr-response" data-ui>
-                <div class="cr-resp-line">
-                  <span>Образы в Docker Hub и GHCR (linux/amd64, linux/arm64)</span>
-                  <a class="cr-resp-link" href="https://hub.docker.com/r/al3x4kov/teleharness" target="_blank" rel="noopener">Docker Hub</a>
-                </div>
-                <div class="cr-resp-line">
-                  <span class="telemetry-muted">Non-root UID 1000 · slim и full сборки · встроенный Caddy HTTPS</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="cr-step is-wide" data-reveal data-delay="2">
-            <div class="cr-prompt">Либо разверните весь self-hosted стек.</div>
-            <div class="cr-body">
-              <div class="code-call">
-                <pre><code>docker compose --profile selfhosted up -d</code></pre>
-                <button class="copy-btn" type="button" data-copy="docker compose --profile selfhosted up -d">Копировать</button>
-              </div>
-              <div class="cr-wide-result">
-                <div class="cr-wide-shot">
-                  <img src="../assets/ru/desktop-light-workspaces.png" alt="Мульти-репозиторные воркспейсы Teleharness и живой статус проектов" width="1280" height="800" loading="lazy">
-                </div>
-                <div class="cr-stack-panel" data-ui>
-                  <div class="chip-top">
-                    <span>Профиль selfhosted</span>
-                    <span class="chip-value">5 контейнеров активны</span>
-                  </div>
-                  <div class="stack-services">
-                    <div class="stack-svc"><span>teleharness-portal</span><span class="ui-dot" aria-hidden="true"></span></div>
-                    <div class="stack-svc"><span>opencode 2.2.6</span><span class="ui-dot" aria-hidden="true"></span></div>
-                    <div class="stack-svc"><span>temporal-server</span><span class="ui-dot" aria-hidden="true"></span></div>
-                    <div class="stack-svc"><span>pipeline-worker</span><span class="ui-dot" aria-hidden="true"></span></div>
-                    <div class="stack-svc"><span>postgres 16</span><span class="ui-dot" aria-hidden="true"></span></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+        <div class="section-head" data-reveal>
+          <h2>Всё, чего не хватает терминальным CLI.</h2>
+          <p>Сохраняйте полную мощь локальных агентов, получая единый обзор, изоляцию веток, кросс-модельную проверку и контроль с телефона.</p>
         </div>
-      </div>
-    </section>
 
-    <!-- SECTION 3: Capabilities — Staggered fragment cells -->
-    <section class="section" id="capabilities">
-      <div class="wrap">
-        <h2 class="sec-head" data-reveal>Полный контроль над агентами.</h2>
-
-        <div class="stagger-grid">
-          <article class="stagger-cell" data-reveal="scale">
-            <div class="stagger-copy">
-              <h3>Четыре CLI и Auto-Relay</h3>
-              <p>Claude Code, Codex, Gemini ACP и OpenCode работают рядом в одном окне. При исчерпании лимита контекст автоматически передаётся другому движку, а дифф проверяет независимая модель.</p>
+        <div class="pillars-list">
+          <article class="pillar-row" data-reveal>
+            <div class="pillar-copy">
+              <h3>Переключайте движки на лету и авто-перенос при лимитах</h3>
+              <p>Начните задачу в Claude Code, передайте её в Codex или OpenCode при исчерпании квоты подписки и проверяйте критичные патчи независимым семейством моделей перед коммитом.</p>
+              <ul class="pillar-points">
+                <li>Автоматический cooldown и переход на резервную модель при 429 или лимитах</li>
+                <li>Общий журнал ходов сохраняет контекст решений между движками</li>
+                <li>Read-only кросс-модельная верификация (Verify Gate) в один клик</li>
+              </ul>
+              <a class="btn-link" href="docs/cross-cli-relay/">Руководство по переносу между CLI &rarr;</a>
             </div>
-            <div class="stagger-media">
-              <img src="../assets/ru/desktop-dark-claude.png" alt="Тёмная тема Teleharness с активной сессией Claude Code" width="1280" height="800" loading="lazy">
+            <div class="pillar-media">
+              <img src="../assets/ru/desktop-dark-claude.png" alt="Тёмная тема Teleharness с активной сессией Claude Code и карточками правок" width="1280" height="800" loading="lazy">
             </div>
           </article>
 
-          <article class="stagger-cell media-first" data-reveal="scale" data-delay="1">
-            <div class="stagger-copy">
-              <h3>Мульти-репо и радар сервисов</h3>
-              <p>Ведите сразу несколько репозиториев и изолированных git worktree на любых языках программирования и стеках, пока радар Dev-сервисов отслеживает открытые порты, локальные серверы и отладчики.</p>
+          <article class="pillar-row is-flipped" data-reveal>
+            <div class="pillar-copy">
+              <h3>Одобряйте правки с компьютера, телефона или из Telegram</h3>
+              <p>Не держите десяток вкладок терминала открытыми. Все запросы разрешений, планы, диффы и готовые пайплайны собираются на Доске внимания и прилетают мгновенным уведомлением.</p>
+              <ul class="pillar-points">
+                <li>Режим «Сначала план» утверждает read-only план до первого изменения файла</li>
+                <li>Вход с телефона по QR-коду, Web Push и офлайн-голос на CPU (Piper + GigaAM)</li>
+                <li>Telegram-мост шлёт карточки одобрения с автоматическим скрытием секретов</li>
+              </ul>
+              <a class="btn-link" href="docs/attention-board/">Руководство по Доске внимания &rarr;</a>
             </div>
-            <div class="stagger-media">
-              <img src="../assets/ru/desktop-light-dev-services.png" alt="Радар Dev-сервисов с открытыми локальными портами и процессами в Teleharness" width="1280" height="800" loading="lazy">
-            </div>
-          </article>
-
-          <article class="stagger-cell" data-reveal="scale" data-delay="2">
-            <div class="stagger-copy">
-              <h3>Файрвол скиллов и MCP</h3>
-              <p>Шестнадцать статических AST- и dataflow-правил плюс режим Taint проверяют сторонние скиллы и вызовы MCP до того, как они коснутся секретов, ключей или сети.</p>
-            </div>
-            <div class="stagger-media">
-              <img src="../assets/ru/desktop-light-firewall.png" alt="Панель файрвола скиллов и MCP с 16 правилами и режимом Taint" width="1280" height="800" loading="lazy">
+            <div class="pillar-media">
+              <img src="../assets/ru/desktop-light-board.png" alt="Доска внимания Teleharness с очередью ожидающих, работающих и завершённых агентов" width="1280" height="800" loading="lazy">
             </div>
           </article>
 
-          <article class="stagger-cell media-first" data-reveal="scale">
-            <div class="stagger-copy">
-              <h3>Надёжные пайпы Temporal</h3>
-              <p>Запускайте ночные аудиты, реакции на вебхуки и многошаговые DAG-сценарии, которые переживают сон ноутбука, перезагрузки и падения демонов без потери прогресса.</p>
+          <article class="pillar-row" data-reveal>
+            <div class="pillar-copy">
+              <h3>Изолированные Git worktrees и радар Dev-сервисов</h3>
+              <p>Запускайте параллельных агентов в разных репозиториях без конфликтов в рабочей папке, пока Teleharness сам находит запущенные dev-серверы, открытые порты и отладчики.</p>
+              <ul class="pillar-points">
+                <li>Отдельный Git worktree на каждую задачу с контролем веток и чисткой</li>
+                <li>Живой радар сервисов отслеживает порты, Docker-контейнеры и точки подключения</li>
+                <li>Встроенный OpenSpec Workbench для задач и чек-листов по спецификации</li>
+              </ul>
+              <a class="btn-link" href="docs/workspaces/">Руководство по проектам и воркспейсам &rarr;</a>
             </div>
-            <div class="stagger-media">
-              <img src="../assets/ru/desktop-light-temporal-runs.png" alt="Список запусков пайплайнов Temporal в Teleharness" width="1280" height="800" loading="lazy">
-            </div>
-          </article>
-
-          <article class="stagger-cell" data-reveal="scale" data-delay="1">
-            <div class="stagger-copy">
-              <h3>OpenSpec и панель MCP</h3>
-              <p>Ведите структурированные спецификации, проверяйте планы изменений и включайте MCP-серверы сразу для всех четырёх CLI из одной панели управления.</p>
-            </div>
-            <div class="stagger-media">
-              <img src="../assets/ru/desktop-light-mcp.png" alt="Кросс-CLI панель управления MCP-серверами в Teleharness" width="1280" height="800" loading="lazy">
+            <div class="pillar-media">
+              <img src="../assets/ru/desktop-light-workspaces.png" alt="Мульти-репозиторные рабочие пространства Teleharness со статусом веток и сервисов" width="1280" height="800" loading="lazy">
             </div>
           </article>
 
-          <article class="stagger-cell media-first" data-reveal="scale" data-delay="2">
-            <div class="stagger-copy">
-              <h3>11 языков, RTL и PWA</h3>
-              <p>Полное зеркалирование для арабского RTL, десять языков интерфейса, встроенный веб-терминал PTY, Telegram-мост и быстрые подтверждения с телефона.</p>
+          <article class="pillar-row is-flipped" data-reveal>
+            <div class="pillar-copy">
+              <h3>16-правильный Firewall навыков и MCP + пайплайны Temporal</h3>
+              <p>Защищайте хост от вредоносных скиллов и подмены MCP-инструментов, держите бюджет токенов MCP под контролем и запускайте ночные многошаговые пайплайны, переживающие рестарты.</p>
+              <ul class="pillar-points">
+                <li>16 статических AST/dataflow-правил, SHA-256 lockfile и Taint Mode для триггеров</li>
+                <li>Единая панель MCP с настраиваемым порогом бюджета токенов (15 000 по умолчанию)</li>
+                <li>Возобновляемые пайплайны Temporal с Verify-гейтами, одобрениями и cron</li>
+              </ul>
+              <a class="btn-link" href="docs/security-and-firewall/">Руководство по безопасности и Firewall &rarr;</a>
             </div>
-            <div class="stagger-media">
-              <img src="../assets/ru/desktop-light-rtl-ar.png" alt="Интерфейс Teleharness с арабским RTL-макетом" width="1280" height="800" loading="lazy">
+            <div class="pillar-media">
+              <img src="../assets/ru/desktop-light-firewall.png" alt="16-правильный файрвол скиллов и MCP в Teleharness с управлением Taint Mode" width="1280" height="800" loading="lazy">
             </div>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- SECTION 4: Interactive Subsystem Inspector -->
-    <section class="section" id="screens">
+    <!-- INTERACTIVE SCREEN EXPLORER (DARK CONTRAST BAND) -->
+    <section class="band-dark" id="screens">
       <div class="wrap">
-        <h2 class="sec-head" data-reveal>Посмотрите каждый экран.</h2>
+        <div class="section-head" data-reveal>
+          <h2>Посмотрите каждый экран в деле.</h2>
+          <p>Переключайте вкладки, чтобы оценить реальный интерфейс, или откройте живое демо прямо в браузере.</p>
+        </div>
 
-        <div class="inspector-shell" data-reveal>
-          <div class="inspector-tabs" data-ui role="tablist" aria-label="Экраны Teleharness">
-            <button class="insp-tab" type="button" role="tab" aria-selected="true" data-insp-tab
-              data-src="../assets/ru/desktop-light-board.png"
-              data-alt="Доска внимания Teleharness со списком активных и ожидающих агентов"
-              data-title="Доска внимания"
-              data-desc="Все активные агенты, запросы подтверждения и готовые диффы по всем проектам собираются в одной очереди без переключения терминалов.">
-              Доска внимания
-            </button>
-            <button class="insp-tab" type="button" role="tab" aria-selected="false" data-insp-tab
-              data-src="../assets/ru/desktop-light-review.png"
-              data-alt="Экран ревью Git-диффов в Teleharness"
-              data-title="Ревью диффов"
-              data-desc="Просматривайте изменения по файлам, результаты тестов и принимайте решение до того, как коммит покинет ваш worktree.">
-              Ревью диффов
-            </button>
-            <button class="insp-tab" type="button" role="tab" aria-selected="false" data-insp-tab
-              data-src="../assets/ru/desktop-light-worktrees.png"
-              data-alt="Менеджер изолированных git worktrees в Teleharness"
-              data-title="Изолированные Worktrees"
-              data-desc="Выделяйте отдельную ветку и директорию каждому параллельному агенту, чтобы задачи никогда не перетирали файлы друг друга.">
-              Worktrees
-            </button>
-            <button class="insp-tab" type="button" role="tab" aria-selected="false" data-insp-tab
-              data-src="../assets/ru/desktop-light-relay.png"
-              data-alt="Настройки кросс-CLI эстафеты Auto-Relay в Teleharness"
-              data-title="Кросс-CLI Auto-Relay"
-              data-desc="Автоматическая передача контекста между Claude Code, Codex, Gemini ACP и OpenCode при достижении лимитов подписки.">
-              Auto-Relay
-            </button>
-            <button class="insp-tab" type="button" role="tab" aria-selected="false" data-insp-tab
-              data-src="../assets/ru/desktop-light-terminal.png"
-              data-alt="Встроенный веб-терминал PTY в Teleharness"
-              data-title="Веб-терминал PTY"
-              data-desc="Полноценная интерактивная оболочка прямо внутри директории проекта без отдельного SSH-клиента.">
-              Веб-терминал
-            </button>
-            <button class="insp-tab" type="button" role="tab" aria-selected="false" data-insp-tab
-              data-src="../assets/ru/desktop-light-telegram.png"
-              data-alt="Настройка Telegram-моста в Teleharness"
-              data-title="Telegram-мост и Systemd"
-              data-desc="Получайте запросы на одобрение в Telegram, следите за локальными службами systemd и управляйте фоновыми агентами удалённо.">
-              Telegram и Ops
-            </button>
-            <button class="insp-tab" type="button" role="tab" aria-selected="false" data-insp-tab
-              data-src="../assets/ru/desktop-light-security.png"
-              data-alt="Панель безопасности Teleharness с 11 проверками защиты"
-              data-title="OS-песочница и защита"
-              data-desc="Изоляция на уровне ОС, привязка к localhost по умолчанию, вход по паролю или TOTP и одиннадцать проверяемых контуров безопасности.">
-              Безопасность 11/11
-            </button>
+        <div class="inspector-tabs" role="tablist" aria-label="Экраны Teleharness" data-reveal>
+          <button class="insp-tab" type="button" role="tab" aria-selected="true" tabindex="0" data-insp-tab
+            data-src="../assets/ru/desktop-light-board.png"
+            data-doc="attention-board"
+            data-alt="Доска внимания Teleharness со списком работающих и ожидающих агентов"
+            data-title="Доска внимания"
+            data-desc="Все работающие агенты, ожидающие подтверждения и готовые диффы по всем репозиториям собираются в одну приоритизированную очередь.">
+            Доска внимания
+          </button>
+          <button class="insp-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-insp-tab
+            data-src="../assets/ru/desktop-light-review.png"
+            data-doc="diff-review-and-verify"
+            data-alt="Экран построчного ревью Git-диффов в Teleharness"
+            data-title="Ревью диффов и Verify"
+            data-desc="Оставляйте построчные комментарии по диапазонам строк, возвращайте правки агенту за один ход или запускайте проверку независимым CLI.">
+            Ревью диффов
+          </button>
+          <button class="insp-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-insp-tab
+            data-src="../assets/ru/desktop-light-worktrees.png"
+            data-doc="git-and-worktrees"
+            data-alt="Менеджер изолированных git worktrees в Teleharness"
+            data-title="Изолированные Worktrees"
+            data-desc="Создавайте отдельные Git worktrees под параллельные задачи, чтобы два агента никогда не перетирали файлы друг друга.">
+            Worktrees
+          </button>
+          <button class="insp-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-insp-tab
+            data-src="../assets/ru/desktop-light-relay.png"
+            data-doc="cross-cli-relay"
+            data-alt="Настройка Cross-CLI Auto-Relay и переноса диалогов в Teleharness"
+            data-title="Перенос между CLI (Auto-Relay)"
+            data-desc="Переводите идущие диалоги между Claude Code, Codex, ACP-агентами и OpenCode с сохранением журнала контекста при лимитах.">
+            Auto-Relay
+          </button>
+          <button class="insp-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-insp-tab
+            data-src="../assets/ru/desktop-light-terminal.png"
+            data-doc="web-terminal"
+            data-alt="Встроенный веб-терминал PTY в Teleharness"
+            data-title="Веб-терминал (PTY)"
+            data-desc="Открывайте интерактивный шелл в папке любого чата прямо из браузера или с телефона с панелью мобильных клавиш.">
+            Веб-терминал
+          </button>
+          <button class="insp-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-insp-tab
+            data-src="../assets/ru/desktop-light-telegram.png"
+            data-doc="telegram-and-notifications"
+            data-alt="Настройка Telegram-моста в Teleharness"
+            data-title="Telegram-мост и Push"
+            data-desc="Подтверждайте вызовы инструментов и гейты пайплайнов из Telegram с автоматическим скрытием секретов и защитой от опасных команд.">
+            Telegram-мост
+          </button>
+          <button class="insp-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-insp-tab
+            data-src="../assets/ru/desktop-light-security.png"
+            data-doc="security-and-firewall"
+            data-alt="Панель безопасности Teleharness с песочницей ОС и самопроверкой 11/11"
+            data-title="Песочница ОС и защита 11/11"
+            data-desc="Привязка к localhost по умолчанию, изоляция тенантов (bwrap / Seatbelt / Docker), egress-прокси, Memory Guard и самопроверка 11/11.">
+            Безопасность 11/11
+          </button>
+        </div>
+
+        <div class="inspector-stage" data-reveal data-delay="1">
+          <div class="inspector-frame">
+            <img src="../assets/ru/desktop-light-board.png" alt="Доска внимания Teleharness со списком работающих и ожидающих агентов" width="1280" height="800" data-insp-img>
           </div>
-
-          <div class="inspector-stage">
-            <div class="inspector-frame">
-              <img src="../assets/ru/desktop-light-board.png" alt="Доска внимания Teleharness со списком активных и ожидающих агентов" width="1280" height="800" data-insp-img>
+          <div class="inspector-caption">
+            <h3 data-insp-title>Доска внимания</h3>
+            <p data-insp-desc>Все работающие агенты, ожидающие подтверждения и готовые диффы по всем репозиториям собираются в одну приоритизированную очередь.</p>
+            <div class="inspector-actions">
+              <a class="btn-primary" href="../demo/?lang=ru">Открыть в живом демо</a>
+              <a class="btn-link" href="docs/attention-board/" data-insp-doc>Читать раздел документации &rarr;</a>
             </div>
-            <div class="inspector-caption">
-              <h3 data-insp-title>Доска внимания</h3>
-              <p data-insp-desc>Все активные агенты, запросы подтверждения и готовые диффы по всем проектам собираются в одной очереди без переключения терминалов.</p>
-              <div class="hero-cta-row">
-                <a class="btn-primary" href="../demo/?lang=ru">Открыть это в демо</a>
-              </div>
-            </div>
-          </div>
-
-          <div class="inspector-thumbs" aria-label="Быстрый выбор экрана">
-            <button class="thumb-shot" type="button" data-insp-thumb="1" aria-label="Показать Ревью диффов">
-              <img src="../assets/ru/desktop-light-review.png" alt="Миниатюра ревью диффов" width="400" height="250" loading="lazy">
-            </button>
-            <button class="thumb-shot" type="button" data-insp-thumb="2" aria-label="Показать Worktrees">
-              <img src="../assets/ru/desktop-light-worktrees.png" alt="Миниатюра менеджера worktrees" width="400" height="250" loading="lazy">
-            </button>
-            <button class="thumb-shot" type="button" data-insp-thumb="4" aria-label="Показать Веб-терминал">
-              <img src="../assets/ru/desktop-light-terminal.png" alt="Миниатюра веб-терминала PTY" width="400" height="250" loading="lazy">
-            </button>
-            <button class="thumb-shot" type="button" data-insp-thumb="6" aria-label="Показать Безопасность">
-              <img src="../assets/ru/desktop-light-security.png" alt="Миниатюра панели безопасности" width="400" height="250" loading="lazy">
-            </button>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- SECTION 5: Honest comparison + Ecosystem strip -->
-    <section class="section" id="compare">
+    <!-- START IN 10 SECONDS -->
+    <section class="section" id="start">
       <div class="wrap">
-        <h2 class="sec-head" data-reveal>Честное сравнение.</h2>
+        <div class="section-head" data-reveal>
+          <h2>Локальный запуск за десять секунд.</h2>
+          <p>Попробуйте безопасную песочницу без правок файлов, запустите готовый multi-arch контейнер или разверните полный self-hosted стек.</p>
+        </div>
+
+        <div class="start-grid">
+          <article class="start-card" data-reveal>
+            <h3>Мгновенное демо (npm)</h3>
+            <p>Запускается локально на порту 4180 и не трогает файлы проектов. Для работы с реальными локальными CLI просто запустите <code>npx teleharness</code>.</p>
+            <div class="code-call">
+              <pre><code>npx teleharness --demo</code></pre>
+              <button class="cmd-copy" type="button" data-copy="npx teleharness --demo">Копировать</button>
+            </div>
+            <div class="start-foot">
+              <span>Node.js 20+</span>
+              <a class="btn-link" href="docs/getting-started/">Быстрый старт &rarr;</a>
+            </div>
+          </article>
+
+          <article class="start-card" data-reveal data-delay="1">
+            <h3>Один контейнер (Docker)</h3>
+            <p>Готовые multi-arch образы (<code>linux/amd64</code>, <code>linux/arm64</code>) в Docker Hub и GHCR с запуском от non-root без настройки.</p>
+            <div class="code-call">
+              <pre><code>docker run --rm -p 4180:4180 al3x4kov/teleharness</code></pre>
+              <button class="cmd-copy" type="button" data-copy="docker run --rm -p 4180:4180 al3x4kov/teleharness">Копировать</button>
+            </div>
+            <div class="start-foot">
+              <span>Docker Hub и GHCR</span>
+              <a class="btn-link" href="https://hub.docker.com/r/al3x4kov/teleharness" target="_blank" rel="noopener">Docker Hub &rarr;</a>
+            </div>
+          </article>
+
+          <article class="start-card" data-reveal data-delay="2">
+            <h3>Полный self-hosted стек</h3>
+            <p>Пять контейнеров из коробки: Portal, OpenCode, сервер Temporal, воркер пайплайнов и PostgreSQL 16, плюс опциональный Caddy HTTPS и офлайн-голос.</p>
+            <div class="code-call">
+              <pre><code>docker compose --profile selfhosted up -d</code></pre>
+              <button class="cmd-copy" type="button" data-copy="docker compose --profile selfhosted up -d">Копировать</button>
+            </div>
+            <div class="start-foot">
+              <span>Готов к продакшену</span>
+              <a class="btn-link" href="docs/installation/">Установка &rarr;</a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- HONEST COMPARISON -->
+    <section class="section section-surface" id="compare">
+      <div class="wrap">
+        <div class="section-head" data-reveal>
+          <h2>Честное сравнение с аналогами.</h2>
+          <p>Где Teleharness даёт максимальный выигрыш, а где проще взять более лёгкий инструмент.</p>
+        </div>
 
         <div class="compare-wrap" data-reveal>
           <table class="compare-table">
@@ -554,7 +450,7 @@
             <tbody>
               <tr>
                 <th scope="row">CLI-движки в одном UI</th>
-                <td class="col-th">4 (Claude, Codex, Gemini, OpenCode)</td>
+                <td class="col-th">4 (Claude, Codex, ACP, OpenCode)</td>
                 <td>Фокус на Codex</td>
                 <td class="col-ext-sm">Claude, Codex</td>
                 <td class="col-ext-md">Claude, Codex</td>
@@ -562,8 +458,8 @@
                 <td class="col-ext-md">Десктоп multi-CLI</td>
               </tr>
               <tr>
-                <th scope="row">Auto-Relay и кросс-модельное Verify Gate</th>
-                <td class="col-th">Встроено</td>
+                <th scope="row">Auto-Relay и кросс-модельный Verify</th>
+                <td class="col-th">Встроен</td>
                 <td>Нет</td>
                 <td class="col-ext-sm">Нет</td>
                 <td class="col-ext-md">Нет</td>
@@ -571,8 +467,8 @@
                 <td class="col-ext-md">Нет</td>
               </tr>
               <tr>
-                <th scope="row">Файрвол скиллов и MCP (16 правил + Taint)</th>
-                <td class="col-th">Встроено</td>
+                <th scope="row">Firewall скиллов и MCP (16 правил + Taint)</th>
+                <td class="col-th">Встроен</td>
                 <td>Нет</td>
                 <td class="col-ext-sm">Нет</td>
                 <td class="col-ext-md">Нет</td>
@@ -580,8 +476,8 @@
                 <td class="col-ext-md">Нет</td>
               </tr>
               <tr>
-                <th scope="row">Надёжные пайпы Temporal</th>
-                <td class="col-th">Встроено</td>
+                <th scope="row">Долгоживущие пайплайны Temporal</th>
+                <td class="col-th">Встроен</td>
                 <td>Нет</td>
                 <td class="col-ext-sm">Нет</td>
                 <td class="col-ext-md">Нет</td>
@@ -589,8 +485,8 @@
                 <td class="col-ext-md">Нет</td>
               </tr>
               <tr>
-                <th scope="row">Мульти-репо воркспейсы и радар Dev-сервисов</th>
-                <td class="col-th">Встроено</td>
+                <th scope="row">Мульти-репо воркспейсы и радар сервисов</th>
+                <td class="col-th">Встроен</td>
                 <td>Нет</td>
                 <td class="col-ext-sm">Нет</td>
                 <td class="col-ext-md">Нет</td>
@@ -598,17 +494,17 @@
                 <td class="col-ext-md">Нет</td>
               </tr>
               <tr>
-                <th scope="row">11 языков + RTL и мобильная PWA</th>
-                <td class="col-th">Встроено</td>
-                <td>Десктоп</td>
-                <td class="col-ext-sm">Веб / мобильный</td>
-                <td class="col-ext-md">Нативный мобильный</td>
+                <th scope="row">11 языков + Arabic RTL и мобильная PWA</th>
+                <td class="col-th">Встроен</td>
+                <td>Десктоп-приложение</td>
+                <td class="col-ext-sm">Веб / моб.</td>
+                <td class="col-ext-md">Нативное моб.</td>
                 <td class="col-ext-md">Веб-UI</td>
                 <td class="col-ext-md">Десктоп Electron</td>
               </tr>
               <tr>
                 <th scope="row">Лицензия и телеметрия</th>
-                <td class="col-th">MIT · Ноль телеметрии</td>
+                <td class="col-th">MIT · Без телеметрии</td>
                 <td>Open source</td>
                 <td class="col-ext-sm">Open source</td>
                 <td class="col-ext-md">Open source</td>
@@ -620,120 +516,77 @@
         </div>
 
         <div class="tradeoffs-grid" data-reveal>
-          <div class="tradeoff-col">
-            <h3>Когда проще лёгкий клиент</h3>
-            <p>Если вы запускаете один CLI на одном ноутбуке и вам достаточно десктопной обёртки или мобильного клиента без фоновых пайплайнов, T3 Code, Happy или AionUi будут компактнее.</p>
+          <div class="tradeoff-box">
+            <h3>Когда подойдёт более лёгкий инструмент</h3>
+            <p>Если вы используете один CLI на одном ноутбуке и вам нужна простая десктоп-обёртка или мобильный клиент без пайплайнов, файрвола и worktrees, то T3 Code, Happy или AionUi будут компактнее.</p>
           </div>
-          <div class="tradeoff-col">
-            <h3>Когда выигрывает Teleharness</h3>
-            <p>Когда параллельные агенты работают сразу в нескольких репозиториях, нужны кросс-модельная проверка и файрвол на каждый скилл, а подтверждения удобно давать с телефона без доплат за API.</p>
+          <div class="tradeoff-box">
+            <h3>Когда Teleharness окупается с первого дня</h3>
+            <p>Когда вы ведёте параллельных агентов в нескольких репозиториях, хотите кросс-модельную проверку диффов, файрвол навыков/MCP и удобные подтверждения из браузера, телефона или Telegram без доплат за API.</p>
           </div>
-        </div>
-
-        <div class="proof-strip" data-reveal>
-          <div class="proof-intro">Работает напрямую с</div>
-          <div class="proof-names">
-            <span>Claude Code</span>
-            <span>OpenAI Codex</span>
-            <span>Gemini ACP</span>
-            <span>OpenCode</span>
-            <span>Temporal</span>
-            <span>OpenSpec</span>
-          </div>
-        </div>
-
-        <div class="facts-line" data-reveal>
-          <span>Лицензия MIT</span>
-          <span>Ноль телеметрии</span>
-          <span>CI на 3 ОС (Linux, macOS, Windows)</span>
-          <span>OpenSSF Scorecard 6.5/10</span>
-          <span>Sigstore npm provenance</span>
         </div>
       </div>
     </section>
 
-    <!-- SECTION 6: FAQ -->
+    <!-- FAQ -->
     <section class="section" id="faq">
-      <div class="wrap">
-        <div class="faq-grid">
-          <div data-reveal>
-            <h2 class="faq-list-title">Частые вопросы</h2>
-            <ul class="faq-index">
-              <li class="faq-item is-open" data-faq-item>
-                <button class="faq-btn" type="button" data-faq-btn aria-expanded="true">
-                  <span class="faq-dot" aria-hidden="true"></span>
-                  <span>Что такое Teleharness?</span>
-                </button>
-                <p class="faq-mobile-answer">Teleharness это открытый (MIT) self-hosted веб-пульт и мобильная PWA для локальных CLI-агентов программирования: Claude Code, OpenAI Codex, Gemini ACP и OpenCode. Это независимый инструмент разработчика, не связанный с Telegram.</p>
-              </li>
-              <li class="faq-item" data-faq-item>
-                <button class="faq-btn" type="button" data-faq-btn aria-expanded="false">
-                  <span class="faq-dot" aria-hidden="true"></span>
-                  <span>Нужна ли отдельная оплата API за токены?</span>
-                </button>
-                <p class="faq-mobile-answer">Нет. Teleharness запускает настоящие локальные CLI на вашей машине или в контейнере, поэтому использует уже оплаченные подписки Claude, ChatGPT, Google или локальный OpenCode и сохраняет все ваши скиллы и MCP-серверы.</p>
-              </li>
-              <li class="faq-item" data-faq-item>
-                <button class="faq-btn" type="button" data-faq-btn aria-expanded="false">
-                  <span class="faq-dot" aria-hidden="true"></span>
-                  <span>Как работает файрвол скиллов и MCP?</span>
-                </button>
-                <p class="faq-mobile-answer">Каждый сторонний скилл и вызов MCP проходит через шестнадцать статических AST- и dataflow-правил плюс режим Taint до запуска. Опасные команды шелла, чтение секретов и сторонние сетевые запросы блокируются или логируются.</p>
-              </li>
-              <li class="faq-item" data-faq-item>
-                <button class="faq-btn" type="button" data-faq-btn aria-expanded="false">
-                  <span class="faq-dot" aria-hidden="true"></span>
-                  <span>В Docker работает только демо или весь стек?</span>
-                </button>
-                <p class="faq-mobile-answer">И то, и другое. Команда docker run --rm -p 4180:4180 al3x4kov/teleharness поднимает 10-секундное multi-arch демо, а docker compose --profile selfhosted up -d запускает Claude Code, Codex, OpenCode 2.2.6, Temporal, PostgreSQL, голос и опциональный Caddy HTTPS.</p>
-              </li>
-              <li class="faq-item" data-faq-item>
-                <button class="faq-btn" type="button" data-faq-btn aria-expanded="false">
-                  <span class="faq-dot" aria-hidden="true"></span>
-                  <span>Как безопасно подключиться с телефона?</span>
-                </button>
-                <p class="faq-mobile-answer">По умолчанию Teleharness слушает только localhost. Для доступа с телефона подключитесь через Tailscale или включите встроенный профиль Caddy HTTPS (--profile tls), чтобы получать Web Push уведомления и использовать голосовой ввод в PWA.</p>
-              </li>
-            </ul>
-          </div>
+      <div class="wrap faq-layout">
+        <div class="faq-intro" data-reveal>
+          <h2>Частые вопросы</h2>
+          <p>Короткие ответы про подписки, безопасность, Docker и доступ с телефона. Подробная диагностика и рецепты собраны в руководстве пользователя.</p>
+          <a class="btn-link" href="docs/troubleshooting/">Открыть решение проблем и FAQ &rarr;</a>
+        </div>
 
-          <div class="faq-pane" data-reveal data-delay="1">
-            <p class="faq-answer" data-faq-answer aria-live="polite">
-              Teleharness это открытый (MIT) self-hosted веб-пульт и мобильная PWA для локальных CLI-агентов программирования: Claude Code, OpenAI Codex, Gemini ACP и OpenCode. Это независимый инструмент разработчика, не связанный с Telegram.
-            </p>
-          </div>
+        <div class="faq-list" data-reveal data-delay="1">
+          <details class="faq-item" open>
+            <summary>Что такое Teleharness?</summary>
+            <div class="faq-body">
+              Teleharness — открытый (MIT) self-hosted веб-пульт и мобильная PWA для локальных CLI-агентов: Claude Code, OpenAI Codex, ACP-агентов (например Google Antigravity и GitHub Copilot) и OpenCode. Это независимый инструмент разработчика, не связанный с Telegram.
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Нужна ли отдельная оплата API за токены?</summary>
+            <div class="faq-body">
+              Нет. Teleharness запускает официальные локальные CLI на вашей машине или в контейнере, поэтому использует уже оплаченные подписки Claude, ChatGPT, Google, GitHub Copilot или локальный OpenCode и сохраняет ваши локальные скиллы, MCP-серверы и git-конфиг.
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Как работает 16-правильный файрвол скиллов и MCP?</summary>
+            <div class="faq-body">
+              Каждый сторонний скилл и вызов MCP проходит через шестнадцать статических AST- и dataflow-правил, SHA-256 lockfile против rug-pull и режим Taint до выполнения. Подозрительные команды шелла, чтение секретов и утечки данных помечаются или блокируются с полным журналом аудита.
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>В Docker работает только демо или весь self-hosted стек?</summary>
+            <div class="faq-body">
+              И то, и другое. Команда <code>docker run --rm -p 4180:4180 al3x4kov/teleharness</code> запускает готовое multi-arch демо за десять секунд, а <code>docker compose --profile selfhosted up -d</code> поднимает полный стек из 5 контейнеров с Claude Code, Codex, OpenCode, Temporal, PostgreSQL, офлайн-голосом и опциональным Caddy HTTPS.
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Как безопасно подключиться с телефона?</summary>
+            <div class="faq-body">
+              По умолчанию Teleharness слушает только localhost. Для удалённого доступа с телефона подключитесь через Tailscale или включите встроенный профиль Caddy HTTPS (<code>--profile tls</code>), отсканируйте одноразовый QR-код в «Настройки &rarr; Подключить телефон» и установите PWA на домашний экран.
+            </div>
+          </details>
         </div>
       </div>
     </section>
 
-    <!-- SECTION 7: Closing CTA -->
+    <!-- CLOSING CTA -->
     <section class="cta-band">
-      <div class="wrap cta-grid">
+      <div class="wrap cta-inner">
         <div class="cta-copy">
-          <h2>
-            <span class="line-mask"><span class="line-inner">Ваши агенты.</span></span>
-            <span class="line-mask"><span class="line-inner">Ваши правила.</span></span>
-          </h2>
-          <p>Откройте живой интерфейс прямо в браузере или запустите Teleharness локально на порту 4180 за десять секунд.</p>
+          <h2>Возьмите CLI-агентов под полный контроль.</h2>
+          <p>Откройте живое интерактивное демо прямо в браузере, без установки, регистрации и телеметрии.</p>
         </div>
-
-        <div class="cta-dialog" data-ui data-cta-dialog>
-          <div class="dialog-title">Запустить сессию Teleharness</div>
-
-          <label class="dialog-label">
-            <span>Папка проекта</span>
-            <input class="dialog-input" type="text" value="~/projects/my-app" data-cta-path>
-          </label>
-
-          <div class="dialog-seg" role="group" aria-label="Способ запуска">
-            <button class="dialog-seg-btn" type="button" data-cta-mode="demo" aria-pressed="true">Демо</button>
-            <button class="dialog-seg-btn" type="button" data-cta-mode="npm" aria-pressed="false">npm CLI</button>
-            <button class="dialog-seg-btn" type="button" data-cta-mode="docker" aria-pressed="false">Docker</button>
-          </div>
-
-          <pre class="dialog-cmd"><code data-cta-cmd>npx teleharness --demo</code></pre>
-
-          <a class="dialog-submit" href="../demo/?lang=ru" data-cta-submit>Открыть живое демо в браузере</a>
+        <div class="cta-actions">
+          <a class="btn-primary" href="../demo/?lang=ru">Открыть живое демо</a>
+          <a class="btn-surface" href="docs/">Читать документацию</a>
+          <a class="btn-surface" href="https://github.com/al3x4kov/teleharness" target="_blank" rel="noopener">GitHub</a>
         </div>
       </div>
     </section>
@@ -742,7 +595,7 @@
   <footer class="site-footer">
     <div class="wrap footer-grid">
       <div class="footer-left">Teleharness · Self-hosted пульт для CLI-агентов</div>
-      <nav class="footer-links" aria-label="Ссылки подвала">
+      <nav class="footer-links" aria-label="Ссылки в подвале">
         <a href="docs/">Документация</a>
         <a href="../demo/?lang=ru">Живое демо</a>
         <a href="llms.txt">llms.txt</a>

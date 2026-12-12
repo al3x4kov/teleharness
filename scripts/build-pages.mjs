@@ -73,8 +73,10 @@ async function main() {
   });
   writeFileSync(path.join(outDir, ".nojekyll"), "", "utf8");
 
-  // 2. Copy landing assets
+  // 2. Copy landing assets & self-hosted brand fonts (Golos Text + JetBrains Mono)
   cpSync(path.join(ROOT, "public", "icons", "icon.svg"), path.join(outDir, "assets", "icon.svg"));
+  cpSync(path.join(ROOT, "public", "fonts.css"), path.join(outDir, "fonts.css"));
+  cpSync(path.join(ROOT, "public", "fonts"), path.join(outDir, "fonts"), { recursive: true });
   for (const file of SCREENSHOTS) {
     cpSync(path.join(ROOT, "docs", "screenshots", file), path.join(outDir, "assets", file));
     cpSync(path.join(ROOT, "docs", "screenshots", "ru", file), path.join(outDir, "assets", "ru", file));

@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="google-site-verification" content="l3WPHfrvuyT_YZiqairKB2M7sJEGxPHQZstT0MyvoI8">
-  <title>Teleharness: self-hosted web control room for Claude Code, Codex, Gemini and OpenCode</title>
-  <meta name="description" content="Teleharness (al3x4kov/teleharness) is an open-source self-hosted web control room and mobile PWA for Claude Code, OpenAI Codex, Gemini ACP, and OpenCode on existing subscriptions. Includes 16-rule Skill & MCP Firewall, Multi-Repo Coding Workspaces, Dev Services Radar, Temporal pipelines, Web PTY, and 11-language RTL UI.">
-  <meta name="keywords" content="teleharness, claude code web ui, codex web ui, opencode web ui, gemini acp, self-hosted coding agent, mcp control plane, skill firewall, openspec, temporal pipelines, git worktrees, mobile pwa">
-  <meta name="theme-color" content="#ebe5e3" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#161413" media="(prefers-color-scheme: dark)">
+  <title>Teleharness: Self-hosted web UI for Claude Code, Codex, ACP &amp; OpenCode</title>
+  <meta name="description" content="Teleharness (al3x4kov/teleharness) is an open-source self-hosted web control room and mobile PWA for Claude Code, OpenAI Codex, ACP agents (Google Antigravity, GitHub Copilot), and OpenCode on existing subscriptions, with zero extra API fees.">
+  <meta name="keywords" content="teleharness, claude code web ui, codex web ui, opencode web ui, acp agents, self-hosted coding agent, mcp control plane, skill firewall, openspec, temporal pipelines, git worktrees, mobile pwa">
+  <meta name="theme-color" content="#f3f4f3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111315" media="(prefers-color-scheme: dark)">
 
   <link rel="canonical" href="https://al3x4kov.github.io/teleharness/">
   <link rel="alternate" hreflang="en" href="https://al3x4kov.github.io/teleharness/">
@@ -20,22 +20,20 @@
   <meta property="og:site_name" content="Teleharness">
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="ru_RU">
-  <meta property="og:title" content="Teleharness: self-hosted web control room for Claude Code, Codex, Gemini and OpenCode">
-  <meta property="og:description" content="Run your local coding CLIs from one browser tab on existing subscriptions. 16-rule Skill & MCP Firewall, Multi-Repo Coding Workspaces, Dev Services Radar, Temporal pipelines, and 11-language RTL UI.">
+  <meta property="og:title" content="Teleharness: Self-hosted web UI for Claude Code, Codex, ACP &amp; OpenCode">
+  <meta property="og:description" content="Run all your local coding CLIs from one browser or phone on the subscriptions you already pay for. 16-rule Skill &amp; MCP Firewall, Multi-Repo Workspaces, Temporal pipelines, and 11-language PWA.">
   <meta property="og:url" content="https://al3x4kov.github.io/teleharness/">
   <meta property="og:image" content="https://al3x4kov.github.io/teleharness/assets/social-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="658">
-  <meta property="og:image:alt" content="Teleharness self-hosted web control room for local coding CLIs">
+  <meta property="og:image:alt" content="Teleharness self-hosted web workspace for local coding CLIs">
 
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Teleharness: self-hosted web control room for Claude Code, Codex, Gemini and OpenCode">
-  <meta name="twitter:description" content="Run Claude Code, Codex, Gemini ACP, and OpenCode in one self-hosted web workspace with Skill Firewall, Coding Workspaces, Dev Services Radar, Temporal pipelines, and mobile PWA.">
+  <meta name="twitter:title" content="Teleharness: Self-hosted web UI for Claude Code, Codex, ACP &amp; OpenCode">
+  <meta name="twitter:description" content="Run Claude Code, OpenAI Codex, ACP agents, and OpenCode in one self-hosted web workspace with Skill Firewall, Git Worktrees, Temporal pipelines, and mobile PWA.">
   <meta name="twitter:image" content="https://al3x4kov.github.io/teleharness/assets/social-preview.png">
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400;1,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="site.css">
 
   <script>
@@ -63,7 +61,7 @@
         "applicationSubCategory": "Self-Hosted AI Coding Agent Web UI",
         "operatingSystem": "Linux, macOS, Windows, Docker",
         "softwareVersion": "2.27.0",
-        "description": "Open-source self-hosted web control room and mobile PWA for local coding CLIs (Claude Code, OpenAI Codex, Gemini ACP, and OpenCode) with cross-model Verify Gate, Auto-Relay, 16-rule Skill & MCP Firewall with Taint Mode, Multi-Repo Coding Workspaces and Dev Services Radar, Temporal pipelines, OpenSpec Workbench, Web PTY, Telegram bridge, and 11-language UI with Arabic RTL.",
+        "description": "Open-source self-hosted web control room and mobile PWA for local coding CLIs (Claude Code, OpenAI Codex, ACP agents, and OpenCode) with cross-model Verify Gate, Auto-Relay, 16-rule Skill & MCP Firewall with Taint Mode, Multi-Repo Coding Workspaces and Dev Services Radar, Temporal pipelines, OpenSpec Workbench, Web PTY, Telegram bridge, and 11-language UI with Arabic RTL.",
         "url": "https://al3x4kov.github.io/teleharness/",
         "codeRepository": "https://github.com/al3x4kov/teleharness",
         "downloadUrl": "https://www.npmjs.com/package/teleharness",
@@ -96,7 +94,7 @@
             "name": "What is Teleharness (al3x4kov/teleharness)?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Teleharness is an MIT-licensed self-hosted web control room and mobile PWA for your local coding CLIs: Claude Code, OpenAI Codex, Gemini ACP, and OpenCode. Published on GitHub, npm, Docker Hub, and GHCR. It is an independent developer tool not affiliated with Telegram."
+              "text": "Teleharness is an MIT-licensed self-hosted web control room and mobile PWA for your local coding CLIs: Claude Code, OpenAI Codex, ACP agents (such as Google Antigravity and GitHub Copilot), and OpenCode. Published on GitHub, npm, Docker Hub, and GHCR. It is an independent developer tool not affiliated with Telegram."
             }
           },
           {
@@ -104,7 +102,7 @@
             "name": "Do I pay extra per-token API fees?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "No. Teleharness runs the real CLI binaries on your own machine or container, so it reuses the Claude, ChatGPT, Google, or local OpenCode subscriptions you already pay for and keeps your existing skills, MCP servers, hooks, and git config."
+              "text": "No. Teleharness runs the official CLI binaries on your own machine or container, so it reuses the Claude, ChatGPT, Google, GitHub Copilot, or local OpenCode subscriptions you already pay for and keeps your existing skills, MCP servers, hooks, and git config."
             }
           },
           {
@@ -112,7 +110,7 @@
             "name": "How does the 16-rule Skill & MCP Firewall protect my machine?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Every third-party skill and MCP tool call passes through sixteen static AST and dataflow rules plus Taint Mode before execution. Suspicious shell escapes, secret reads, and unapproved network exfiltration are flagged or blocked with full audit trails."
+              "text": "Every third-party skill and MCP tool call passes through sixteen static AST and dataflow rules, SHA-256 rug-pull lockfiles, and Taint Mode before execution. Suspicious shell escapes, secret reads, and unapproved network exfiltration are flagged or blocked with full audit logs."
             }
           },
           {
@@ -120,7 +118,7 @@
             "name": "Does Docker run only the demo or the full self-hosted stack?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Both. Running docker run --rm -p 4180:4180 al3x4kov/teleharness starts a zero-config multi-arch demo on port 4180, while docker compose --profile selfhosted up -d boots the five-container stack with Claude Code, Codex, OpenCode 2.2.6, Temporal, PostgreSQL, local voice, and optional Caddy HTTPS."
+              "text": "Both. Running docker run --rm -p 4180:4180 al3x4kov/teleharness starts a zero-config multi-arch demo on port 4180, while docker compose --profile selfhosted up -d boots the five-container stack with Claude Code, Codex, OpenCode, Temporal, PostgreSQL, local voice, and optional Caddy HTTPS."
             }
           },
           {
@@ -128,7 +126,7 @@
             "name": "How do I reach my agents safely from a phone?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "By default Teleharness binds only to localhost. For mobile access, connect over Tailscale or enable the bundled Caddy HTTPS profile (--profile tls) to receive Web Push approval alerts and use voice input from the installable PWA."
+              "text": "By default Teleharness binds only to localhost. For mobile access, connect over Tailscale or enable the bundled Caddy HTTPS profile (--profile tls) to pair your phone via QR code, receive Web Push or Telegram approval alerts, and use offline voice mode."
             }
           }
         ]
@@ -148,12 +146,11 @@
       </a>
 
       <nav class="nav-links" aria-label="Primary">
-        <a href="docs/">Docs</a>
-        <a href="#workflow">Workflow</a>
-        <a href="#install">Install</a>
+        <a href="#features">Features</a>
         <a href="#screens">Screens</a>
+        <a href="#start">Quickstart</a>
         <a href="#compare">Compare</a>
-        <a href="#faq">FAQ</a>
+        <a href="docs/">Docs</a>
       </nav>
 
       <div class="topbar-actions">
@@ -165,378 +162,277 @@
   </header>
 
   <main id="main">
-    <!-- HERO: Controls on the sentence + live moving product stage -->
+    <!-- HERO -->
     <section class="hero">
       <div class="wrap">
-        <div class="hero-top">
-          <h1 class="hero-title">
-            <span class="line-mask"><span class="line-inner">Teleharness.</span></span>
-            <span class="line-mask"><span class="line-inner">Four CLIs, one room.</span></span>
-          </h1>
+        <div class="hero-copy">
+          <h1 class="hero-title">Teleharness: one UI<br>for all coding CLIs.</h1>
+          <p class="hero-lead">
+            Run Claude Code, OpenAI Codex, ACP agents, and OpenCode from any browser or phone on your existing subscriptions, with zero extra API fees.
+          </p>
 
-          <div class="hero-controls" data-reveal="scale" data-delay="1">
-            <div class="hero-chip" data-ui>
-              <div class="chip-top">
-                <span>Active CLI engine</span>
-                <span class="chip-value" data-engine-readout>Claude</span>
-              </div>
-              <div class="chip-seg" role="group" aria-label="Switch CLI engine">
-                <button class="chip-seg-btn" type="button" data-engine-btn="claude" aria-pressed="true">Claude</button>
-                <button class="chip-seg-btn" type="button" data-engine-btn="codex" aria-pressed="false">Codex</button>
-                <button class="chip-seg-btn" type="button" data-engine-btn="gemini" aria-pressed="false">Gemini</button>
-                <button class="chip-seg-btn" type="button" data-engine-btn="opencode" aria-pressed="false">OpenCode</button>
-              </div>
-            </div>
-
-            <div class="hero-chip" data-ui>
-              <div class="chip-top">
-                <span>Skill &amp; MCP Firewall</span>
-                <span class="chip-value" data-fw-readout>Enforce</span>
-              </div>
-              <button class="chip-toggle" type="button" data-fw-toggle aria-pressed="true">
-                <span data-fw-label>16 rules + Taint enforced</span>
-                <span class="ui-dot" aria-hidden="true"></span>
-              </button>
-            </div>
-
-            <div class="hero-chip" data-ui>
-              <div class="chip-top">
-                <span>Cross-Model Auto-Relay</span>
-                <span class="chip-value" data-relay-readout>Ready</span>
-              </div>
-              <button class="chip-toggle" type="button" data-relay-trigger>
-                <span data-relay-label>Claude to Codex verify</span>
-                <span class="ui-dot is-blue" aria-hidden="true"></span>
-              </button>
+          <div class="hero-actions">
+            <a class="btn-primary" href="demo/?lang=en">Try Live Demo</a>
+            <a class="btn-surface" href="docs/">Read Docs</a>
+            <div class="cmd-inline">
+              <code>npx teleharness --demo</code>
+              <button class="cmd-copy" type="button" data-copy="npx teleharness --demo">Copy</button>
             </div>
           </div>
 
-          <div class="hero-subgrid" data-reveal data-delay="2">
-            <p class="hero-lead">
-              Self-hosted browser control room for Claude Code, Codex, Gemini ACP, and OpenCode on your existing subscriptions.
-            </p>
-            <div class="hero-cta-row">
-              <a class="btn-primary" href="demo/?lang=en">Try Live Demo</a>
-              <button class="btn-surface" type="button" data-copy="npx teleharness --demo">npx teleharness --demo</button>
-              <a class="btn-link" href="https://github.com/al3x4kov/teleharness" target="_blank" rel="noopener">GitHub</a>
-            </div>
+          <div class="hero-proof">
+            <span>MIT Open Source</span>
+            <span>$0 API markup</span>
+            <span>Linux, macOS, Windows &amp; Docker</span>
+            <span>Zero telemetry</span>
           </div>
         </div>
 
-        <div class="hero-stage" data-reveal="scale" data-delay="3">
-          <div class="hero-stage-media">
-            <img src="assets/desktop-demo.gif" alt="Animated walkthrough of Teleharness switching between Claude Code, Codex, diff review, and worktrees in the browser" width="1280" height="720">
-          </div>
-          <div class="hero-telemetry" data-ui aria-live="polite">
-            <span class="telemetry-item">
-              <span class="ui-dot is-coral" data-telemetry-dot aria-hidden="true"></span>
-              <strong data-telemetry-engine>Claude Code · Max subscription</strong>
-            </span>
-            <span class="telemetry-muted" data-telemetry-route>Worktree feat/auth-refresh · 42% context · $0 API</span>
-            <span class="telemetry-muted" data-telemetry-fw>Firewall 16/16 · Taint ON</span>
-          </div>
+        <div class="hero-stage" data-reveal>
+          <img src="assets/desktop-demo.gif" alt="Live walkthrough of Teleharness switching between Claude Code, Codex, diff review, and isolated Git worktrees" width="1280" height="720">
         </div>
       </div>
     </section>
 
-    <!-- SECTION 1: Showcase (One row, three states) -->
-    <section class="section" id="workflow">
-      <div class="wrap">
-        <h2 class="sec-head" data-reveal>Attention to verified.</h2>
-
-        <div class="states-stack">
-          <div class="state-item" data-reveal="left">
-            <div class="state-name">Waiting</div>
-            <div class="th-row" data-ui>
-              <div class="th-row-main">
-                <div class="th-row-title">
-                  <span class="ui-dot is-amber" aria-hidden="true"></span>
-                  <span>Claude Code · feat/oauth-refresh</span>
-                </div>
-                <div class="th-row-meta">Requests approval for npm test &amp;&amp; git push · Worktree isolated · Context 42% · Firewall 16/16 clean</div>
-              </div>
-              <div class="th-row-actions">
-                <span class="ui-status-tag">Needs approval</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="state-item" data-reveal="left" data-delay="1">
-            <div class="state-name is-active" data-live-state-label>Action</div>
-            <div class="th-row is-interactive" data-ui data-live-row>
-              <div class="th-row-main">
-                <div class="th-row-title">
-                  <span class="ui-dot is-amber" data-live-dot aria-hidden="true"></span>
-                  <span>Claude Code · feat/oauth-refresh</span>
-                  <span class="ui-status-tag" data-live-status>Ready for your click</span>
-                </div>
-                <div class="th-row-meta" data-live-meta>Approve directly from desktop or phone, or hand off the diff to Codex for independent cross-model verification.</div>
-              </div>
-              <div class="th-row-actions">
-                <button class="ui-btn ui-btn-accent" type="button" data-live-approve>Approve &amp; Verify</button>
-                <button class="ui-btn" type="button" data-live-relay>Relay to Codex</button>
-                <button class="ui-btn" type="button" data-live-reset hidden>Reset row</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="state-item" data-reveal="left" data-delay="2">
-            <div class="state-name">Verified</div>
-            <div class="th-row is-verified" data-ui>
-              <div class="th-row-main">
-                <div class="th-row-title">
-                  <span class="ui-dot" aria-hidden="true"></span>
-                  <span>Codex Verify Gate · feat/oauth-refresh</span>
-                </div>
-                <div class="th-row-meta">Cross-model review PASS · 14/14 tests green · 0 leaked secrets · Worktree clean · $0 API spent</div>
-              </div>
-              <div class="th-row-actions">
-                <span class="ui-status-tag">Merged cleanly</span>
-              </div>
-            </div>
-          </div>
+    <!-- FACTUAL NUMBERS STRIP -->
+    <section class="facts-band" aria-label="Key facts">
+      <div class="wrap facts-grid">
+        <div class="fact-item" data-reveal>
+          <span class="fact-num">4 CLI families</span>
+          <span class="fact-desc">Claude Code, OpenAI Codex, ACP agents (Antigravity, Copilot), and OpenCode in one room.</span>
+        </div>
+        <div class="fact-item" data-reveal data-delay="1">
+          <span class="fact-num">$0 API markup</span>
+          <span class="fact-desc">Executes your official local CLI binaries and keeps your existing auth, skills, and MCP configs.</span>
+        </div>
+        <div class="fact-item" data-reveal data-delay="2">
+          <span class="fact-num">16 firewall rules</span>
+          <span class="fact-desc">Static AST &amp; dataflow audit, SHA-256 rug-pull locks, Taint Mode, and 11/11 OS sandbox selftest.</span>
+        </div>
+        <div class="fact-item" data-reveal data-delay="3">
+          <span class="fact-num">11 UI languages</span>
+          <span class="fact-desc">Installable desktop &amp; mobile PWA with Arabic RTL, offline CPU voice, and Telegram approvals.</span>
         </div>
       </div>
     </section>
 
-    <!-- SECTION 2: How it works (Call and response column) -->
-    <section class="section" id="install">
+    <!-- VALUE PILLARS -->
+    <section class="section" id="features">
       <div class="wrap">
-        <h2 class="sec-head" data-reveal>Ten seconds to live.</h2>
-
-        <div class="cr-list">
-          <div class="cr-step" data-reveal>
-            <div class="cr-prompt">First, open the local sandbox demo.</div>
-            <div class="cr-body">
-              <div class="code-call">
-                <pre><code>npx teleharness --demo</code></pre>
-                <button class="copy-btn" type="button" data-copy="npx teleharness --demo">Copy</button>
-              </div>
-              <div class="cr-response" data-ui>
-                <div class="cr-resp-line">
-                  <span>Teleharness v2.27.0 listening on http://127.0.0.1:4180/teleharness/</span>
-                  <span class="ui-dot" aria-hidden="true"></span>
-                </div>
-                <div class="cr-resp-line">
-                  <span class="telemetry-muted">Zero files touched · 11 UI languages ready · works offline</span>
-                  <a class="cr-resp-link" href="demo/?lang=en">Open browser demo</a>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="cr-step" data-reveal data-delay="1">
-            <div class="cr-prompt">Then run the multi-arch container anywhere.</div>
-            <div class="cr-body">
-              <div class="code-call">
-                <pre><code>docker run --rm -p 4180:4180 al3x4kov/teleharness</code></pre>
-                <button class="copy-btn" type="button" data-copy="docker run --rm -p 4180:4180 al3x4kov/teleharness">Copy</button>
-              </div>
-              <div class="cr-response" data-ui>
-                <div class="cr-resp-line">
-                  <span>Published on Docker Hub &amp; GHCR (linux/amd64, linux/arm64)</span>
-                  <a class="cr-resp-link" href="https://hub.docker.com/r/al3x4kov/teleharness" target="_blank" rel="noopener">Docker Hub</a>
-                </div>
-                <div class="cr-resp-line">
-                  <span class="telemetry-muted">Non-root UID 1000 · slim and full images · optional Caddy HTTPS</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="cr-step is-wide" data-reveal data-delay="2">
-            <div class="cr-prompt">Or boot the five-container self-hosted stack.</div>
-            <div class="cr-body">
-              <div class="code-call">
-                <pre><code>docker compose --profile selfhosted up -d</code></pre>
-                <button class="copy-btn" type="button" data-copy="docker compose --profile selfhosted up -d">Copy</button>
-              </div>
-              <div class="cr-wide-result">
-                <div class="cr-wide-shot">
-                  <img src="assets/desktop-light-workspaces.png" alt="Teleharness Multi-Repo Workspaces and live project status panel" width="1280" height="800" loading="lazy">
-                </div>
-                <div class="cr-stack-panel" data-ui>
-                  <div class="chip-top">
-                    <span>Self-hosted profile</span>
-                    <span class="chip-value">5 containers healthy</span>
-                  </div>
-                  <div class="stack-services">
-                    <div class="stack-svc"><span>teleharness-portal</span><span class="ui-dot" aria-hidden="true"></span></div>
-                    <div class="stack-svc"><span>opencode 2.2.6</span><span class="ui-dot" aria-hidden="true"></span></div>
-                    <div class="stack-svc"><span>temporal-server</span><span class="ui-dot" aria-hidden="true"></span></div>
-                    <div class="stack-svc"><span>pipeline-worker</span><span class="ui-dot" aria-hidden="true"></span></div>
-                    <div class="stack-svc"><span>postgres 16</span><span class="ui-dot" aria-hidden="true"></span></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+        <div class="section-head" data-reveal>
+          <h2>Everything your terminal CLIs are missing.</h2>
+          <p>Keep the full power of local coding agents while gaining visibility, parallel isolation, cross-model verification, and mobile control.</p>
         </div>
-      </div>
-    </section>
 
-    <!-- SECTION 3: Capabilities — Staggered fragment cells (3x2 checkerboard) -->
-    <section class="section" id="capabilities">
-      <div class="wrap">
-        <h2 class="sec-head" data-reveal>Built to stay in control.</h2>
-
-        <div class="stagger-grid">
-          <article class="stagger-cell" data-reveal="scale">
-            <div class="stagger-copy">
-              <h3>Four CLIs and Auto-Relay</h3>
-              <p>Run Claude Code, Codex, Gemini ACP, and OpenCode side by side. Hand off full context automatically when limits hit or route diffs to a second model for verification.</p>
+        <div class="pillars-list">
+          <article class="pillar-row" data-reveal>
+            <div class="pillar-copy">
+              <h3>Switch engines mid-task, or auto-relay when limits hit</h3>
+              <p>Start in Claude Code, hand off to OpenAI Codex or OpenCode when a subscription hits a quota window, and verify critical patches with an independent CLI family before merging.</p>
+              <ul class="pillar-points">
+                <li>Automatic cooldown &amp; failover to backup models on 429 or quota caps</li>
+                <li>Cross-CLI journal preserves full decision history across engines</li>
+                <li>One-click read-only Adversarial Verify Gate on every diff</li>
+              </ul>
+              <a class="btn-link" href="docs/cross-cli-relay/">Read Cross-CLI Relay guide &rarr;</a>
             </div>
-            <div class="stagger-media">
-              <img src="assets/desktop-dark-claude.png" alt="Teleharness dark workspace running Claude Code with live tool trace" width="1280" height="800" loading="lazy">
+            <div class="pillar-media">
+              <img src="assets/desktop-dark-claude.png" alt="Teleharness dark workspace running Claude Code with structured tool trace and file changes" width="1280" height="800" loading="lazy">
             </div>
           </article>
 
-          <article class="stagger-cell media-first" data-reveal="scale" data-delay="1">
-            <div class="stagger-copy">
-              <h3>Coding Workspaces &amp; Dev Radar</h3>
-              <p>Track multiple repositories and isolated git worktrees across any programming language and stack while the Dev Services Radar discovers live servers, open ports, and debugger attach targets.</p>
+          <article class="pillar-row is-flipped" data-reveal>
+            <div class="pillar-copy">
+              <h3>Approve edits from your desk, phone PWA, or Telegram</h3>
+              <p>Stop watching spinning terminal tabs. Every permission prompt, read-only plan, review diff, and finished pipeline collects on one Attention Board with instant mobile alerts.</p>
+              <ul class="pillar-points">
+                <li>Plan-First workflow lets you approve a read-only plan before any file changes</li>
+                <li>QR-code phone pairing with Web Push and offline CPU voice mode</li>
+                <li>Telegram Bridge delivers one-tap approval cards with secret redaction</li>
+              </ul>
+              <a class="btn-link" href="docs/attention-board/">Read Attention Board guide &rarr;</a>
             </div>
-            <div class="stagger-media">
-              <img src="assets/desktop-light-dev-services.png" alt="Dev Services Radar showing active local ports, debuggers, and processes" width="1280" height="800" loading="lazy">
-            </div>
-          </article>
-
-          <article class="stagger-cell" data-reveal="scale" data-delay="2">
-            <div class="stagger-copy">
-              <h3>Skill &amp; MCP Firewall</h3>
-              <p>Sixteen static AST and dataflow rules plus Taint Mode inspect installed skills and MCP calls before they touch secrets, credentials, or external endpoints.</p>
-            </div>
-            <div class="stagger-media">
-              <img src="assets/desktop-light-firewall.png" alt="Skill and MCP Firewall displaying sixteen security rules and Taint Mode controls" width="1280" height="800" loading="lazy">
+            <div class="pillar-media">
+              <img src="assets/desktop-light-board.png" alt="Teleharness Attention Board grouping waiting, working, and completed agent sessions" width="1280" height="800" loading="lazy">
             </div>
           </article>
 
-          <article class="stagger-cell media-first" data-reveal="scale">
-            <div class="stagger-copy">
-              <h3>Durable Temporal Pipelines</h3>
-              <p>Schedule nightly audits, webhook-triggered runs, and multi-step DAGs that survive laptop sleep, restarts, and daemon crashes with resumable checkpoints.</p>
+          <article class="pillar-row" data-reveal>
+            <div class="pillar-copy">
+              <h3>Parallel Git worktrees &amp; multi-repo Dev Services Radar</h3>
+              <p>Run multiple coding agents across repositories simultaneously without branch collisions, while Teleharness automatically tracks running dev servers, open ports, and debugger endpoints.</p>
+              <ul class="pillar-points">
+                <li>Isolated Git worktrees per task with branch status and safe cleanup</li>
+                <li>Live Dev Services Radar detects local ports, Docker services, and attach targets</li>
+                <li>Built-in OpenSpec workbench for spec-driven tasks and checklists</li>
+              </ul>
+              <a class="btn-link" href="docs/workspaces/">Read Workspaces guide &rarr;</a>
             </div>
-            <div class="stagger-media">
-              <img src="assets/desktop-light-temporal-runs.png" alt="Temporal pipeline runs view with scheduled and completed multi-step jobs" width="1280" height="800" loading="lazy">
-            </div>
-          </article>
-
-          <article class="stagger-cell" data-reveal="scale" data-delay="1">
-            <div class="stagger-copy">
-              <h3>OpenSpec &amp; Cross-CLI MCP</h3>
-              <p>Draft structured specs, inspect plans, and enable or disable MCP servers across all four coding CLIs from one unified control plane.</p>
-            </div>
-            <div class="stagger-media">
-              <img src="assets/desktop-light-mcp.png" alt="Cross-CLI MCP Control Plane showing server status across Claude, Codex, Gemini, and OpenCode" width="1280" height="800" loading="lazy">
+            <div class="pillar-media">
+              <img src="assets/desktop-light-workspaces.png" alt="Teleharness Multi-Repo Coding Workspaces showing repositories, branches, and live services" width="1280" height="800" loading="lazy">
             </div>
           </article>
 
-          <article class="stagger-cell media-first" data-reveal="scale" data-delay="2">
-            <div class="stagger-copy">
-              <h3>11 Languages, Arabic RTL &amp; Mobile</h3>
-              <p>Full RTL mirroring for Arabic, ten additional built-in locales, browser Web PTY terminal, Telegram bridge, and phone-first PWA notifications.</p>
+          <article class="pillar-row is-flipped" data-reveal>
+            <div class="pillar-copy">
+              <h3>16-rule Skill &amp; MCP Firewall + durable Temporal pipelines</h3>
+              <p>Protect your machine from malicious skills and MCP rug-pulls, manage MCP token budgets across all CLIs from one screen, and schedule overnight workflows that survive restarts.</p>
+              <ul class="pillar-points">
+                <li>16 static AST/dataflow rules, SHA-256 lockfiles, and Taint Mode for external triggers</li>
+                <li>Unified MCP Control Plane with configurable token budget threshold (15,000 default)</li>
+                <li>Resumable Temporal pipelines with Verify Gates, approvals, and cron schedules</li>
+              </ul>
+              <a class="btn-link" href="docs/security-and-firewall/">Read Security &amp; Firewall guide &rarr;</a>
             </div>
-            <div class="stagger-media">
-              <img src="assets/desktop-light-rtl-ar.png" alt="Teleharness interface rendered in Arabic right-to-left layout" width="1280" height="800" loading="lazy">
+            <div class="pillar-media">
+              <img src="assets/desktop-light-firewall.png" alt="Teleharness 16-rule Skill and MCP Security Firewall with Taint Mode and audit controls" width="1280" height="800" loading="lazy">
             </div>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- SECTION 4: Interactive Subsystem Inspector -->
-    <section class="section" id="screens">
+    <!-- INTERACTIVE SCREEN EXPLORER (DARK CONTRAST BAND) -->
+    <section class="band-dark" id="screens">
       <div class="wrap">
-        <h2 class="sec-head" data-reveal>Inspect every screen.</h2>
+        <div class="section-head" data-reveal>
+          <h2>Inspect every screen in the workspace.</h2>
+          <p>Switch tabs to see the real interface, then open the interactive browser demo to click through it yourself.</p>
+        </div>
 
-        <div class="inspector-shell" data-reveal>
-          <div class="inspector-tabs" data-ui role="tablist" aria-label="Teleharness screens">
-            <button class="insp-tab" type="button" role="tab" aria-selected="true" data-insp-tab
-              data-src="assets/desktop-light-board.png"
-              data-alt="Teleharness Attention Board listing running and waiting agents"
-              data-title="Attention Board"
-              data-desc="Every running agent, pending permission prompt, and completed diff across all repositories lands in one prioritized queue.">
-              Attention Board
-            </button>
-            <button class="insp-tab" type="button" role="tab" aria-selected="false" data-insp-tab
-              data-src="assets/desktop-light-review.png"
-              data-alt="Teleharness side-by-side Git diff review screen"
-              data-title="Git Diff Review"
-              data-desc="Inspect hunks, verify test results, and approve or request revisions before a single commit leaves your worktree.">
-              Diff Review
-            </button>
-            <button class="insp-tab" type="button" role="tab" aria-selected="false" data-insp-tab
-              data-src="assets/desktop-light-worktrees.png"
-              data-alt="Teleharness isolated git worktrees manager"
-              data-title="Isolated Worktrees"
-              data-desc="Spawn parallel branches for concurrent agents so two tasks never overwrite each other's working tree.">
-              Worktrees
-            </button>
-            <button class="insp-tab" type="button" role="tab" aria-selected="false" data-insp-tab
-              data-src="assets/desktop-light-relay.png"
-              data-alt="Teleharness Cross-CLI Auto-Relay configuration and transfer history"
-              data-title="Cross-CLI Auto-Relay"
-              data-desc="Transfer active threads between Claude Code, Codex, Gemini ACP, and OpenCode with full context summaries when rate limits trigger.">
-              Auto-Relay
-            </button>
-            <button class="insp-tab" type="button" role="tab" aria-selected="false" data-insp-tab
-              data-src="assets/desktop-light-terminal.png"
-              data-alt="Teleharness browser Web PTY terminal"
-              data-title="Native Web PTY"
-              data-desc="Drop directly into an interactive shell inside any project directory without leaving the browser tab or opening SSH.">
-              Web PTY
-            </button>
-            <button class="insp-tab" type="button" role="tab" aria-selected="false" data-insp-tab
-              data-src="assets/desktop-light-telegram.png"
-              data-alt="Teleharness Telegram bot bridge configuration"
-              data-title="Telegram Bridge &amp; Systemd"
-              data-desc="Receive approval alerts over Telegram, inspect local systemd services, and manage long-running background agents remotely.">
-              Telegram &amp; Ops
-            </button>
-            <button class="insp-tab" type="button" role="tab" aria-selected="false" data-insp-tab
-              data-src="assets/desktop-light-security.png"
-              data-alt="Teleharness Security panel showing eleven hardening controls"
-              data-title="OS Sandbox &amp; Hardening"
-              data-desc="Built-in OS sandbox isolation, localhost-first binding, TOTP or password auth, and eleven verifiable security checks.">
-              Security 11/11
-            </button>
+        <div class="inspector-tabs" role="tablist" aria-label="Teleharness workspace screens" data-reveal>
+          <button class="insp-tab" type="button" role="tab" aria-selected="true" tabindex="0" data-insp-tab
+            data-src="assets/desktop-light-board.png"
+            data-doc="attention-board"
+            data-alt="Teleharness Attention Board listing running and waiting agents"
+            data-title="Attention Board"
+            data-desc="Every running agent, pending permission prompt, and completed diff across all repositories lands in one prioritized queue.">
+            Attention Board
+          </button>
+          <button class="insp-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-insp-tab
+            data-src="assets/desktop-light-review.png"
+            data-doc="diff-review-and-verify"
+            data-alt="Teleharness inline Git diff review screen"
+            data-title="Diff Review &amp; Verify"
+            data-desc="Leave line-range comments on agent patches, send batched fixes back in one turn, or verify with an independent CLI family.">
+            Diff Review
+          </button>
+          <button class="insp-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-insp-tab
+            data-src="assets/desktop-light-worktrees.png"
+            data-doc="git-and-worktrees"
+            data-alt="Teleharness isolated git worktrees manager"
+            data-title="Isolated Worktrees"
+            data-desc="Spawn isolated Git worktrees for parallel tasks so two agents never overwrite each other's working directory.">
+            Worktrees
+          </button>
+          <button class="insp-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-insp-tab
+            data-src="assets/desktop-light-relay.png"
+            data-doc="cross-cli-relay"
+            data-alt="Teleharness Cross-CLI Auto-Relay configuration and transfer flow"
+            data-title="Cross-CLI Auto-Relay"
+            data-desc="Hand off ongoing conversations between Claude Code, Codex, ACP agents, and OpenCode with full journal context when limits trigger.">
+            Auto-Relay
+          </button>
+          <button class="insp-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-insp-tab
+            data-src="assets/desktop-light-terminal.png"
+            data-doc="web-terminal"
+            data-alt="Teleharness browser Web PTY terminal"
+            data-title="Native Web Terminal (PTY)"
+            data-desc="Drop into an interactive shell inside any chat folder right from your browser or phone, complete with touch modifier keys.">
+            Web Terminal
+          </button>
+          <button class="insp-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-insp-tab
+            data-src="assets/desktop-light-telegram.png"
+            data-doc="telegram-and-notifications"
+            data-alt="Teleharness Telegram bot bridge configuration"
+            data-title="Telegram Bridge &amp; Push"
+            data-desc="Approve tool calls and pipeline gates from Telegram with automatic secret redaction and destructive-command guards.">
+            Telegram Bridge
+          </button>
+          <button class="insp-tab" type="button" role="tab" aria-selected="false" tabindex="-1" data-insp-tab
+            data-src="assets/desktop-light-security.png"
+            data-doc="security-and-firewall"
+            data-alt="Teleharness Security panel showing OS sandbox and 11/11 selftest"
+            data-title="OS Sandbox &amp; Hardening 11/11"
+            data-desc="Localhost-first binding, OS sandbox isolation (bwrap / Seatbelt / Docker), egress proxy, Memory Guard, and 11/11 selftest.">
+            Security 11/11
+          </button>
+        </div>
+
+        <div class="inspector-stage" data-reveal data-delay="1">
+          <div class="inspector-frame">
+            <img src="assets/desktop-light-board.png" alt="Teleharness Attention Board listing running and waiting agents" width="1280" height="800" data-insp-img>
           </div>
-
-          <div class="inspector-stage">
-            <div class="inspector-frame">
-              <img src="assets/desktop-light-board.png" alt="Teleharness Attention Board listing running and waiting agents" width="1280" height="800" data-insp-img>
+          <div class="inspector-caption">
+            <h3 data-insp-title>Attention Board</h3>
+            <p data-insp-desc>Every running agent, pending permission prompt, and completed diff across all repositories lands in one prioritized queue.</p>
+            <div class="inspector-actions">
+              <a class="btn-primary" href="demo/?lang=en">Try in Live Demo</a>
+              <a class="btn-link" href="docs/attention-board/" data-insp-doc>Read this guide &rarr;</a>
             </div>
-            <div class="inspector-caption">
-              <h3 data-insp-title>Attention Board</h3>
-              <p data-insp-desc>Every running agent, pending permission prompt, and completed diff across all repositories lands in one prioritized queue.</p>
-              <div class="hero-cta-row">
-                <a class="btn-primary" href="demo/?lang=en">Try this in Live Demo</a>
-              </div>
-            </div>
-          </div>
-
-          <div class="inspector-thumbs" aria-label="Quick preview thumbnails">
-            <button class="thumb-shot" type="button" data-insp-thumb="1" aria-label="Preview Diff Review">
-              <img src="assets/desktop-light-review.png" alt="Git diff review thumbnail" width="400" height="250" loading="lazy">
-            </button>
-            <button class="thumb-shot" type="button" data-insp-thumb="2" aria-label="Preview Worktrees">
-              <img src="assets/desktop-light-worktrees.png" alt="Worktrees manager thumbnail" width="400" height="250" loading="lazy">
-            </button>
-            <button class="thumb-shot" type="button" data-insp-thumb="4" aria-label="Preview Web PTY">
-              <img src="assets/desktop-light-terminal.png" alt="Web PTY terminal thumbnail" width="400" height="250" loading="lazy">
-            </button>
-            <button class="thumb-shot" type="button" data-insp-thumb="6" aria-label="Preview Security">
-              <img src="assets/desktop-light-security.png" alt="Security panel thumbnail" width="400" height="250" loading="lazy">
-            </button>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- SECTION 5: Honest comparison + Ecosystem strip -->
-    <section class="section" id="compare">
+    <!-- START IN 10 SECONDS -->
+    <section class="section" id="start">
       <div class="wrap">
-        <h2 class="sec-head" data-reveal>How Teleharness compares.</h2>
+        <div class="section-head" data-reveal>
+          <h2>Start locally in ten seconds.</h2>
+          <p>Try the safe sandbox demo first, launch a single multi-arch container, or boot the complete five-container self-hosted stack.</p>
+        </div>
+
+        <div class="start-grid">
+          <article class="start-card" data-reveal>
+            <h3>Instant local sandbox (npm)</h3>
+            <p>Runs locally on port 4180 without touching project files. Ready to switch to your real local CLIs anytime with <code>npx teleharness</code>.</p>
+            <div class="code-call">
+              <pre><code>npx teleharness --demo</code></pre>
+              <button class="cmd-copy" type="button" data-copy="npx teleharness --demo">Copy</button>
+            </div>
+            <div class="start-foot">
+              <span>Node.js 20+</span>
+              <a class="btn-link" href="docs/getting-started/">Quickstart &rarr;</a>
+            </div>
+          </article>
+
+          <article class="start-card" data-reveal data-delay="1">
+            <h3>Single container (Docker)</h3>
+            <p>Multi-arch images (<code>linux/amd64</code>, <code>linux/arm64</code>) published to Docker Hub and GHCR, running non-root with zero config.</p>
+            <div class="code-call">
+              <pre><code>docker run --rm -p 4180:4180 al3x4kov/teleharness</code></pre>
+              <button class="cmd-copy" type="button" data-copy="docker run --rm -p 4180:4180 al3x4kov/teleharness">Copy</button>
+            </div>
+            <div class="start-foot">
+              <span>Docker Hub &amp; GHCR</span>
+              <a class="btn-link" href="https://hub.docker.com/r/al3x4kov/teleharness" target="_blank" rel="noopener">Docker Hub &rarr;</a>
+            </div>
+          </article>
+
+          <article class="start-card" data-reveal data-delay="2">
+            <h3>Full self-hosted stack</h3>
+            <p>Five containers out of the box: Portal, OpenCode, Temporal server, Pipeline worker, and PostgreSQL 16, plus optional Caddy HTTPS and offline voice.</p>
+            <div class="code-call">
+              <pre><code>docker compose --profile selfhosted up -d</code></pre>
+              <button class="cmd-copy" type="button" data-copy="docker compose --profile selfhosted up -d">Copy</button>
+            </div>
+            <div class="start-foot">
+              <span>Production ready</span>
+              <a class="btn-link" href="docs/installation/">Install guide &rarr;</a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- HONEST COMPARISON -->
+    <section class="section section-surface" id="compare">
+      <div class="wrap">
+        <div class="section-head" data-reveal>
+          <h2>How Teleharness compares.</h2>
+          <p>An honest side-by-side view of where Teleharness fits alongside other open-source coding CLI wrappers.</p>
+        </div>
 
         <div class="compare-wrap" data-reveal>
           <table class="compare-table">
@@ -554,7 +450,7 @@
             <tbody>
               <tr>
                 <th scope="row">CLI engines in one UI</th>
-                <td class="col-th">4 (Claude, Codex, Gemini, OpenCode)</td>
+                <td class="col-th">4 (Claude, Codex, ACP, OpenCode)</td>
                 <td>Codex focus</td>
                 <td class="col-ext-sm">Claude, Codex</td>
                 <td class="col-ext-md">Claude, Codex</td>
@@ -589,7 +485,7 @@
                 <td class="col-ext-md">No</td>
               </tr>
               <tr>
-                <th scope="row">Multi-Repo Coding Workspaces &amp; Dev Services Radar</th>
+                <th scope="row">Multi-Repo Workspaces &amp; Dev Radar</th>
                 <td class="col-th">Built in</td>
                 <td>No</td>
                 <td class="col-ext-sm">No</td>
@@ -620,120 +516,77 @@
         </div>
 
         <div class="tradeoffs-grid" data-reveal>
-          <div class="tradeoff-col">
-            <h3>When to pick a lighter tool</h3>
-            <p>If you only run one CLI on a single laptop and prefer a native desktop wrapper or a phone-only client without self-hosted pipelines, T3 Code, Happy, or AionUi will feel smaller out of the box.</p>
+          <div class="tradeoff-box">
+            <h3>When a lighter tool fits better</h3>
+            <p>If you only run a single CLI on one laptop and prefer a small desktop wrapper or phone-only companion without pipelines, firewalls, or worktrees, T3 Code, Happy, or AionUi will feel simpler out of the box.</p>
           </div>
-          <div class="tradeoff-col">
+          <div class="tradeoff-box">
             <h3>When Teleharness pays off</h3>
-            <p>When you run parallel agents across multiple repos, want cross-model verification and firewall rules on every skill, and need approvals from your browser or phone without paying extra API markup.</p>
+            <p>When you run parallel agents across multiple repos, want cross-model diff verification and firewall protection on skills/MCP, and want to approve work from any browser, phone PWA, or Telegram without extra API fees.</p>
           </div>
-        </div>
-
-        <div class="proof-strip" data-reveal>
-          <div class="proof-intro">Works directly with</div>
-          <div class="proof-names">
-            <span>Claude Code</span>
-            <span>OpenAI Codex</span>
-            <span>Gemini ACP</span>
-            <span>OpenCode</span>
-            <span>Temporal</span>
-            <span>OpenSpec</span>
-          </div>
-        </div>
-
-        <div class="facts-line" data-reveal>
-          <span>MIT License</span>
-          <span>Zero telemetry</span>
-          <span>3-OS CI (Linux, macOS, Windows)</span>
-          <span>OpenSSF Scorecard 6.5/10</span>
-          <span>Sigstore npm provenance</span>
         </div>
       </div>
     </section>
 
-    <!-- SECTION 6: FAQ (Question index, one sticky answer) -->
+    <!-- FAQ -->
     <section class="section" id="faq">
-      <div class="wrap">
-        <div class="faq-grid">
-          <div data-reveal>
-            <h2 class="faq-list-title">Questions</h2>
-            <ul class="faq-index">
-              <li class="faq-item is-open" data-faq-item>
-                <button class="faq-btn" type="button" data-faq-btn aria-expanded="true">
-                  <span class="faq-dot" aria-hidden="true"></span>
-                  <span>What is Teleharness?</span>
-                </button>
-                <p class="faq-mobile-answer">Teleharness is an MIT-licensed self-hosted web control room and mobile PWA for your local coding CLIs: Claude Code, OpenAI Codex, Gemini ACP, and OpenCode. It is an independent developer tool not affiliated with Telegram.</p>
-              </li>
-              <li class="faq-item" data-faq-item>
-                <button class="faq-btn" type="button" data-faq-btn aria-expanded="false">
-                  <span class="faq-dot" aria-hidden="true"></span>
-                  <span>Do I pay extra per-token API fees?</span>
-                </button>
-                <p class="faq-mobile-answer">No. Teleharness runs the real CLI binaries on your own machine or container, so it reuses the Claude, ChatGPT, Google, or local OpenCode subscriptions you already pay for and keeps all your local skills and MCP servers.</p>
-              </li>
-              <li class="faq-item" data-faq-item>
-                <button class="faq-btn" type="button" data-faq-btn aria-expanded="false">
-                  <span class="faq-dot" aria-hidden="true"></span>
-                  <span>How does the Skill &amp; MCP Firewall work?</span>
-                </button>
-                <p class="faq-mobile-answer">Every third-party skill and MCP tool call passes through sixteen static AST and dataflow rules plus Taint Mode before execution. Suspicious shell escapes, secret reads, and unapproved network calls are flagged or blocked with full audit logs.</p>
-              </li>
-              <li class="faq-item" data-faq-item>
-                <button class="faq-btn" type="button" data-faq-btn aria-expanded="false">
-                  <span class="faq-dot" aria-hidden="true"></span>
-                  <span>Does Docker run only the demo or the full stack?</span>
-                </button>
-                <p class="faq-mobile-answer">Both. Running docker run --rm -p 4180:4180 al3x4kov/teleharness starts a ten-second multi-arch demo, while docker compose --profile selfhosted up -d boots Claude Code, Codex, OpenCode 2.2.6, Temporal, PostgreSQL, voice, and optional Caddy HTTPS.</p>
-              </li>
-              <li class="faq-item" data-faq-item>
-                <button class="faq-btn" type="button" data-faq-btn aria-expanded="false">
-                  <span class="faq-dot" aria-hidden="true"></span>
-                  <span>How do I connect safely from a phone?</span>
-                </button>
-                <p class="faq-mobile-answer">By default Teleharness listens only on localhost. For phone access, connect over Tailscale or enable the bundled Caddy HTTPS profile (--profile tls) to receive Web Push alerts and use voice input inside the installable PWA.</p>
-              </li>
-            </ul>
-          </div>
+      <div class="wrap faq-layout">
+        <div class="faq-intro" data-reveal>
+          <h2>Common questions</h2>
+          <p>Quick answers on subscriptions, security, Docker, and mobile access. Full troubleshooting and recipes live in the User Guide.</p>
+          <a class="btn-link" href="docs/troubleshooting/">Open Troubleshooting &amp; FAQ &rarr;</a>
+        </div>
 
-          <div class="faq-pane" data-reveal data-delay="1">
-            <p class="faq-answer" data-faq-answer aria-live="polite">
-              Teleharness is an MIT-licensed self-hosted web control room and mobile PWA for your local coding CLIs: Claude Code, OpenAI Codex, Gemini ACP, and OpenCode. It is an independent developer tool not affiliated with Telegram.
-            </p>
-          </div>
+        <div class="faq-list" data-reveal data-delay="1">
+          <details class="faq-item" open>
+            <summary>What is Teleharness?</summary>
+            <div class="faq-body">
+              Teleharness is an MIT-licensed self-hosted web control room and mobile PWA for your local coding CLIs: Claude Code, OpenAI Codex, ACP agents (such as Google Antigravity and GitHub Copilot), and OpenCode. It is an independent developer tool not affiliated with Telegram.
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Do I pay extra per-token API fees?</summary>
+            <div class="faq-body">
+              No. Teleharness runs the official CLI binaries installed on your host or container, so it reuses the Claude, ChatGPT, Google, GitHub Copilot, or local OpenCode subscriptions you already pay for and keeps your local skills, MCP servers, and git config.
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>How does the 16-rule Skill &amp; MCP Firewall work?</summary>
+            <div class="faq-body">
+              Every third-party skill and MCP tool call passes through sixteen static AST and dataflow rules, SHA-256 rug-pull lockfiles, and Taint Mode before execution. Suspicious shell escapes, secret reads, and unapproved network calls are flagged or blocked with full audit logs.
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Does Docker run only the demo or the full self-hosted stack?</summary>
+            <div class="faq-body">
+              Both. Running <code>docker run --rm -p 4180:4180 al3x4kov/teleharness</code> launches a zero-config multi-arch demo in ten seconds, while <code>docker compose --profile selfhosted up -d</code> starts the full five-container stack with Claude Code, Codex, OpenCode, Temporal, PostgreSQL, offline voice, and optional Caddy HTTPS.
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>How do I connect safely from a phone?</summary>
+            <div class="faq-body">
+              By default Teleharness binds only to localhost. For remote mobile access, expose it over Tailscale or enable the bundled Caddy HTTPS profile (<code>--profile tls</code>), scan the one-time QR code in Settings &rarr; Connect phone, and install it as a home-screen PWA with Web Push alerts.
+            </div>
+          </details>
         </div>
       </div>
     </section>
 
-    <!-- SECTION 7: Closing CTA (First step, already open) -->
+    <!-- CLOSING CTA -->
     <section class="cta-band">
-      <div class="wrap cta-grid">
+      <div class="wrap cta-inner">
         <div class="cta-copy">
-          <h2>
-            <span class="line-mask"><span class="line-inner">Own your</span></span>
-            <span class="line-mask"><span class="line-inner">agents.</span></span>
-          </h2>
-          <p>Try the interactive workspace in your browser right now, or launch Teleharness locally on port 4180 in ten seconds.</p>
+          <h2>Take control of your coding agents.</h2>
+          <p>Explore the full workspace live in your browser right now, with no install, no account, and zero telemetry.</p>
         </div>
-
-        <div class="cta-dialog" data-ui data-cta-dialog>
-          <div class="dialog-title">Start a Teleharness session</div>
-
-          <label class="dialog-label">
-            <span>Workspace directory</span>
-            <input class="dialog-input" type="text" value="~/projects/my-app" data-cta-path>
-          </label>
-
-          <div class="dialog-seg" role="group" aria-label="Launch mode">
-            <button class="dialog-seg-btn" type="button" data-cta-mode="demo" aria-pressed="true">Browser Demo</button>
-            <button class="dialog-seg-btn" type="button" data-cta-mode="npm" aria-pressed="false">npm CLI</button>
-            <button class="dialog-seg-btn" type="button" data-cta-mode="docker" aria-pressed="false">Docker</button>
-          </div>
-
-          <pre class="dialog-cmd"><code data-cta-cmd>npx teleharness --demo</code></pre>
-
-          <a class="dialog-submit" href="demo/?lang=en" data-cta-submit>Open Live Demo in browser</a>
+        <div class="cta-actions">
+          <a class="btn-primary" href="demo/?lang=en">Try Live Demo</a>
+          <a class="btn-surface" href="docs/">Read User Guide</a>
+          <a class="btn-surface" href="https://github.com/al3x4kov/teleharness" target="_blank" rel="noopener">GitHub</a>
         </div>
       </div>
     </section>
