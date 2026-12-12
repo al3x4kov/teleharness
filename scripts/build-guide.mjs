@@ -248,10 +248,22 @@ function resolveUiExpr(expr, lang, locales, contextLabel, errors) {
 }
 
 function expandUiToMarkdown(text, lang, locales, contextLabel, errors) {
-  return String(text ?? "").replace(/\{\{ui:([^}]+)\}\}/g, (_, expr) => {
-    const labels = resolveUiExpr(expr, lang, locales, contextLabel, errors);
-    return `**${labels.join(" → ")}**`;
-  });
+  return String(text ?? "")
+    .split("\n")
+    .map((line) => {
+      const parts = line.split("**");
+      return parts
+        .map((seg, idx) => {
+          const inBold = idx % 2 === 1 && idx < parts.length - 1;
+          return seg.replace(/\{\{ui:([^}]+)\}\}/g, (_, expr) => {
+            const labels = resolveUiExpr(expr, lang, locales, contextLabel, errors);
+            const inner = labels.join(" → ");
+            return inBold ? inner : `**${inner}**`;
+          });
+        })
+        .join("**");
+    })
+    .join("\n");
 }
 
 function expandUiToHtmlTokens(text, lang, locales, contextLabel, errors) {

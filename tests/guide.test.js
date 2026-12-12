@@ -67,6 +67,9 @@ test("buildGuide emits complete bilingual HTML, clean agent Markdown, llms.txt, 
         const text = readFileSync(f, "utf8");
         assert.ok(!text.includes("{{ui:"), `unresolved {{ui:}} in ${f}`);
         assert.ok(!text.includes("screenshot:"), `unresolved screenshot: in ${f}`);
+        if (f.endsWith(".md")) {
+          assert.ok(!text.includes("****"), `doubled bold **** marker in ${f}`);
+        }
       }
       assert.ok(llmsTxt.includes(`/docs/${p.slug}.md`), `llms.txt missing ${p.slug}`);
       assert.ok(ruLlmsTxt.includes(`/ru/docs/${p.slug}.md`), `ru/llms.txt missing ${p.slug}`);
