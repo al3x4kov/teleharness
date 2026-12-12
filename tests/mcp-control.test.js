@@ -450,7 +450,9 @@ test("FEAT-21.20: управляемый порог бюджета токено�
 
   const stFile = path.join(env.dataDir, "mcp-control-settings.json");
   assert.ok(fs.existsSync(stFile));
-  assert.equal(fs.statSync(stFile).mode & 0o777, 0o600);
+  if (process.platform !== "win32") {
+    assert.equal(fs.statSync(stFile).mode & 0o777, 0o600);
+  }
 
   // planSync использует сохранённый порог в warnings (без зашитого "> 30k")
   const plan = planSync(env, { mode: "align", serverName: "playwright", sourceCli: "claude", targetClis: ["opencode"], createMissing: true });
