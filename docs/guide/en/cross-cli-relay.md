@@ -21,9 +21,9 @@ When a Claude Code or Codex subscription hits a usage cap halfway through a task
 
 Open {{ui:common.settings > settings.section.models}} (`#/settings/models`) and configure **{{ui:autoRelay.title}}**:
 
-1. Enable Auto-Relay and choose your ordered list of backup models ({{ui:autoRelay.pickTitle}}).
+1. Enable Auto-Relay and choose an ordered list of up to 3 backup models ({{ui:autoRelay.pickTitle}}).
 2. When a turn stops with a quota or `429` rate-limit error, Teleharness places the exhausted provider on cooldown and automatically relays the turn to the next available backup engine.
-3. Persistent hop guards (`TELEHARNESS_AUTO_RELAY_MAX_HOPS`) prevent loops if multiple providers are exhausted at once.
+3. Built-in cycle guards allow at most one automatic handoff per turn cycle (stopping cleanly if the backup provider is also exhausted, and delaying briefly via `TELEHARNESS_AUTO_RELAY_DELAY_MS`).
 
 > [!TIP]
 > When [Obsidian active cache](voice-and-memory.md) is enabled (`TELEHARNESS_KB_ROOT`), every chat writes a complete turn journal under `journal/`. The receiving CLI engine can read any earlier turn from that journal even across engine switches. For technical internals, see [Cross-CLI Handoff](../../cross-cli-handoff.md).

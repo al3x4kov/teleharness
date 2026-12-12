@@ -620,7 +620,8 @@ function renderBodyHtml(page, locales, rootDir) {
       // Replace screenshot lines before marked so figures sit cleanly outside <p>
       s = s.replace(/^!\[([^\]]*)\]\(screenshot:([a-z0-9._-]+)\)\s*$/gm, (_, alt, name) => {
         const file = resolveScreenshotFile(rootDir, name, page.rel, errors);
-        const fig = `<figure class="doc-figure"><img src="${assetPrefix}${encodeURIComponent(file)}" alt="${escapeHtml(alt)}"><figcaption>${escapeHtml(alt)}</figcaption></figure>`;
+        const cls = file.startsWith("phone-") ? "doc-figure is-phone" : "doc-figure";
+        const fig = `<figure class="${cls}"><img src="${assetPrefix}${encodeURIComponent(file)}" alt="${escapeHtml(alt)}"><figcaption>${escapeHtml(alt)}</figcaption></figure>`;
         const tok = `@@UI_TOKEN_${allTokens.length}@@`;
         allTokens.push(fig);
         return `\n${tok}\n`;

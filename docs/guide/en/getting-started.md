@@ -23,7 +23,7 @@ Open `http://127.0.0.1:4180/teleharness/` and sign in with `demo-demo-demo-demo`
 
 ## 2. Launch on your own machine
 
-Install Node.js `>= 22.5` and at least one CLI engine (`claude`, `codex`, `opencode`, or an ACP agent such as `gemini` or `copilot`), then start Teleharness:
+Install Node.js `>= 22` (`22.5+` recommended for built-in SQLite FTS5 search) and at least one CLI engine (`claude`, `codex`, `opencode`, or an ACP agent such as `gemini` or `copilot`), then start Teleharness:
 
 ```bash
 npx teleharness

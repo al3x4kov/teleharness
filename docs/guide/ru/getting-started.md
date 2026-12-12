@@ -5,7 +5,7 @@ summary: От нуля до первого чата с локальным аге
 where: ["{{ui:common.chats}} | #/", "{{ui:common.projects}} | #/projects", "{{ui:common.settings}} | #/settings"]
 keywords: [быстрый старт, первый запуск, демо, npx, токен входа, первый чат]
 related: [installation, interface-tour, engines-and-models, mobile-and-pwa]
-source: decbd749c707
+source: 20480a2f631d
 ---
 
 Teleharness запускает реальные локальные CLI-агенты на вашей машине — Claude Code, OpenAI Codex, Gemini или GitHub Copilot через ACP и OpenCode — и объединяет их в одном self-hosted веб-интерфейсе на тех подписках, которые у вас уже оплачены.
@@ -24,7 +24,7 @@ npx teleharness --demo
 
 ## 2. Запустите на своей машине
 
-Установите Node.js `>= 22.5` и хотя бы один движок CLI (`claude`, `codex`, `opencode` или ACP-агента вроде `gemini` / `copilot`), затем выполните:
+Установите Node.js `>= 22` (для встроенного поиска SQLite FTS5 рекомендуется `22.5+`) и хотя бы один движок CLI (`claude`, `codex`, `opencode` или ACP-агента вроде `gemini` / `copilot`), затем выполните:
 
 ```bash
 npx teleharness
