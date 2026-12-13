@@ -346,3 +346,42 @@ test("acp-registry acpContextLimit avoids mixed anchored/unanchored regex altern
   assert.equal(acpContextLimit("custom", { modelId: "claude-sonnet-4-6" }), 200_000);
 });
 
+test("build-guide strips HTML tags without regex reassembly and escapes raw HTML via allowlist (#118-#121)", async () => {
+  const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const guideSrc = readFileSync(path.join(repoRoot, "scripts/build-guide.mjs"), "utf8");
+  assert.doesNotMatch(guideSrc, /\.replace\(\/<\[\^>\]\+>\/g/);
+  assert.doesNotMatch(guideSrc, /<script\\b/);
+
+  const { stripHtmlTags, headingSlug, renderBodyHtml } = await import("../scripts/build-guide.mjs");
+
+  // Nested/malformed tag payloads must not reassemble into <script>
+  assert.equal(stripHtmlTags("<scr<script>ipt>alert(1)</script>"), "alert(1)");
+  assert.equal(stripHtmlTags("<span class=\"ui-ref\">Settings</span> › <code>MCP</code>"), "Settings › MCP");
+  assert.equal(stripHtmlTags("<<img src=x onerror=alert(1)>>safe"), "safe");
+  assert.equal(headingSlug("<scr<script>ipt>Setup Guide</script>"), "setup-guide");
+
+  // renderBodyHtml must allow <kbd>/<br> and escape raw <script>, </script >, nested tags, and event handlers
+  const page = {
+    lang: "en",
+    slug: "security-sample",
+    rel: "docs/guide/en/security-sample.md",
+    body: [
+      "## Heading with <scr<script>ipt>Alert</script> text",
+      "",
+      "Press <kbd>Ctrl</kbd>+<kbd>K</kbd>.",
+      "",
+      "<script>alert(1)</script>",
+      "",
+      "<script>alert(2)</script >",
+      "",
+      "Inline <scr<script>ipt>alert(3)</script> and <img src=x onerror=alert(4)>.",
+    ].join("\n"),
+  };
+  const html = renderBodyHtml(page, { en: {}, ru: {} }, repoRoot);
+  assert.ok(html.includes("<kbd>Ctrl</kbd>+<kbd>K</kbd>"), "safe <kbd> tags must be preserved");
+  assert.doesNotMatch(html, /<script\b/i, "raw <script> tags must be escaped");
+  assert.doesNotMatch(html, /<\/script\s*>/i, "raw </script > closing tags must be escaped");
+  assert.doesNotMatch(html, /<img\b[^>]*onerror=/i, "raw <img> with event handler must be escaped");
+  assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"), "script block must be HTML-escaped");
+  assert.ok(html.includes("&lt;script&gt;alert(2)&lt;/script &gt;"), "spaced closing script tag must be HTML-escaped");
+});

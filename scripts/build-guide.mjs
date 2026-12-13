@@ -112,9 +112,25 @@ export function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
+export function stripHtmlTags(input) {
+  const s = String(input ?? "");
+  let out = "";
+  let depth = 0;
+  for (let i = 0; i < s.length; i += 1) {
+    const ch = s[i];
+    if (ch === "<") {
+      depth += 1;
+    } else if (ch === ">") {
+      if (depth > 0) depth -= 1;
+    } else if (depth === 0) {
+      out += ch;
+    }
+  }
+  return out;
+}
+
 export function headingSlug(text) {
-  return String(text ?? "")
-    .replace(/<[^>]+>/g, "")
+  return stripHtmlTags(text)
     .replace(/`([^`]+)`/g, "$1")
     .replace(/\*\*([^*]+)\*\*/g, "$1")
     .trim()
@@ -611,7 +627,7 @@ function renderAgentMarkdown(page, locales, rootDir) {
   return lines.join("\n");
 }
 
-function renderBodyHtml(page, locales, rootDir) {
+export function renderBodyHtml(page, locales, rootDir) {
   const errors = [];
   const t = UI_STRINGS[page.lang];
   const assetPrefix = page.lang === "ru" ? "../../../assets/ru/" : "../../assets/";
@@ -647,7 +663,7 @@ function renderBodyHtml(page, locales, rootDir) {
   const renderer = new marked.Renderer();
   renderer.heading = function ({ tokens, depth }) {
     const inner = this.parser.parseInline(tokens);
-    const plain = restoreTokens(inner, allTokens).replace(/<[^>]+>/g, "");
+    const plain = stripHtmlTags(restoreTokens(inner, allTokens));
     let id = headingSlug(plain);
     const cnt = seenIds.get(id) ?? 0;
     seenIds.set(id, cnt + 1);
@@ -691,13 +707,23 @@ function renderBodyHtml(page, locales, rootDir) {
     }
     return `<blockquote>${inner}</blockquote>\n`;
   };
+  // Strict raw-HTML allowlist at parser level (only <kbd>/</kbd>/<br> are permitted in guide Markdown)
+  renderer.html = function ({ text }) {
+    const raw = String(text ?? "");
+    const trimmed = raw.trim().toLowerCase();
+    if (trimmed === "<kbd>" || trimmed === "</kbd>") {
+      return trimmed;
+    }
+    if (trimmed === "<br>" || trimmed === "<br/>" || trimmed === "<br />") {
+      return "<br>";
+    }
+    return escapeHtml(raw);
+  };
 
   let html = marked.parse(processed, { gfm: true, breaks: false, renderer });
   // Unwrap <p> around standalone figure tokens
   html = html.replace(/<p>(@@UI_TOKEN_\d+@@)<\/p>/g, "$1");
   html = restoreTokens(html, allTokens);
-  // Defense-in-depth: strip any raw <script> tags that could accidentally appear
-  html = html.replace(/<script\b[\s\S]*?<\/script>/gi, "");
   return html;
 }
 
@@ -940,7 +966,7 @@ function buildSitemapXml(listedSlugs) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n        xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${entries.join("\n")}\n</urlset>\n`;
 }
 
-export function buildGuide({ rootDir = ROOT, outDir, version = "2.27.0" } = {}) {
+export function buildGuide({ rootDir = ROOT, outDir, version = "2.27.4" } = {}) {
   const data = loadAndValidateGuide({ rootDir, checkFreshness: true });
   if (data.errors.length > 0) {
     const err = new Error(`User Guide validation failed (${data.errors.length} errors):\n- ${data.errors.join("\n- ")}`);
@@ -1233,7 +1259,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (args[i] === "--out" && args[i + 1]) outDir = path.resolve(ROOT, args[i + 1]);
     else if (args[i].startsWith("--out=")) outDir = path.resolve(ROOT, args[i].slice("--out=".length));
   }
-  const summary = buildGuide({ rootDir: ROOT, outDir, version: pkg.version || "2.27.0" });
+  const summary = buildGuide({ rootDir: ROOT, outDir, version: pkg.version || "2.27.4" });
   console.log(
     `Built User Guide → ${outDir}/docs/ (${summary.pageCount} pages × 2 languages, ${summary.sectionCount} sections, ${summary.screenshotsUsed.length} screenshots)`
   );

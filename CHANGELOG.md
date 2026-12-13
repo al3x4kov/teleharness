@@ -6,6 +6,24 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.27.4] — 2026-12-13
+
+Patch release publishing the bilingual User Guide and redesigned GitHub Pages landing page, hardening guide HTML sanitization for CodeQL alerts `#118`–`#121`, and refreshing npm, Python Temporal worker, Docker, and GitHub Actions dependencies.
+
+### Added
+- **Bilingual User Guide & `/docs/` site (`docs/guide/{en,ru}/*.md`, `scripts/build-guide.mjs`, `site/docs.*`, `tests/guide.test.js`, `ee7f7e1`, `00b52c5`, `241b33c`, `071db66`).** Added a 25-page English/Russian User Guide with static HTML (`/docs/`, `/ru/docs/`), clean agent Markdown (`/docs/<slug>.md`), `/llms.txt`, `/llms-full.txt`, `/ru/llms.txt`, full-body client-side search index (`index.json`), sitemap, Troubleshooting & FAQ, deep setup recipes, and strict CI freshness/screenshot/i18n-token validation (`npm run docs:check`).
+
+### Changed
+- **Redesigned bilingual homepage (`site/index.html`, `site/ru/index.html`, `site/site.css`, `site/site.js`, `954c138`).** Streamlined the GitHub Pages landing page into a focused Teleharness product one-pager with live demo, User Guide links, and interactive screenshot inspection.
+- **Dependencies & CI toolchain (`package-lock.json`, `worker/temporal/requirements.txt`, `Dockerfile`, `.github/workflows/security.yml`).** Updated `marked` (`18.4.0 → 18.4.1`), `preact` (`11.2.0 → 11.3.0`), `patchright-core` (`1.64.3 → 1.66.0`), Temporal Python worker packages (`temporalio 1.37.0 → 1.38.0`, matching `nexus-rpc 1.5.0 → 1.6.0`, `psycopg`/`psycopg-binary 3.3.9 → 3.3.10`, `protobuf 7.36.2 → 7.37.0`), pinned `node:22-trixie-slim` Docker base image digest (`f0960f8 → 8aab0e1`), and `github/codeql-action` (`4.39.5 → 4.39.6`).
+
+### Security
+- **Guide HTML tag stripping & parser-level raw-HTML allowlist (`scripts/build-guide.mjs`, `tests/sast-security-hardening.test.js`).** Replaced single-pass tag regexes in `headingSlug` and `renderer.heading` with a linear-time depth-tracking `stripHtmlTags()` scanner and replaced the post-render `<script>` regex filter with a strict `marked` `renderer.html` allowlist (`<kbd>`, `</kbd>`, `<br>`; all other raw HTML is escaped), resolving CodeQL high alerts `#118`–`#121` (`js/bad-tag-filter`, `js/incomplete-multi-character-sanitization`).
+
+### Fixed
+- **Guide Markdown & mobile viewport polish (`scripts/build-guide.mjs`, `site/docs.css`, `0028acc`, `c2a52ed`).** Avoided nested bold markers when expanding `{{ui:...}}` into Markdown and wrapped long inline code spans cleanly on narrow mobile viewports.
+- **Cross-platform POSIX mode assertion in `mcp-control` tests (`tests/mcp-control.test.js`, `941506d`).** Guarded the `0o600` file mode check on Windows so CI passes across Linux, macOS, and Windows.
+
 ## [2.27.0] — 2026-12-12
 
 Minor feature release streamlining the chat composer on desktop and mobile, adding a configurable MCP token budget warning threshold, switching the Attention Board preview to a non-reflowing slide-over drawer, and fixing iOS Safari empty composer textarea height.
