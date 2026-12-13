@@ -431,7 +431,7 @@
       <div class="wrap">
         <div class="section-head" data-reveal>
           <h2>How Teleharness compares.</h2>
-          <p>An honest side-by-side view of where Teleharness fits alongside other open-source coding CLI wrappers.</p>
+          <p>An honest side-by-side look against leading coding CLI clients and multi-agent orchestrators.</p>
         </div>
 
         <div class="compare-wrap" data-reveal>
@@ -441,75 +441,66 @@
                 <th scope="col">Capability</th>
                 <th scope="col" class="col-th">Teleharness</th>
                 <th scope="col">T3 Code</th>
-                <th scope="col" class="col-ext-sm">Paseo</th>
-                <th scope="col" class="col-ext-md">Happy</th>
+                <th scope="col" class="col-ext-sm">Claw Orchestrator</th>
+                <th scope="col" class="col-ext-sm">Happier</th>
+                <th scope="col" class="col-ext-md">Vibe Kanban</th>
                 <th scope="col" class="col-ext-md">CloudCLI</th>
-                <th scope="col" class="col-ext-md">AionUi</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <th scope="row">CLI engines in one UI</th>
-                <td class="col-th">4 (Claude, Codex, ACP, OpenCode)</td>
-                <td>Codex focus</td>
-                <td class="col-ext-sm">Claude, Codex</td>
-                <td class="col-ext-md">Claude, Codex</td>
-                <td class="col-ext-md">Claude, Codex, Cursor</td>
-                <td class="col-ext-md">Desktop multi-CLI</td>
+                <th scope="row">Local CLI subscriptions</th>
+                <td class="col-th">4 families (Claude, Codex, ACP, OpenCode)</td>
+                <td>10+ CLIs + ACP</td>
+                <td class="col-ext-sm">Multi-CLI + ACP/A2A</td>
+                <td class="col-ext-sm">12+ CLIs</td>
+                <td class="col-ext-md">10+ CLIs</td>
+                <td class="col-ext-md">5 CLIs</td>
               </tr>
               <tr>
-                <th scope="row">Cross-CLI Auto-Relay &amp; Verify Gate</th>
-                <td class="col-th">Built in</td>
-                <td>No</td>
-                <td class="col-ext-sm">No</td>
-                <td class="col-ext-md">No</td>
-                <td class="col-ext-md">No</td>
-                <td class="col-ext-md">No</td>
+                <th scope="row">Cross-CLI handoff &amp; failover</th>
+                <td class="col-th">Manual + Auto-Relay (429/quota)</td>
+                <td>Mid-thread switch</td>
+                <td class="col-ext-sm">Handoff + councils</td>
+                <td class="col-ext-sm">Mid-session switch</td>
+                <td class="col-ext-md">Per-task agent</td>
+                <td class="col-ext-md">Separate sessions</td>
               </tr>
               <tr>
-                <th scope="row">Skill &amp; MCP Firewall (16 rules + Taint)</th>
-                <td class="col-th">Built in</td>
-                <td>No</td>
-                <td class="col-ext-sm">No</td>
-                <td class="col-ext-md">No</td>
-                <td class="col-ext-md">No</td>
-                <td class="col-ext-md">No</td>
+                <th scope="row">Durable pipelines &amp; verification</th>
+                <td class="col-th">Temporal + Verify Gate + Supervisor</td>
+                <td>Basic workflows</td>
+                <td class="col-ext-sm">Checkpointed + contracts</td>
+                <td class="col-ext-sm">Agent delegation</td>
+                <td class="col-ext-md">Kanban tasks</td>
+                <td class="col-ext-md">Webhooks / plugins</td>
               </tr>
               <tr>
-                <th scope="row">Durable Temporal pipelines</th>
-                <td class="col-th">Built in</td>
-                <td>No</td>
-                <td class="col-ext-sm">No</td>
-                <td class="col-ext-md">No</td>
-                <td class="col-ext-md">No</td>
-                <td class="col-ext-md">No</td>
+                <th scope="row">Workspaces, Board, Diff &amp; Worktrees</th>
+                <td class="col-th">Multi-Repo + Dev Radar + Board + Diff + Worktrees</td>
+                <td>Threads + Diff + Worktrees</td>
+                <td class="col-ext-sm">Worktrees + Dashboard</td>
+                <td class="col-ext-sm">Attention inbox + Diff</td>
+                <td class="col-ext-md">Kanban + Diff + Worktrees</td>
+                <td class="col-ext-md">Git + File editor</td>
               </tr>
               <tr>
-                <th scope="row">Multi-Repo Workspaces &amp; Dev Radar</th>
-                <td class="col-th">Built in</td>
-                <td>No</td>
-                <td class="col-ext-sm">No</td>
-                <td class="col-ext-md">No</td>
-                <td class="col-ext-md">No</td>
-                <td class="col-ext-md">No</td>
+                <th scope="row">Firewall, OS sandbox &amp; privacy</th>
+                <td class="col-th">MIT · 0 telemetry · 16-rule Firewall + OS sandbox (11/11)</td>
+                <td>MIT · telemetry on · no sandbox</td>
+                <td class="col-ext-sm">MIT · spend caps</td>
+                <td class="col-ext-sm">MIT · E2E relay</td>
+                <td class="col-ext-md">Apache-2.0 · local-only</td>
+                <td class="col-ext-md">AGPL-3.0 · exp. microVM</td>
               </tr>
               <tr>
-                <th scope="row">11 languages + Arabic RTL &amp; Mobile PWA</th>
-                <td class="col-th">Built in</td>
-                <td>Desktop app</td>
-                <td class="col-ext-sm">Web / mobile</td>
-                <td class="col-ext-md">Native mobile</td>
-                <td class="col-ext-md">Web UI</td>
-                <td class="col-ext-md">Desktop Electron</td>
-              </tr>
-              <tr>
-                <th scope="row">License &amp; telemetry</th>
-                <td class="col-th">MIT · Zero telemetry</td>
-                <td>Open source</td>
-                <td class="col-ext-sm">Open source</td>
-                <td class="col-ext-md">Open source</td>
-                <td class="col-ext-md">Open source</td>
-                <td class="col-ext-md">Apache 2.0</td>
+                <th scope="row">Clients, MCP &amp; instant tryout</th>
+                <td class="col-th">Web/PWA (11 langs + RTL) · PTY · Telegram · 0-click Demo · Docker</td>
+                <td>Web · Desktop · iOS/Android</td>
+                <td class="col-ext-sm">CLI · Web · MCP/ACP/SDK</td>
+                <td class="col-ext-sm">Web · Desktop · iOS/Android · Voice</td>
+                <td class="col-ext-md">Web · MCP server · npx</td>
+                <td class="col-ext-md">Web/Mobile · PTY · Claude MCP</td>
               </tr>
             </tbody>
           </table>
@@ -517,12 +508,12 @@
 
         <div class="tradeoffs-grid" data-reveal>
           <div class="tradeoff-box">
-            <h3>When a lighter tool fits better</h3>
-            <p>If you only run a single CLI on one laptop and prefer a small desktop wrapper or phone-only companion without pipelines, firewalls, or worktrees, T3 Code, Happy, or AionUi will feel simpler out of the box.</p>
+            <h3>When another tool fits better</h3>
+            <p>Choose T3 Code or Happier if you want native iOS/Android apps (and an E2E cloud relay), Claw Orchestrator for a headless MCP/ACP/SDK runtime, Vibe Kanban for a local Kanban board, or CloudCLI for a live browser code editor.</p>
           </div>
           <div class="tradeoff-box">
             <h3>When Teleharness pays off</h3>
-            <p>When you run parallel agents across multiple repos, want cross-model diff verification and firewall protection on skills/MCP, and want to approve work from any browser, phone PWA, or Telegram without extra API fees.</p>
+            <p>When you want one self-hosted control room combining automatic quota Auto-Relay, Temporal pipelines with cross-model Verify Gates, a 16-rule Skill &amp; MCP Firewall with OS sandboxing, Multi-Repo Dev Radar, Telegram approvals, and 11 UI languages.</p>
           </div>
         </div>
       </div>

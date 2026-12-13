@@ -431,7 +431,7 @@
       <div class="wrap">
         <div class="section-head" data-reveal>
           <h2>Честное сравнение с аналогами.</h2>
-          <p>Где Teleharness даёт максимальный выигрыш, а где проще взять более лёгкий инструмент.</p>
+          <p>Сравнение Teleharness с ведущими CLI-клиентами и оркестраторами агентов без приукрашивания.</p>
         </div>
 
         <div class="compare-wrap" data-reveal>
@@ -441,75 +441,66 @@
                 <th scope="col">Возможность</th>
                 <th scope="col" class="col-th">Teleharness</th>
                 <th scope="col">T3 Code</th>
-                <th scope="col" class="col-ext-sm">Paseo</th>
-                <th scope="col" class="col-ext-md">Happy</th>
+                <th scope="col" class="col-ext-sm">Claw Orchestrator</th>
+                <th scope="col" class="col-ext-sm">Happier</th>
+                <th scope="col" class="col-ext-md">Vibe Kanban</th>
                 <th scope="col" class="col-ext-md">CloudCLI</th>
-                <th scope="col" class="col-ext-md">AionUi</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <th scope="row">CLI-движки в одном UI</th>
-                <td class="col-th">4 (Claude, Codex, ACP, OpenCode)</td>
-                <td>Фокус на Codex</td>
-                <td class="col-ext-sm">Claude, Codex</td>
-                <td class="col-ext-md">Claude, Codex</td>
-                <td class="col-ext-md">Claude, Codex, Cursor</td>
-                <td class="col-ext-md">Десктоп multi-CLI</td>
+                <th scope="row">Локальные CLI-подписки</th>
+                <td class="col-th">4 семейства (Claude, Codex, ACP, OpenCode)</td>
+                <td>10+ CLI + ACP</td>
+                <td class="col-ext-sm">Multi-CLI + ACP/A2A</td>
+                <td class="col-ext-sm">12+ CLI</td>
+                <td class="col-ext-md">10+ CLI</td>
+                <td class="col-ext-md">5 CLI</td>
               </tr>
               <tr>
-                <th scope="row">Auto-Relay и кросс-модельный Verify</th>
-                <td class="col-th">Встроен</td>
-                <td>Нет</td>
-                <td class="col-ext-sm">Нет</td>
-                <td class="col-ext-md">Нет</td>
-                <td class="col-ext-md">Нет</td>
-                <td class="col-ext-md">Нет</td>
+                <th scope="row">Передача между CLI и фейловер</th>
+                <td class="col-th">Ручной + Авто-Relay (429/лимит)</td>
+                <td>Смена в треде</td>
+                <td class="col-ext-sm">Handoff + councils</td>
+                <td class="col-ext-sm">Смена в сессии</td>
+                <td class="col-ext-md">Агент на задачу</td>
+                <td class="col-ext-md">Отдельные чаты</td>
               </tr>
               <tr>
-                <th scope="row">Firewall скиллов и MCP (16 правил + Taint)</th>
-                <td class="col-th">Встроен</td>
-                <td>Нет</td>
-                <td class="col-ext-sm">Нет</td>
-                <td class="col-ext-md">Нет</td>
-                <td class="col-ext-md">Нет</td>
-                <td class="col-ext-md">Нет</td>
+                <th scope="row">Устойчивые пайпы и верификация</th>
+                <td class="col-th">Temporal + Verify Gate + Доводчик</td>
+                <td>Базовые workflows</td>
+                <td class="col-ext-sm">Checkpoints + контракты</td>
+                <td class="col-ext-sm">Делегирование</td>
+                <td class="col-ext-md">Канбан-задачи</td>
+                <td class="col-ext-md">Вебхуки / плагины</td>
               </tr>
               <tr>
-                <th scope="row">Долгоживущие пайплайны Temporal</th>
-                <td class="col-th">Встроен</td>
-                <td>Нет</td>
-                <td class="col-ext-sm">Нет</td>
-                <td class="col-ext-md">Нет</td>
-                <td class="col-ext-md">Нет</td>
-                <td class="col-ext-md">Нет</td>
+                <th scope="row">Проекты, Доска, Дифф и Worktrees</th>
+                <td class="col-th">Мульти-репо + Радар + Доска + Дифф + Worktrees</td>
+                <td>Треды + Дифф + Worktrees</td>
+                <td class="col-ext-sm">Worktrees + Dashboard</td>
+                <td class="col-ext-sm">Inbox + Инлайн-дифф</td>
+                <td class="col-ext-md">Канбан + Дифф + Worktrees</td>
+                <td class="col-ext-md">Git + Редактор</td>
               </tr>
               <tr>
-                <th scope="row">Мульти-репо воркспейсы и радар сервисов</th>
-                <td class="col-th">Встроен</td>
-                <td>Нет</td>
-                <td class="col-ext-sm">Нет</td>
-                <td class="col-ext-md">Нет</td>
-                <td class="col-ext-md">Нет</td>
-                <td class="col-ext-md">Нет</td>
+                <th scope="row">Firewall, OS-песочница и приватность</th>
+                <td class="col-th">MIT · 0 телеметрии · Firewall (16) + OS-песочница (11/11)</td>
+                <td>MIT · телеметрия вкл. · без песочницы</td>
+                <td class="col-ext-sm">MIT · лимиты бюджета</td>
+                <td class="col-ext-sm">MIT · E2E-relay</td>
+                <td class="col-ext-md">Apache-2.0 · локально</td>
+                <td class="col-ext-md">AGPL-3.0 · эксп. microVM</td>
               </tr>
               <tr>
-                <th scope="row">11 языков + Arabic RTL и мобильная PWA</th>
-                <td class="col-th">Встроен</td>
-                <td>Десктоп-приложение</td>
-                <td class="col-ext-sm">Веб / моб.</td>
-                <td class="col-ext-md">Нативное моб.</td>
-                <td class="col-ext-md">Веб-UI</td>
-                <td class="col-ext-md">Десктоп Electron</td>
-              </tr>
-              <tr>
-                <th scope="row">Лицензия и телеметрия</th>
-                <td class="col-th">MIT · Без телеметрии</td>
-                <td>Open source</td>
-                <td class="col-ext-sm">Open source</td>
-                <td class="col-ext-md">Open source</td>
-                <td class="col-ext-md">Open source</td>
-                <td class="col-ext-md">Apache 2.0</td>
+                <th scope="row">Клиенты, MCP и быстрый старт</th>
+                <td class="col-th">Web/PWA (11 яз. + RTL) · PTY · Telegram · 0-click Демо · Docker</td>
+                <td>Web · Desktop · iOS/Android</td>
+                <td class="col-ext-sm">CLI · Web · MCP/ACP/SDK</td>
+                <td class="col-ext-sm">Web · Desktop · iOS/Android · Голос</td>
+                <td class="col-ext-md">Web · MCP-сервер · npx</td>
+                <td class="col-ext-md">Web/Mobile · PTY · Claude MCP</td>
               </tr>
             </tbody>
           </table>
@@ -517,12 +508,12 @@
 
         <div class="tradeoffs-grid" data-reveal>
           <div class="tradeoff-box">
-            <h3>Когда подойдёт более лёгкий инструмент</h3>
-            <p>Если вы используете один CLI на одном ноутбуке и вам нужна простая десктоп-обёртка или мобильный клиент без пайплайнов, файрвола и worktrees, то T3 Code, Happy или AionUi будут компактнее.</p>
+            <h3>Когда подойдёт другой инструмент</h3>
+            <p>Выбирайте T3 Code или Happier ради нативных iOS/Android-приложений (и E2E облачного relay), Claw Orchestrator как headless MCP/ACP/SDK-рантайм, Vibe Kanban для локального канбана или CloudCLI ради встроенного редактора кода в браузере.</p>
           </div>
           <div class="tradeoff-box">
             <h3>Когда Teleharness окупается с первого дня</h3>
-            <p>Когда вы ведёте параллельных агентов в нескольких репозиториях, хотите кросс-модельную проверку диффов, файрвол навыков/MCP и удобные подтверждения из браузера, телефона или Telegram без доплат за API.</p>
+            <p>Когда нужен единый self-hosted пульт с автоматическим Авто-Relay при лимитах, пайплайнами Temporal и кросс-модельным Verify Gate, 16-правильным Firewall и OS-песочницей, радаром сервисов, Telegram-мостом и 11 языками UI.</p>
           </div>
         </div>
       </div>

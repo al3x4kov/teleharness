@@ -66,18 +66,18 @@ docker run --rm -p 4180:4180 al3x4kov/teleharness
 
 ## Сравнение с альтернативами
 
-Teleharness запускает **настоящие локальные CLI** (со всеми их скиллами, MCP-серверами, хуками и файлами проекта), а не ходит в платный API за токены.
+Teleharness запускает **настоящие локальные CLI** (со всеми их скиллами, MCP-серверами, хуками и файлами проекта), а не ходит в платный API за токены. Ниже — сравнение с ведущими CLI-клиентами и оркестраторами агентов:
 
-| Возможность | Teleharness | T3 Code | Paseo | Happy | CloudCLI | AionUi | OpenChamber |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| Работа на оплаченных CLI-подписках | **Да** (4 семейства) | Да | Да (+40 ACP) | Да (+ACP) | Да | Да (20+ CLI) | OpenCode + Claude |
-| Передача другому CLI при лимите | **Ручной и Авто-Relay** | Смена в треде | Нет | Нет | Нет | Нет | Сравнение прогонов |
-| Устойчивые пайпы и расписания | **Да (Temporal + Гейт верификации + Агент-доводчик + GitHub Taint)** | Нет | Нет | Нет | Нет | Нет | Нет |
-| Проекты, Доска внимания, ревью диффов, Worktrees | **Да** (Мульти-репо рабочие пространства + радар Dev-сервисов, перекрёстная верификация, dry-run конфликтов) | Треды + Worktrees | Split diff + Worktrees | Список сессий | Git + редактор | Чаты + каналы | Guided diff |
-| Multi-tenant OS-песочница, Firewall и приватность | **MIT, 0 телеметрии, OS-sandbox + Skill/MCP Firewall + Egress-прокси + 11/11 selftest, SAST** | MIT, телеметрия вкл. | Custom, 0 телеметрии | MIT, E2E-relay | AGPL-3.0 | Apache-2.0 | MIT |
-| Клиенты, локализация и быстрый запуск | **Web/PWA (11 языков + RTL), Web-терминал (PTY), Telegram-мост, 0-click Демо, Docker Hub/GHCR** | Web, Desktop, iOS/Android | Web, Desktop, iOS/Android | Web, Desktop, iOS/Android | Web + PTY-терминал | Desktop, Web, Telegram/Lark | Web/PWA, Desktop, VS Code |
+| Возможность | Teleharness | [T3 Code](https://github.com/pingdotgg/t3code) | [Claw Orchestrator](https://github.com/Enderfga/claw-orchestrator) | [Happier](https://github.com/happier-dev/happier) | [Vibe Kanban](https://github.com/BloopAI/vibe-kanban) | [CloudCLI](https://github.com/siteboon/claudecodeui) |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|
+| Локальные CLI-подписки | **4 семейства** (Claude, Codex, ACP, OpenCode) | 10+ CLI + ACP | Multi-CLI + ACP/A2A | 12+ CLI | 10+ CLI | 5 CLI |
+| Передача между CLI и фейловер | **Ручной + Авто-Relay** (429/лимит) | Смена в треде | Handoff + councils | Смена в сессии | Агент на задачу | Отдельные чаты |
+| Устойчивые пайпы и верификация | **Temporal + Verify Gate + Доводчик** | Базовые workflows | Checkpoints + контракты | Делегирование | Канбан-задачи | Вебхуки / плагины |
+| Проекты, Доска, Дифф и Worktrees | **Мульти-репо + Радар + Доска + Дифф + Worktrees** | Треды + Дифф + Worktrees | Worktrees + Dashboard | Inbox + Инлайн-дифф | Канбан + Дифф + Worktrees | Git + Редактор |
+| Firewall, OS-песочница и приватность | **MIT · 0 телеметрии · Firewall (16) + OS-песочница (11/11)** | MIT · телеметрия вкл. · без песочницы | MIT · лимиты бюджета | MIT · E2E-relay | Apache-2.0 · локально | AGPL-3.0 · эксп. microVM |
+| Клиенты, MCP и быстрый старт | **Web/PWA (11 яз. + RTL) · PTY · Telegram · 0-click Демо · Docker** | Web · Desktop · iOS/Android | CLI · Web · MCP/ACP/SDK | Web · Desktop · iOS/Android · Голос | Web · MCP-сервер · `npx` | Web/Mobile · PTY · Claude MCP |
 
-**Честные компромиссы:** у `T3 Code`, `Paseo` и `Happy` есть нативные iOS/Android-приложения (а у `Happy` — E2E облачный relay); у `AionUi` дополнительно есть каналы Lark/Feishu. Сильные стороны Teleharness — **устойчивые пайпы на Temporal с перекрёстной верификацией моделей и самоисцеляющимся агентом-доводчиком**, **Авто-Relay между подписками**, **мульти-репо рабочие пространства и радар Dev-сервисов**, **11 языков с Arabic RTL**, **OpenSpec Workbench + Cross-CLI MCP Control Plane**, **Web-терминал (PTY) + Telegram-мост + Systemd UI**, **multi-tenant OS-песочница со Skill/MCP Security Firewall, Taint Mode, egress-прокси, защитой памяти, selftest 11/11 и SAST CI**, а также **живое демо в браузере в 0 кликов + multi-arch Docker**.
+**Честные компромиссы:** у `T3 Code` и `Happier` есть нативные iOS/Android-приложения (у `Happier` также E2E-шифрованный облачный или self-hosted relay); `Claw Orchestrator` силён как headless-рантайм для автоматизации (MCP/ACP/A2A/SDK и рантайм-контракты приёмки); `Vibe Kanban` удобен как лёгкая канбан-доска с предпросмотром приложения (сейчас поддерживается локально сообществом); у `CloudCLI` встроен живой редактор кода в браузере. **Сильная сторона Teleharness** — единый self-hosted пульт, объединяющий **Авто-Relay между подписками при лимитах**, **долгоживущие пайпы на Temporal с кросс-модельным Verify Gate и самоисцеляющимся агентом-доводчиком**, **16-правильный Skill & MCP Firewall + Taint Mode + multi-tenant OS-песочницу (11/11 selftest)**, **Мульти-репо воркспейсы + радар Dev-сервисов + OpenSpec Workbench**, **Telegram-мост и Web-терминал (PTY)**, **11 языков с Arabic RTL** и **живое демо в браузере в 0 кликов + multi-arch Docker**.
 
 ---
 
