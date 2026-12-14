@@ -11,7 +11,7 @@ import { t } from "../../lib/i18n.js";
 import { navigate } from "../../lib/router.js";
 import { me } from "../../lib/store.js";
 import { useSeenOnOpen } from "../../lib/attention.js"; // FEAT-20.2
-import { Banner, Empty, RunStatus, Sheet, Skeleton, STEP_TYPES_UI, SUPERVISOR_STATUS_UI, errorText, ghWait, prOutcome, sourceText, stepErrorTitle, usePoll, useNow, when, duration } from "./ui.jsx";
+import { Banner, Empty, RunStatus, Sheet, Skeleton, STEP_TYPES_UI, SUPERVISOR_STATUS_UI, errorText, ghWait, prOutcome, safeRandomUuid, sourceText, stepErrorTitle, usePoll, useNow, when, duration } from "./ui.jsx";
 import { CI_ATTEMPTS_MAX } from "../../../shared/temporal-templates.js";
 import { previewResumeSelection } from "../../../shared/temporal-resume.js";
 import Markdown from "../chat/Markdown.jsx";
@@ -329,7 +329,7 @@ export default function RunDetail({ workflowId, modelLabels = {} }) {
   async function act(action, extra = {}) {
     const body = { action, runId: run.runId, ...extra };
     const signature = JSON.stringify(body);
-    if (retry.current?.signature !== signature) retry.current = { signature, id: crypto.randomUUID() };
+    if (retry.current?.signature !== signature) retry.current = { signature, id: safeRandomUuid() };
     setBusy(true);
     try {
       await api.temporalRunAction(workflowId, { ...body, actionId: retry.current.id });
@@ -380,7 +380,7 @@ export default function RunDetail({ workflowId, modelLabels = {} }) {
     const fromStep = resumeFromStep || chosenResumeVer.defaultFromStepId;
     const payload = { version: chosenResumeVer.version, fromStepId: fromStep };
     const sig = JSON.stringify(payload);
-    if (resumeRetry.current?.sig !== sig) resumeRetry.current = { sig, id: crypto.randomUUID() };
+    if (resumeRetry.current?.sig !== sig) resumeRetry.current = { sig, id: safeRandomUuid() };
     setBusy(true);
     setResumeError("");
     try {

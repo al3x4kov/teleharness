@@ -74,7 +74,6 @@ echo "  network ok: $NETWORK_NAME (internal=true, gateway=$ACTUAL_GW)"
 
 echo "[3/6] Installing /usr/local/libexec/teleharness-tenant-run..."
 install -o root -g root -m 0755 "$REPO_DIR/ops/sandbox/linux/teleharness-tenant-run" /usr/local/libexec/teleharness-tenant-run
-ln -sfn /usr/local/libexec/teleharness-tenant-run /usr/local/libexec/teleharness-tenant-run
 
 echo "[4/6] Writing /etc/teleharness/tenant-runner.json..."
 mkdir -p /etc/teleharness
@@ -99,7 +98,7 @@ chmod 0600 /etc/teleharness/tenant-runner.json
 echo "[5/6] Ensuring /etc/sudoers.d/teleharness-tenant-runner..."
 TMP_SUDO="$(mktemp)"
 cat > "$TMP_SUDO" << SUDO
-$SERVICE_USER ALL=(root) NOPASSWD: /usr/local/libexec/teleharness-tenant-run --b64 *, /usr/local/libexec/teleharness-tenant-run --cleanup-orphans, /usr/local/libexec/teleharness-tenant-run --b64 *
+$SERVICE_USER ALL=(root) NOPASSWD: /usr/local/libexec/teleharness-tenant-run --b64 *, /usr/local/libexec/teleharness-tenant-run --cleanup-orphans
 SUDO
 visudo -cf "$TMP_SUDO" >/dev/null
 install -o root -g root -m 0440 "$TMP_SUDO" /etc/sudoers.d/teleharness-tenant-runner

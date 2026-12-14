@@ -356,9 +356,12 @@ test("probeServer: живой stdio MCP (P-3), таймаут с очистко�
   assert.equal(okProbe.toolCount, 2);
   assert.ok(okProbe.estimatedTokens >= 50);
 
-  // 3. Зависший stdio сервер → таймаут + убийство процесса, секреты вырезаны из stderr
+  // 3. Зависший stdio сервер → таймаут + убийство процесса, секреты вырезаны из stderr (TST-01)
   const hangScript = path.join(env.dir, "hang-mcp.mjs");
+  const hangPidFile = path.join(env.dir, "hang-mcp.pid");
   fs.writeFileSync(hangScript, `
+    import fs from "node:fs";
+    fs.writeFileSync(${JSON.stringify(hangPidFile)}, String(process.pid));
     process.stderr.write("debug leak " + (process.env.API_SECRET || "") + "\\n");
     setInterval(() => {}, 10000);
   `);
@@ -374,6 +377,23 @@ test("probeServer: живой stdio MCP (P-3), таймаут с очистко�
   assert.equal(hangProbe.ok, false);
   assert.equal(hangProbe.code, "timeout");
   assert.equal(hangProbe.stderr.includes("top_secret_9876"), false, "секрет должен быть вырезан из stderr");
+  if (fs.existsSync(hangPidFile)) {
+    const hangPid = Number(fs.readFileSync(hangPidFile, "utf8").trim());
+    assert.ok(hangPid > 0, "hang-mcp.mjs должен записать свой PID");
+    const deadline = Date.now() + 3000;
+    let dead = false;
+    while (Date.now() < deadline) {
+      try {
+        process.kill(hangPid, 0);
+        await new Promise((r) => setTimeout(r, 30));
+      } catch (err) {
+        if (err && err.code === "ESRCH") { dead = true; break; }
+        dead = true;
+        break;
+      }
+    }
+    assert.equal(dead, true, `зависший stdio MCP PID ${hangPid} должен быть завершён`);
+  }
 
   // 4. ENOENT (N-5)
   const enoentProbe = await probeServer({ ...env, timeoutMs: 2000 }, {

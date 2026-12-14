@@ -250,3 +250,66 @@ test("«Расход запуска» T-5: попытки шага отдель�
   await t$.waitFor(() => calls === 2);
   assert.ok(fetchCalls.every((c) => c.path.startsWith("/teleharness/api/costs/")));
 });
+
+test("BUG-531 (T-16 / FE-03): ChatCostSheet отменяет устаревший ответ при смене sid и сбрасывает err после успеха", async () => {
+  let resolveA;
+  let bCalls = 0;
+  installFetch([
+    {
+      method: "GET",
+      path: "/teleharness/api/costs/chat/ses_a",
+      reply: () => new Promise((r) => { resolveA = r; }),
+    },
+    {
+      method: "GET",
+      path: "/teleharness/api/costs/chat/ses_b",
+      reply: () => {
+        bCalls += 1;
+        if (bCalls === 1) return { status: 503, body: { error: "busy" } };
+        return {
+          turns: 2,
+          totalMicro: 5_000_000,
+          priced: 2,
+          billing: "api",
+          byModel: [],
+          subagents: { count: 0, micro: 0, noData: 0 },
+          service: { count: 0, micro: 0, noData: 0 },
+          noData: { count: 0, byReason: {}, last: null },
+          tokens: { in: 1000, out: 500, cacheRead: 0, w5m: 0, w1h: 0 },
+        };
+      },
+    },
+  ]);
+
+  ui.store.sessions.value = [
+    { id: "ses_a", title: "A", directory: "/w", time: { created: 1, updated: 1 }, teleharness: {} },
+    { id: "ses_b", title: "B", directory: "/w", time: { created: 1, updated: 1 }, teleharness: {} },
+  ];
+
+  // Открываем ses_a (ответ завис), сразу переключаем на ses_b (сначала 503)
+  const mounted = t$.mount(ui.ChatContextSheet, { sessionId: "ses_a", onClose: () => {} });
+  await t$.waitFor(() => typeof resolveA === "function");
+  mounted.rerender({ sessionId: "ses_b", onClose: () => {} });
+  await t$.waitFor(() => document.querySelector(".chat-cost-sheet .cost-banner.is-error"));
+
+  // Поздний ответ ses_a не должен перезаписать ses_b
+  resolveA({
+    turns: 99,
+    totalMicro: 99_000_000,
+    priced: 99,
+    billing: "api",
+    byModel: [],
+    subagents: { count: 0, micro: 0, noData: 0 },
+    service: { count: 0, micro: 0, noData: 0 },
+    noData: { count: 0, byReason: {}, last: null },
+    tokens: { in: 1, out: 1, cacheRead: 0, w5m: 0, w1h: 0 },
+  });
+  await t$.flush();
+  assert.ok(document.querySelector(".chat-cost-sheet .cost-banner.is-error"), "устаревший ответ ses_a не должен перетирать ses_b");
+
+  // При обновлении costTick ses_b успешно грузится и ошибка сбрасывается
+  ui.costTick.value += 1;
+  await t$.waitFor(() => /\$5,00/.test(text(document.querySelector(".chat-cost-sheet"))));
+  assert.equal(document.querySelector(".chat-cost-sheet .cost-banner.is-error"), null, "ошибка должна сброситься после успешного ответа");
+});
+

@@ -346,10 +346,11 @@ export function specsRoutes(deps) {
         }
         let body;
         try {
-          body = await readJsonBody(req);
+          body = await readJsonBody(req, 65_536);
         } catch {
           return sendJson(res, 400, { error: "Некорректный JSON." });
         }
+        if (req._bodyTooLarge) return sendJson(res, 413, { error: "Слишком большое тело запроса." });
         const ifMatch = typeof req.headers?.["if-match"] === "string"
           ? req.headers["if-match"].replace(/^W\//, "").replace(/^"|"$/g, "").trim()
           : "";
@@ -382,10 +383,11 @@ export function specsRoutes(deps) {
         }
         let body = {};
         try {
-          body = (await readJsonBody(req)) ?? {};
+          body = (await readJsonBody(req, 65_536)) ?? {};
         } catch {
           return sendJson(res, 400, { error: "Некорректный JSON." });
         }
+        if (req._bodyTooLarge) return sendJson(res, 413, { error: "Слишком большое тело запроса." });
         try {
           const busy = Boolean(await isDirBusy(dir));
           const out = await archiveChange(dir, changeId, {

@@ -364,7 +364,7 @@ test("FEAT-01.118: под композером только модель и аг
         tokens: { in: 20_000, out: 1_000, cacheRead: 150_000, w5m: 0, w1h: 0 },
       }),
     },
-    { method: "GET", path: "/teleharness/api/mcp/profiles", reply: () => ({ profiles: [{ id: "minimal", name: "Минимальный", enabledServers: [] }] }) },
+    { method: "GET", path: "/teleharness/api/mcp/control/profiles", reply: () => ({ profiles: [{ id: "minimal", name: "Минимальный", enabledServers: [] }] }) },
   ]);
   ui.store.me.value = { id: "admin", role: "admin" };
   ui.store.providerCfg.value = CFG_C;
@@ -411,10 +411,13 @@ test("FEAT-01.118: под композером только модель и аг
   t$.key(document, "Escape");
   await t$.waitFor(() => !document.querySelector(".sheet"));
 
-  // 4) MCP → лист профилей MCP
+  // 4) MCP → лист профилей MCP (T-14: загруженный профиль отображается)
   t$.click(dots(root));
   t$.click(item("mcp"));
-  await t$.waitFor(() => document.querySelector('.sheet[aria-label="Профиль MCP"]'));
+  await t$.waitFor(() => {
+    const sh = document.querySelector('.sheet[aria-label="Профиль MCP"]');
+    return sh && sh.textContent.includes("Минимальный");
+  });
   t$.key(document, "Escape");
   await t$.waitFor(() => !document.querySelector(".sheet"));
 
@@ -427,4 +430,62 @@ test("FEAT-01.118: под композером только модель и аг
   assert.ok(item("effort"));
   assert.equal(item("mcp"), null, "тенант не видит admin-only MCP в меню «⋯»");
 });
+
+test("BUG-531 (T-15): ChatMcpSheet показывает ошибку загрузки профилей и восстанавливается по кнопке «Повторить»", async () => {
+  const claudeSession = {
+    id: "ses_c119",
+    title: "MCP Retry",
+    directory: "/srv/proj",
+    time: { created: 1000, updated: 2000 },
+    teleharness: {
+      engine: "claude",
+      model: { providerID: "anthropic", modelID: "claude-opus-5-5" },
+      agent: null,
+      prompted: true,
+      permMode: "full",
+      effort: "high",
+      mcpProfile: "none",
+    },
+  };
+  const msgs = [
+    { info: { id: "u1", role: "user", time: { created: 1000 } }, parts: [{ type: "text", text: "Привет" }] },
+    { info: { id: "a1", role: "assistant", providerID: "anthropic", modelID: "claude-opus-5-5", time: { created: 1001, completed: 1002 } }, parts: [{ type: "text", text: "Готово" }] },
+  ];
+  const cfg = { models: [{ id: "claude-opus-5-5", providerID: "anthropic", label: "Claude Opus 5.5 (anthropic)", contextLimit: 1_000_000 }] };
+  const rawProviders = {
+    connected: ["anthropic"],
+    all: [{ id: "anthropic", name: "Anthropic", models: { "claude-opus-5-5": { id: "claude-opus-5-5", name: "Claude Opus 5.5", limit: { context: 1_000_000 } } } }],
+  };
+  let attempt = 0;
+  installFetch([
+    { method: "GET", path: "/teleharness/api/session", reply: () => [claudeSession] },
+    { method: "GET", path: "/teleharness/api/provider", reply: () => rawProviders },
+    { method: "GET", path: "/teleharness/api/session/ses_c119/message", reply: () => msgs },
+    {
+      method: "GET",
+      path: "/teleharness/api/mcp/control/profiles",
+      reply: () => {
+        attempt += 1;
+        if (attempt === 1) return { status: 500, body: { error: "Ошибка чтения профилей" } };
+        return { profiles: [{ id: "dev", name: "Разработка", enabledServers: ["git"] }] };
+      },
+    },
+  ]);
+  ui.store.me.value = { id: "admin", role: "admin" };
+  ui.store.providerCfg.value = cfg;
+  ui.store.sessions.value = [claudeSession];
+
+  const { root } = t$.mount(ui.ChatView, { id: "ses_c119" });
+  await t$.waitFor(() => $$(root, ".msg").length >= 2);
+  t$.click(dots(root));
+  t$.click(item("mcp"));
+  const errEl = await t$.waitFor(() => document.querySelector('[data-testid="chat-mcp-profiles-error"]'));
+  assert.match(errEl.textContent, /Ошибка чтения профилей/);
+  t$.click(errEl.querySelector("button"));
+  await t$.waitFor(() => {
+    const sh = document.querySelector('.sheet[aria-label="Профиль MCP"]');
+    return sh && sh.textContent.includes("Разработка") && !document.querySelector('[data-testid="chat-mcp-profiles-error"]');
+  });
+});
+
 

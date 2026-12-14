@@ -13,3 +13,8 @@ fixtures
 .env
 .env.*
 !.env.example
+ops/certs
+ops/certs/
+report/
+graphify-out/
+

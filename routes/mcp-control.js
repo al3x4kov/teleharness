@@ -73,7 +73,8 @@ export function mcpControlRoutes(deps) {
       scope: "admin",
       handler: async ({ req, res }) => {
         try {
-          const body = await readJsonBody(req);
+          const body = await readJsonBody(req, 65_536);
+          if (req._bodyTooLarge) return sendJson(res, 413, { error: "Слишком большое тело запроса." });
           const result = saveTokenBudgetSettings(controlOpts(), body || {});
           if (!result.ok) {
             return sendJson(res, result.status || 422, { error: result.error });
@@ -104,7 +105,8 @@ export function mcpControlRoutes(deps) {
       scope: "admin",
       handler: async ({ req, res }) => {
         try {
-          const body = await readJsonBody(req);
+          const body = await readJsonBody(req, 65_536);
+          if (req._bodyTooLarge) return sendJson(res, 413, { error: "Слишком большое тело запроса." });
           const plan = planSync(optsWithFirewall(), body || {});
           if (!plan.ok) {
             return sendJson(res, plan.status || 422, { error: plan.error, code: plan.code });
@@ -124,7 +126,8 @@ export function mcpControlRoutes(deps) {
       scope: "admin",
       handler: async ({ req, res, user }) => {
         try {
-          const body = await readJsonBody(req);
+          const body = await readJsonBody(req, 65_536);
+          if (req._bodyTooLarge) return sendJson(res, 413, { error: "Слишком большое тело запроса." });
           const result = applySync(optsWithFirewall(), { ...(body || {}), _actor: user || null });
           if (!result.ok) {
             return sendJson(res, result.status || 500, result);
@@ -157,7 +160,8 @@ export function mcpControlRoutes(deps) {
       scope: "admin",
       handler: async ({ req, res }) => {
         try {
-          const body = await readJsonBody(req);
+          const body = await readJsonBody(req, 65_536);
+          if (req._bodyTooLarge) return sendJson(res, 413, { error: "Слишком большое тело запроса." });
           const result = await probeServer(optsWithFirewall(), body || {});
           if (result && result.status && result.status >= 400) {
             return sendJson(res, result.status, result);
@@ -198,7 +202,8 @@ export function mcpControlRoutes(deps) {
         const id = safeDecode(match[1]);
         if (!id) return sendJson(res, 400, { error: "Некорректный идентификатор профиля." });
         try {
-          const body = await readJsonBody(req);
+          const body = await readJsonBody(req, 65_536);
+          if (req._bodyTooLarge) return sendJson(res, 413, { error: "Слишком большое тело запроса." });
           const r = saveProfile(controlOpts(), { ...(body || {}), id });
           if (!r.ok) return sendJson(res, r.status || 400, { error: r.error });
           sendJson(res, 200, r);

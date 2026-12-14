@@ -383,16 +383,23 @@ test("кр. 5: отметка просмотра — открытие в вид�
   ui.stopBoard();
   ui.attn.value = answer(FULL);
   installFetch([{ path: "/teleharness/api/attention", reply: () => answer(FULL) }, { method: "POST", path: "/teleharness/api/attention/seen", reply: () => ({ ok: true }) }]);
-  const cancel = ui.seenAfterVisible("chat:d1", { delayMs: 30 });
-  await new Promise((r) => setTimeout(r, 60));
-  assert.deepEqual(fetchCalls.find((c) => c.path === "/teleharness/api/attention/seen")?.body, { keys: ["chat:d1"] });
-  cancel();
+  const cancel = ui.seenAfterVisible("chat:d1", { delayMs: 25 });
+  try {
+    const deadline = Date.now() + 500;
+    while (!fetchCalls.some((c) => c.path === "/teleharness/api/attention/seen") && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    assert.deepEqual(fetchCalls.find((c) => c.path === "/teleharness/api/attention/seen")?.body, { keys: ["chat:d1"] });
+    assert.equal(ui.attn.value.items.some((x) => x.key === "chat:d1"), false, "карточка chat:d1 должна уйти с доски");
+  } finally {
+    cancel();
+  }
   fetchCalls.length = 0;
   const c2 = ui.seenAfterVisible("chat:d1", { delayMs: 30 }); // уже отмечен локально — ушёл с доски
   const c3 = ui.seenAfterVisible("chat:w1", { delayMs: 30 }); // работает — не отмечается
   const c4 = ui.seenAfterVisible("chat:f1", { delayMs: 50 });
   c4(); // ушёл раньше 2 с — не отмечается
-  await new Promise((r) => setTimeout(r, 80));
+  await new Promise((r) => setTimeout(r, 90));
   c2();
   c3();
   assert.equal(fetchCalls.filter((c) => c.path === "/teleharness/api/attention/seen").length, 0);

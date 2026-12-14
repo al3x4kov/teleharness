@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../../lib/api.js";
 import { t, locale } from "../../lib/i18n.js";
 import { navigate } from "../../lib/router.js";
-import { Banner, Empty, Sheet, Skeleton, StatusPill, errorText, hashQuery } from "./ui.jsx";
+import { Banner, Empty, Sheet, Skeleton, StatusPill, errorText, hashQuery, safeRandomUuid } from "./ui.jsx";
 import { unsupportedReasons } from "./readiness.js";
 
 // Labels are resolved at render time so they follow the UI language.
@@ -102,7 +102,7 @@ export function ScheduleForm({ capabilities }) {
   async function create() {
     setTried(true);
     if (!valid) return;
-    setBusy(true); requestId.current ||= crypto.randomUUID();
+    setBusy(true); requestId.current ||= safeRandomUuid();
     try {
       await api.temporalCreateSchedule({ definitionId: record.id, version, cron: toCron(preset, time, minute, cron), timezone: zone, overlap, catchupSeconds: catchup, requestId: requestId.current });
       navigate("/temporal/schedules");

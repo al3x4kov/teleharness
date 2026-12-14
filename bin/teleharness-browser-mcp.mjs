@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { BrowserHub } from "../lib/browser-hub.js";
+import { BrowserHub, parseBrowserHeadlessEnv } from "../lib/browser-hub.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = path.resolve(__dirname, "..");
@@ -262,6 +262,7 @@ export class StealthBrowserMcpRuntime {
       this.#localHub = new BrowserHub({
         driver: this.#driver,
         dataDir: process.env.TELEHARNESS_DATA_DIR || path.join(APP_ROOT, "data"),
+        headless: parseBrowserHeadlessEnv(process.env),
       });
     }
     const created = await this.#localHub.createSession(payload);

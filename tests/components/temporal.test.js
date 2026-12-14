@@ -8,7 +8,7 @@ import {installFetch,fetchCalls} from "./helpers/dom.mjs";
 let ui,h;
 before(async()=>{ui=await loadUI({TemporalView:"src/components/views/TemporalView.jsx",DefinitionEditor:"src/components/temporal/DefinitionEditor.jsx",
   RunDetail:"src/components/temporal/RunDetail.jsx",StartRun:"src/components/temporal/StartRun.jsx",ScheduleForm:"src/components/temporal/Schedules.jsx#ScheduleForm",
-  describeCron:"src/components/temporal/Schedules.jsx#describeCron",previewTimes:"src/components/temporal/Schedules.jsx#previewTimes",toCron:"src/components/temporal/Schedules.jsx#toCron",attention:"src/lib/temporal-attention.js#temporalAttention",refreshAttention:"src/lib/temporal-attention.js#refreshTemporalAttention"});h=createHarness(ui);
+  describeCron:"src/components/temporal/Schedules.jsx#describeCron",previewTimes:"src/components/temporal/Schedules.jsx#previewTimes",toCron:"src/components/temporal/Schedules.jsx#toCron",safeRandomUuid:"src/components/temporal/ui.jsx#safeRandomUuid",attention:"src/lib/temporal-attention.js#temporalAttention",refreshAttention:"src/lib/temporal-attention.js#refreshTemporalAttention"});h=createHarness(ui);
   ui.store.me.value={id:"admin",role:"admin"};});
 afterEach(()=>{h.cleanup();installFetch();if(typeof location!=="undefined")location.hash="";});
 const draft=()=>({name:"Review",directory:"/srv/project",inputs:[],steps:[{id:"approve",type:"approval",name:"Решение",dependsOn:[]}]});
@@ -616,3 +616,20 @@ test("FEAT-19.32: RunDetail открывает шторку «Продолжит
  assert.ok(r2.root.textContent.includes("w-fail-1"));
  assert.equal($(r2.root,'[data-action="open-resume"]'),null,"на активном запуске кнопки продолжения нет");
 });
+
+test("BUG-531: safeRandomUuid работает без crypto.randomUUID (HTTP LAN) и выдаёт валидный UUIDv4",()=>{
+ const origDesc=Object.getOwnPropertyDescriptor(globalThis,"crypto");
+ try{
+  const fakeCrypto={getRandomValues:(arr)=>{for(let i=0;i<arr.length;i++)arr[i]=(i*37+11)&0xff;return arr;}};
+  Object.defineProperty(globalThis,"crypto",{value:fakeCrypto,configurable:true,writable:true});
+  const id1=ui.safeRandomUuid();
+  assert.match(id1,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  Object.defineProperty(globalThis,"crypto",{value:undefined,configurable:true,writable:true});
+  const id2=ui.safeRandomUuid();
+  assert.ok(typeof id2==="string" && id2.length>=16,"fallback without crypto produces non-empty id");
+  assert.notEqual(id1,id2);
+ }finally{
+  if(origDesc) Object.defineProperty(globalThis,"crypto",origDesc);
+ }
+});
+

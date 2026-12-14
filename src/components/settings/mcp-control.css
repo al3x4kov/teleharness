@@ -480,13 +480,13 @@
   border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
   background: var(--surface, var(--bg));
   color: var(--text);
-  font-size: 14px;
+  font-size: 16px;
   font-family: inherit;
 }
 
 .mcpc-input.is-mono {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 16px;
 }
 
 .mcpc-kv-row {

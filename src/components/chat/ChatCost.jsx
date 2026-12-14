@@ -65,7 +65,20 @@ export function ChatCostSheet({ sid, onClose, messages = null, session = null, t
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
-    costApi.chat(sid).then(setData, setErr);
+    let off = false;
+    setErr(null);
+    costApi.chat(sid).then(
+      (d) => {
+        if (!off) {
+          setErr(null);
+          setData(d);
+        }
+      },
+      (e) => {
+        if (!off) setErr(e);
+      },
+    );
+    return () => { off = true; };
   }, [sid, tick]);
   useModalFocus(ref, { inertShell: true });
   useEffect(() => {

@@ -7,6 +7,21 @@ import { t, locale } from "../../lib/i18n.js";
 import { CI_ATTEMPTS_MAX } from "../../../shared/temporal-templates.js"; // FEAT-20.3
 import { useModalFocus } from "../Pickers.jsx";
 
+export function safeRandomUuid() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    const b = new Uint8Array(16);
+    crypto.getRandomValues(b);
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    const hex = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+  return `r-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
 export const KINDS = {
   wait: { cls: "t-wait", icon: "◆", get text() { return t("temporal.kind.wait"); } },
   run: { cls: "t-run", icon: "↻", get text() { return t("temporal.kind.run"); } },

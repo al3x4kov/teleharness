@@ -469,4 +469,29 @@ test("FEAT-21.20: настраиваемый порог бюджета токе�
   assert.deepEqual(putCalls.at(-1), { warnThreshold: null });
 });
 
+test("BUG-531 (T-13 / FE-01): McpModal не перехватывает фокус из поля ввода при каждом введённом символе", async () => {
+  installFetch([
+    { method: "GET", path: "/teleharness/api/mcp/control/state", reply: () => SAMPLE_STATE },
+  ]);
+  const { root } = t$.mount(ui.McpControlPlane);
+  await t$.waitFor(() => $(root, '[data-testid="mcp-control-plane"]'));
+  const addBtn = $$(root, "button").find((b) => /Добавить/i.test(b.textContent));
+  assert.ok(addBtn, "кнопка добавления MCP-сервера должна существовать");
+  t$.click(addBtn);
+  const nameInput = await t$.waitFor(() => $(document.body, ".mcpc-modal input.mcpc-input"));
+  nameInput.focus();
+  assert.equal(document.activeElement, nameInput);
+
+  // Вводим посимвольно, как живой пользователь — каждый onInput перерисовывает McpModal
+  let val = "";
+  for (const ch of "my-server") {
+    val += ch;
+    t$.typeInto(nameInput, val);
+    await t$.flush();
+    assert.equal(document.activeElement, nameInput, `фокус потерян после ввода символа "${ch}"`);
+  }
+  assert.equal(nameInput.value, "my-server");
+});
+
+
 

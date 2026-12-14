@@ -925,19 +925,23 @@ test("runner: user system prompt — file, tenant kit merged, snapshot off on re
   assert.equal(JSON.parse(answerOf(runner, "sp3")).argv.includes("--append-system-prompt-file"), false);
 });
 
-// TASK-17.18: на Linux имя процесса — бинарник из /proc/<pid>/exe (comm у Node 24 — «MainThread»,
-// имя потока, а не исполняемого файла); startMs на POSIX не определяется.
-test("inspectProcess: linux читает /proc/<pid>/exe; нет процесса / мусорный pid → null", { skip: process.platform !== "linux" && "только Linux: /proc" }, async () => {
+// TASK-17.18 + BUG-530: на Linux имя процесса — бинарник из /proc/<pid>/exe,
+// а startMs вычисляется из /proc/<pid>/stat + /proc/stat btime для защиты от PID reuse.
+test("inspectProcess: linux читает /proc/<pid>/exe и startMs; нет процесса / мусорный pid → null", { skip: process.platform !== "linux" && "только Linux: /proc" }, async () => {
   const { inspectProcess } = await import("../lib/claude.js");
   const { readlinkSync } = await import("node:fs");
   const exe = readlinkSync(`/proc/${process.pid}/exe`);
   const me = inspectProcess(process.pid);
-  assert.deepEqual(me, { name: path.basename(exe).replace(/\.exe$/i, "").toLowerCase(), startMs: null });
-  assert.equal(me.name, "node");
+  assert.equal(me?.name, path.basename(exe).replace(/\.exe$/i, "").toLowerCase());
+  assert.equal(me?.name, "node");
+  assert.ok(Number.isFinite(me?.startMs) && me.startMs > 0 && me.startMs <= Date.now() + 2000, `expected valid startMs, got ${me?.startMs}`);
+  const spawnedAt = Date.now();
   const child = spawn(process.execPath, ["-e", "process.title='MainThread'; setTimeout(() => {}, 5000)"], { stdio: "ignore" });
   try {
     await new Promise((r) => setTimeout(r, 200));
-    assert.equal(inspectProcess(child.pid)?.name, "node", "имя потока/заголовок не подменяют бинарник");
+    const childInfo = inspectProcess(child.pid);
+    assert.equal(childInfo?.name, "node", "имя потока/заголовок не подменяют бинарник");
+    assert.ok(Number.isFinite(childInfo?.startMs) && Math.abs(childInfo.startMs - spawnedAt) < 5000, `child startMs mismatch: ${childInfo?.startMs} vs ${spawnedAt}`);
   } finally {
     child.kill();
   }

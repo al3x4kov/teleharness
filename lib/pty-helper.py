@@ -13,6 +13,7 @@ Never writes terminal I/O to disk or stderr.
 """
 import argparse
 import base64
+import binascii
 import errno
 import fcntl
 import json
@@ -24,6 +25,8 @@ import struct
 import sys
 import termios
 import time
+
+MAX_WRITE_BUF = 1024 * 1024  # 1 MiB cap for pending PTY input
 
 
 def emit(obj):
@@ -59,7 +62,66 @@ def read_fg_proc(master_fd, shell_pid):
         return str(fg_pgid)
 
 
+def _collect_descendants(root_pid):
+    """Walk /proc to find all descendant PIDs and their PGIDs (even after setsid/setpgid)."""
+    children = {}
+    pgids = {}
+    try:
+        entries = os.listdir("/proc")
+    except OSError:
+        return [], set()
+    for name in entries:
+        if not name.isdigit():
+            continue
+        pid = int(name)
+        try:
+            with open(f"/proc/{pid}/stat", "r", encoding="utf-8", errors="ignore") as f:
+                raw = f.read()
+            rparen = raw.rfind(")")
+            if rparen == -1:
+                continue
+            fields = raw[rparen + 2:].split()
+            if len(fields) < 3:
+                continue
+            ppid = int(fields[1])
+            pgid = int(fields[2])
+            children.setdefault(ppid, []).append(pid)
+            pgids[pid] = pgid
+        except (OSError, ValueError):
+            continue
+    desc_pids = []
+    desc_pgids = set()
+    stack = [root_pid]
+    seen = {root_pid}
+    while stack:
+        cur = stack.pop()
+        for ch in children.get(cur, ()):
+            if ch in seen:
+                continue
+            seen.add(ch)
+            desc_pids.append(ch)
+            pg = pgids.get(ch)
+            if pg and pg > 0:
+                desc_pgids.add(pg)
+            stack.append(ch)
+    return desc_pids, desc_pgids
+
+
 def kill_pgrp(child_pid, sig):
+    my_pid = os.getpid()
+    try:
+        my_pgid = os.getpgrp()
+    except OSError:
+        my_pgid = -1
+    desc_pids, desc_pgids = _collect_descendants(child_pid)
+    # Signal descendant process groups first (including setsid/setpgid subtrees)
+    for pgid in desc_pgids:
+        if pgid in (my_pgid, child_pid) or pgid <= 0:
+            continue
+        try:
+            os.killpg(pgid, sig)
+        except OSError:
+            pass
     try:
         os.killpg(child_pid, sig)
     except ProcessLookupError:
@@ -67,6 +129,13 @@ def kill_pgrp(child_pid, sig):
     except OSError:
         try:
             os.kill(child_pid, sig)
+        except OSError:
+            pass
+    for pid in desc_pids:
+        if pid == my_pid or pid <= 0:
+            continue
+        try:
+            os.kill(pid, sig)
         except OSError:
             pass
 
@@ -87,6 +156,21 @@ def terminate_child(child_pid):
         os.waitpid(child_pid, 0)
     except ChildProcessError:
         pass
+
+
+def flush_write_buf(master_fd, write_buf):
+    while write_buf:
+        try:
+            written = os.write(master_fd, bytes(write_buf[:16384]))
+            if written > 0:
+                del write_buf[:written]
+            else:
+                break
+        except OSError as exc:
+            if exc.errno in (errno.EAGAIN, errno.EWOULDBLOCK):
+                break
+            write_buf.clear()
+            break
 
 
 def main():
@@ -120,7 +204,7 @@ def main():
     set_winsize(master_fd, args.rows, args.cols)
     stdin_fd = sys.stdin.fileno()
 
-    # Non-blocking reads on master_fd and stdin_fd
+    # Non-blocking reads/writes on master_fd and stdin_fd
     for fd in (master_fd, stdin_fd):
         flags = fcntl.fcntl(fd, fcntl.F_GETFL)
         fcntl.fcntl(fd, fcntl.F_SETFL, flags | os.O_NONBLOCK)
@@ -135,6 +219,7 @@ def main():
     signal.signal(signal.SIGINT, on_signal)
 
     stdin_buf = b""
+    write_buf = bytearray()
     exit_code = None
     last_fg = None
     last_fg_check = 0.0
@@ -149,10 +234,14 @@ def main():
                     last_fg = fg
                     emit({"t": "s", "fg": fg})
 
+            wlist_in = [master_fd] if write_buf else []
             try:
-                rlist, _, _ = select.select([master_fd, stdin_fd], [], [], 0.25)
+                rlist, wlist, _ = select.select([master_fd, stdin_fd], wlist_in, [], 0.25)
             except (InterruptedError, OSError):
                 continue
+
+            if master_fd in wlist and write_buf:
+                flush_write_buf(master_fd, write_buf)
 
             if master_fd in rlist:
                 try:
@@ -191,20 +280,26 @@ def main():
                             msg = json.loads(line.decode("utf-8"))
                         except Exception:
                             continue
+                        if not isinstance(msg, dict):
+                            continue
                         t = msg.get("t")
                         if t == "i":
+                            d_val = msg.get("d", "")
+                            if not isinstance(d_val, str):
+                                continue
                             try:
-                                raw = base64.b64decode(msg.get("d", ""))
-                                if raw:
-                                    os.write(master_fd, raw)
-                            except OSError:
-                                pass
+                                raw = base64.b64decode(d_val, validate=True)
+                            except (ValueError, TypeError, binascii.Error):
+                                continue
+                            if raw and len(write_buf) + len(raw) <= MAX_WRITE_BUF:
+                                write_buf.extend(raw)
+                                flush_write_buf(master_fd, write_buf)
                         elif t == "r":
                             set_winsize(master_fd, msg.get("r", 24), msg.get("c", 80))
                             kill_pgrp(child_pid, signal.SIGWINCH)
                         elif t == "k":
                             sig_name = msg.get("s", "SIGTERM")
-                            sig = getattr(signal, sig_name, signal.SIGTERM)
+                            sig = getattr(signal, sig_name, signal.SIGTERM) if isinstance(sig_name, str) else signal.SIGTERM
                             kill_pgrp(child_pid, sig)
                         elif t == "p":
                             fg = read_fg_proc(master_fd, child_pid)

@@ -152,19 +152,32 @@ export function ChatEffortSheet({ sessionId, onClose }) {
 
 export function ChatMcpSheet({ sessionId, onClose }) {
   const [mcpProfiles, setMcpProfiles] = useState(null);
+  const [mcpErr, setMcpErr] = useState(null);
+  const [mcpTry, setMcpTry] = useState(0);
   const session = sessions.value.find((s) => s.id === sessionId);
   const tenant = Boolean(me.value?.role) && me.value.role !== "admin";
   const st = sessionControlState(session, { admin: !tenant });
 
   useEffect(() => {
-    if (!st?.showMcpProfile || mcpProfiles !== null) return;
+    if (!st?.showMcpProfile) return;
     let off = false;
+    setMcpErr(null);
     api.getMcpProfiles().then(
-      (r) => { if (!off) setMcpProfiles(Array.isArray(r?.profiles) ? r.profiles : []); },
-      () => { if (!off) setMcpProfiles([]); },
+      (r) => {
+        if (!off) {
+          setMcpErr(null);
+          setMcpProfiles(Array.isArray(r?.profiles) ? r.profiles : []);
+        }
+      },
+      (e) => {
+        if (!off) {
+          setMcpErr(e || new Error("failed"));
+          setMcpProfiles([]);
+        }
+      },
     );
     return () => { off = true; };
-  }, [st?.showMcpProfile, mcpProfiles]);
+  }, [st?.showMcpProfile, mcpTry]);
 
   if (!st || !st.showMcpProfile) return null;
   const busy = Boolean(busyMap.value[sessionId]);
@@ -194,6 +207,16 @@ export function ChatMcpSheet({ sessionId, onClose }) {
           </span>
           {st.mcpProfile === "none" && <span class="picker-check"><Glyph name="check" size={18} /></span>}
         </button>
+        {mcpErr && (
+          <div class="picker-row picker-error" role="alert" data-testid="chat-mcp-profiles-error">
+            <span class="picker-row-main">
+              <span class="picker-row-title">{mcpErr?.body?.error || mcpErr?.message || t("costs.chat.errGeneric")}</span>
+            </span>
+            <button type="button" class="btn-link" onClick={() => setMcpTry((n) => n + 1)}>
+              {t("common.retry")}
+            </button>
+          </div>
+        )}
         {(mcpProfiles ?? []).map((p) => {
           const on = st.mcpProfile === p.id;
           return (

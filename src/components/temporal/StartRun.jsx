@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../../lib/api.js";
 import { t } from "../../lib/i18n.js";
 import { navigate } from "../../lib/router.js";
-import { Banner, Empty, Skeleton, errorText, hashQuery } from "./ui.jsx";
+import { Banner, Empty, Skeleton, errorText, hashQuery, safeRandomUuid } from "./ui.jsx";
 import { unsupportedReasons } from "./readiness.js";
 import { runHref } from "./RunsList.jsx";
 
@@ -16,7 +16,7 @@ export default function StartRun({ definitionId, capabilities, initialVersion = 
   const [pick, setPick] = useState(definitionId ?? ""), [version, setVersion] = useState(initialVersion);
   const [busy, setBusy] = useState(false), [startError, setStartError] = useState(""), [done, setDone] = useState(null);
   const [values, setValues] = useState({}), [tried, setTried] = useState(false); // FEAT-19.16: run inputs
-  const requestId = useRef(crypto.randomUUID());
+  const requestId = useRef(safeRandomUuid());
   const prevDefId = useRef(definitionId);
   useEffect(() => {
     if (prevDefId.current !== definitionId) {
@@ -46,7 +46,7 @@ export default function StartRun({ definitionId, capabilities, initialVersion = 
     );
     return () => { alive = false; };
   }, [pick]);
-  useEffect(() => { requestId.current = crypto.randomUUID(); setStartError(""); }, [pick, version]);
+  useEffect(() => { requestId.current = safeRandomUuid(); setStartError(""); }, [pick, version]);
 
   if (pipesError) return <Empty icon="⚠" title={t("temporal.pipes.loadError")} actions={<a class="t-btn" href="#/temporal/pipes">{t("temporal.view.toPipes")}</a>}><p>{errorText(pipesError)}</p></Empty>;
   if (!pipes) return <Skeleton rows={2} />;
@@ -77,7 +77,7 @@ export default function StartRun({ definitionId, capabilities, initialVersion = 
   }) : [];
   const declared = v?.definition.inputs ?? [];
   const missing = declared.filter((i) => i.required && i.type !== "boolean" && !String(values[i.name] ?? "").trim());
-  const setValue = (name, value) => { setValues((x) => ({ ...x, [name]: value })); requestId.current = crypto.randomUUID(); };
+  const setValue = (name, value) => { setValues((x) => ({ ...x, [name]: value })); requestId.current = safeRandomUuid(); };
   async function start() {
     setBusy(true); setStartError("");
     setTried(true);

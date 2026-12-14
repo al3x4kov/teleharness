@@ -1282,6 +1282,7 @@ if (!MOCK) {
 const terminalManager = new TerminalManager({ homeDir: config.TELEHARNESS_HOME });
 const browserHub = new BrowserHub({
   dataDir: DATA_DIR,
+  headless: config.TELEHARNESS_BROWSER_HEADLESS,
   onEvent: (evt) => {
     const raw = JSON.stringify(evt);
     for (const u of listUsers().filter((x) => x.role === "admin")) hub.broadcastToUser(u.id, raw);
@@ -2013,7 +2014,10 @@ function withDir(pathname, search) {
   return u.pathname + u.search;
 }
 
-function readBody(req, limit) {
+const DEFAULT_BODY_LIMIT = 1_048_576; // 1 MiB fail-safe cap (BUG-528)
+
+function readBody(req, limit = DEFAULT_BODY_LIMIT) {
+  const cap = Number.isFinite(limit) && limit > 0 ? limit : DEFAULT_BODY_LIMIT;
   return new Promise((resolve) => {
     const chunks = [];
     let sent = 0;
@@ -2021,8 +2025,10 @@ function readBody(req, limit) {
     req.on("data", (c) => {
       if (over) return;
       sent += c.length;
-      if (sent > limit) {
+      if (sent > cap) {
         over = true;
+        chunks.length = 0;
+        req._bodyTooLarge = true;
         resolve(null); // caller answers 413
         return;
       }
@@ -4749,6 +4755,7 @@ function route(req, res, url) {
   const p = url.pathname;
 
   if (p === "/teleharness/api/healthz" && req.method === "GET") return handleHealthz(req, res);
+  if (p.startsWith("/internal/egress/")) return handleInternalEgress(req, res, url, { security: securityManager, sendJson, readJsonBody });
   if (p.startsWith("/teleharness/api/browser/bridge/")) return handleBrowserBridge(req, res, url);
 
   if (p.startsWith("/teleharness/hooks/github/") && req.method === "POST") return github.hook(req, res, url);

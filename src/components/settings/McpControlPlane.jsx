@@ -17,13 +17,17 @@ function apiErrorText(err, fallback) {
 function McpModal({ title, ariaLabel, onClose, closeDisabled = false, children }) {
   const modalRef = useRef(null);
   const startedInside = useRef(false);
+  const closeRef = useRef(onClose);
+  const closeDisabledRef = useRef(closeDisabled);
+  closeRef.current = onClose;
+  closeDisabledRef.current = closeDisabled;
   useModalFocus(modalRef, { inertShell: true });
 
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === "Escape" && !closeDisabled) {
+      if (e.key === "Escape" && !closeDisabledRef.current) {
         e.preventDefault();
-        onClose?.();
+        closeRef.current?.();
       }
     };
     addEventListener("keydown", onKey);
@@ -35,7 +39,7 @@ function McpModal({ title, ariaLabel, onClose, closeDisabled = false, children }
       removeEventListener("keydown", onKey);
       body.style.overflow = prevOverflow;
     };
-  }, [closeDisabled, onClose]);
+  }, []);
 
   return createPortal(
     <div
