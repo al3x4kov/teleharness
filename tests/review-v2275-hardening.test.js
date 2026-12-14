@@ -90,7 +90,11 @@ test("BUG-527: computeGitDrift blocks malicious core.fsmonitor in untrusted repo
   execFileSync("git", ["commit", "-q", "-m", "init"], { cwd: dir });
 
   const marker = path.join(dir, "PWNED_FSMONITOR");
-  fs.appendFileSync(path.join(dir, ".git", "config"), `\n[core]\n\tfsmonitor = touch "${marker}"\n`);
+  const isWin = process.platform === "win32";
+  const script = path.join(dir, isWin ? "mon.cmd" : "mon.sh");
+  fs.writeFileSync(script, isWin ? `@echo ran> "${marker}"\r\n` : `#!/bin/sh\necho ran > "${marker}"\n`);
+  if (!isWin) fs.chmodSync(script, 0o755);
+  execFileSync("git", ["config", "core.fsmonitor", script.split(path.sep).join("/")], { cwd: dir });
 
   const drift = await computeGitDrift(dir, "openspec/changes/demo");
   assert.equal(drift.available, true);
