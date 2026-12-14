@@ -6,6 +6,22 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.27.6] — 2026-12-14
+
+Patch release delivering security, process/PTY/proxy reliability, Linux egress sandbox, and MCP/chat UI hardening across server, frontend, and Docker packaging.
+
+### Security
+- **Untrusted repository `git` hardening in OpenSpec (`lib/openspec.js`).** Stripped inherited `GIT_*` environment variables, set `GIT_TERMINAL_PROMPT=0` / `GIT_CONFIG_NOSYSTEM=1` / `GIT_ATTR_NOSYSTEM=1` / `GIT_OPTIONAL_LOCKS=0`, and added untrusted `-c` flags (`core.fsmonitor=false`, `core.hooksPath=/dev/null`, `protocol.allow=never`, `core.sshCommand=/bin/false`, `credential.helper=`) to block arbitrary command execution via repository `.git/config`.
+- **Fail-safe HTTP body caps (`server.js`, `routes/mcp-control.js`, `routes/specs.js`).** Added a 1 MiB fail-safe `DEFAULT_BODY_LIMIT` to `readBody` (with `req._bodyTooLarge` → HTTP `413`) and explicit per-route limits (`64 KiB` on MCP control / OpenSpec endpoints, `4 KiB` on `PUT /api/mcp/control/budget`).
+- **Cross-origin redirect header stripping & strict JSON check in MCP HTTP probe (`lib/mcp-control.js`).** Stripped `Authorization`, `Proxy-Authorization`, `Cookie`, `X-API-Key`, `Mcp-Session-Id`, and custom server headers on cross-origin redirects in `fetchWithSafeRedirects` / `probeHttpServer`, and returned `{ ok: false, code: "invalid_json" }` instead of false `ok: true` when an endpoint responds HTTP 200 with non-JSON/non-SSE content.
+- **Docker build context exclusions (`.dockerignore`).** Excluded `ops/certs`, `ops/certs/`, `report/`, and `graphify-out/` so local TLS keys and reports are never copied into locally built Docker images.
+
+### Fixed
+- **Internal egress sandbox routing & Linux host setup (`server.js`, `ops/sandbox/linux/setup-egress-host.sh`).** Routed `/internal/egress/*` to `handleInternalEgress` before the `/teleharness` prefix check, and removed the self-referencing symlink (`ln -sfn src == dst`) and duplicate sudoers rule in `setup-egress-host.sh`.
+- **Process lifecycle, PTY write queue & upstream proxy buffer cap (`lib/claude.js`, `lib/codex-shim.mjs`, `lib/pty-helper.py`, `lib/terminal.js`, `lib/proxy.js`).** Computed real process `startMs` on Linux/macOS in `inspectProcess` with fail-safe skip for generic `node` on reused PIDs; added non-blocking `select` write queueing, `binascii.Error` handling, and recursive descendant `kill_pgrp` in `pty-helper.py`; removed synchronous `SIGKILL` race in `terminal.js`; spawned `codex app-server` with `groupSpawnOpts` in `codex-shim.mjs`; capped upstream response buffering at 32 MiB in `lib/proxy.js`.
+- **MCP modal focus, mobile input zoom, chat sheets & HTTP LAN UUIDs (`src/components/settings/McpControlPlane.jsx`, `src/components/settings/mcp-control.css`, `src/components/chat/ChatCost.jsx`, `src/components/chat/ChatControlSheets.jsx`, `src/components/temporal/{ui,StartRun,Schedules,RunDetail}.jsx`).** Fixed `McpModal` focus loss while typing, raised `.mcpc-input`/`.is-mono` to `16px` to prevent iOS Safari auto-zoom, added stale-response cancellation and error reset in `ChatCostSheet`, surfaced load error + retry in `ChatMcpSheet`, and added a `safeRandomUuid` fallback for insecure `http://LAN` contexts.
+- **`TELEHARNESS_BROWSER_HEADLESS` wiring (`lib/config.js`, `lib/browser-hub.js`, `server.js`, `bin/teleharness-browser-mcp.mjs`).** Wired the documented `TELEHARNESS_BROWSER_HEADLESS=1` env var end-to-end into `loadConfig`, `BrowserHub`, `server.js`, and the browser MCP server.
+
 ## [2.27.5] — 2026-12-14
 
 Patch release publishing the refreshed CLI client and orchestrator comparison tables across README and the bilingual landing page, and stabilizing the Windows CI test runner timeout for git-heavy serial test suites.
