@@ -11,7 +11,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { classifySuite } from "./run-tests.mjs";
+import { classifySuite, fileTimeoutMs } from "./run-tests.mjs";
 import { cleanEnv } from "./helpers/env.mjs";
 import { waitFor } from "./helpers/wait.mjs";
 
@@ -77,4 +77,24 @@ test("зависший after-хук: раннер рвёт по таймауту
     clearTimeout(guard);
     rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("fileTimeoutMs: serial suites get wider per-file timeout on Windows/POSIX and respect env override", () => {
+  assert.equal(fileTimeoutMs({ serial: false, platform: "linux", env: {} }), 60_000);
+  assert.equal(fileTimeoutMs({ serial: false, platform: "win32", env: {} }), 60_000);
+  assert.equal(fileTimeoutMs({ serial: true, platform: "linux", env: {} }), 120_000);
+  assert.equal(fileTimeoutMs({ serial: true, platform: "darwin", env: {} }), 120_000);
+  assert.equal(fileTimeoutMs({ serial: true, platform: "win32", env: {} }), 180_000);
+  assert.equal(
+    fileTimeoutMs({ serial: true, platform: "win32", env: { TELEHARNESS_TEST_FILE_TIMEOUT_MS: "90000" } }),
+    90_000,
+  );
+  assert.equal(
+    fileTimeoutMs({ serial: true, platform: "win32", env: { TELEHARNESS_TEST_FILE_TIMEOUT_MS: "invalid" } }),
+    180_000,
+  );
+  assert.equal(
+    fileTimeoutMs({ serial: false, platform: "linux", env: { TELEHARNESS_TEST_FILE_TIMEOUT_MS: "-1" } }),
+    60_000,
+  );
 });

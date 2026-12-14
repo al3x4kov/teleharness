@@ -133,7 +133,7 @@ async function main() {
     target: "es2022",
     minify: true,
     define: {
-      __TELEHARNESS_DEMO_VERSION__: JSON.stringify(pkg.version || "2.27.4"),
+      __TELEHARNESS_DEMO_VERSION__: JSON.stringify(pkg.version || "2.27.5"),
     },
     plugins: [fixturesPlugin],
   });
@@ -141,7 +141,7 @@ async function main() {
   const guideSummary = buildGuide({
     rootDir: ROOT,
     outDir,
-    version: pkg.version || "2.27.4",
+    version: pkg.version || "2.27.5",
   });
   for (const file of guideSummary.screenshotsUsed) {
     const enDest = path.join(outDir, "assets", file);

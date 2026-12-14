@@ -6,6 +6,16 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.27.5] — 2026-12-14
+
+Patch release publishing the refreshed CLI client and orchestrator comparison tables across README and the bilingual landing page, and stabilizing the Windows CI test runner timeout for git-heavy serial test suites.
+
+### Changed
+- **Comparison tables refresh (`README.md`, `README.ru.md`, `site/index.html`, `site/ru/index.html`, `a9bd746`).** Updated the feature comparison matrices across English/Russian READMEs and the GitHub Pages landing page against current leading CLI coding clients and orchestrators.
+
+### Fixed
+- **Windows CI per-file timeout for serial suites (`tests/run-tests.mjs`, `tests/run-tests-runner.test.js`).** Raised the default `node --test --test-timeout` ceiling for serial process-spawning suites (180 s on Windows, 120 s on POSIX, overridable via `TELEHARNESS_TEST_FILE_TIMEOUT_MS`) while keeping 60 s for parallel unit suites, resolving intermittent 60 s timeout failures in `tests/worktrees.test.js` on `windows-latest`.
+
 ## [2.27.4] — 2026-12-13
 
 Patch release publishing the bilingual User Guide and redesigned GitHub Pages landing page, hardening guide HTML sanitization for CodeQL alerts `#118`–`#121`, and refreshing npm, Python Temporal worker, Docker, and GitHub Actions dependencies.

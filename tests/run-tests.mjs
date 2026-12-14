@@ -50,10 +50,19 @@ export function classifySuite(source) {
   return "unit";
 }
 
-const envMs = (name, def) => {
-  const n = Number(process.env[name]);
+const envMs = (name, def, env = process.env) => {
+  const n = Number(env[name]);
   return Number.isFinite(n) && n > 0 ? n : def;
 };
+
+// Serial server/git-heavy suites (e.g. tests/worktrees.test.js) routinely take
+// 50-65s on Windows CI runners; a flat 60s --test-timeout flakes them even when
+// all assertions pass. Keep 60s for unit suites, widen serial suites (180s on
+// win32, 120s on POSIX; overridable via TELEHARNESS_TEST_FILE_TIMEOUT_MS).
+export function fileTimeoutMs({ serial = false, platform = process.platform, env = process.env } = {}) {
+  const def = serial ? (platform === "win32" ? 180_000 : 120_000) : 60_000;
+  return envMs("TELEHARNESS_TEST_FILE_TIMEOUT_MS", def, env);
+}
 
 const SANDBOX_OPS_TESTS = new Set(["sandbox-core.test.mjs", "vault-cache-jail.test.mjs", "vault-cache-sandbox.test.mjs", "vault-cache-chatdir.test.mjs"]);
 
@@ -61,7 +70,8 @@ const SANDBOX_OPS_TESTS = new Set(["sandbox-core.test.mjs", "vault-cache-jail.te
 // печатаем набор/партию и файлы, добиваем дерево, возвращаем 1.
 function run(files, { serial, timeoutMs, label }) {
   if (files.length === 0) return Promise.resolve(0);
-  const args = ["--test", "--test-timeout=60000", ...(serial ? ["--test-concurrency=1"] : []), ...files];
+  const perFileTimeout = fileTimeoutMs({ serial });
+  const args = ["--test", `--test-timeout=${perFileTimeout}`, ...(serial ? ["--test-concurrency=1"] : []), ...files];
   return new Promise((resolve) => {
     // POSIX: the suite runs as its own process group, so a timeout kills the whole tree with one signal
     const posix = process.platform !== "win32";
@@ -95,7 +105,7 @@ function run(files, { serial, timeoutMs, label }) {
     const timer = setTimeout(() => {
       timedOut = true;
       console.error(`\n[run-tests] ТАЙМАУТ: ${label} — ${files.join(", ")}`);
-      console.error("[run-tests] подсказка: запустите файлы по одному — node --test --test-timeout=60000 <файл> (или node tests/run-tests.mjs files <файл…>)");
+      console.error(`[run-tests] подсказка: запустите файлы по одному — node --test --test-timeout=${perFileTimeout} <файл> (или node tests/run-tests.mjs files <файл…>)`);
       killTree();
     }, timeoutMs);
     child.on("exit", (code) => finish(code));
