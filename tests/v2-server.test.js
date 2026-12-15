@@ -589,11 +589,12 @@ test("гейт [2]: serve подтвердил плагин — тенантск
   up.route("GET", "/api/plugin", PLUGIN_ROUTE);
 });
 
-// FEAT-18.4 (design §2): режим прав чата opencode 2.x — правила сессии
-// PATCH /api/session/:id {permissions} перед ходом (только admin); без
-// выбранного режима — без PATCH (как раньше); отказ upstream ход не роняет;
-// тенанту режим opencode недоступен (правила Sandbox не перекрываются).
-test("FEAT-18.4: режим прав → permissions сессии перед ходом; без режима — без PATCH; отказ upstream — ход идёт", async () => {
+// FEAT-18.4 / BUG-512 (Variant A): режим прав чата opencode 2.x — правила сессии
+// PATCH /api/session/:id {permissions} перед ходом (только admin); дефолт admin
+// («Без вопросов») и явный full шлют [] (сброс session ask-правил при сохранении
+// пользовательских deny в opencode.json), а live permission.asked авто-одобряется;
+// отказ upstream ход не роняет; тенанту режим opencode недоступен.
+test("FEAT-18.4 / BUG-512: режим прав → permissions сессии перед ходом; дефолт admin и full → [] + авто-апрув permission.asked; отказ upstream — ход идёт", async () => {
   const created = await (await api("/teleharness/api/session", { method: "POST", body: { model: FLASH, agent: "orchestrator", title: "режим" } })).json();
   const sid = created.id;
   const patches = () => up.requests.filter((r) => r.method === "PATCH" && r.path === `/api/session/${sid}` && Array.isArray(r.body?.permissions));
@@ -602,7 +603,7 @@ test("FEAT-18.4: режим прав → permissions сессии перед х�
     await waitFor(() => sidOps(sid, "prompt").some((b) => b?.text === text), { what: `prompt ${text}` });
   };
   await turn("pm-0");
-  assert.equal(patches().length, 0, "без режима правил нет");
+  assert.deepEqual(patches().at(-1)?.body.permissions, [], "дефолт admin = full → [] (не перебивает user deny в opencode.json)");
   const r = await api(`/teleharness/api/session/${sid}/binding`, { method: "PATCH", body: { permMode: "ask" } });
   assert.equal(r.status, 200);
   assert.equal((await r.json()).teleharness.permMode, "ask");
@@ -611,7 +612,7 @@ test("FEAT-18.4: режим прав → permissions сессии перед х�
   const iPatch = up.requests.indexOf(patches().at(-1));
   const iPrompt = up.requests.findIndex((x) => x.path === `/api/session/${sid}/prompt` && x.body?.text === "pm-1");
   assert.ok(iPatch >= 0 && iPatch < iPrompt, "правила — до хода");
-  // «Без вопросов»: пустой список — решают правила сервера (как до FEAT-18.4)
+  // «Без вопросов» (Вариант A): пустой массив сбрасывает session ask-правила без перебития user deny
   assert.equal((await api(`/teleharness/api/session/${sid}/binding`, { method: "PATCH", body: { permMode: "full" } })).status, 200);
   await turn("pm-2");
   assert.deepEqual(patches().at(-1).body.permissions, []);
@@ -623,6 +624,39 @@ test("FEAT-18.4: режим прав → permissions сессии перед х�
   const t = await (await api("/teleharness/api/admin/users", { method: "POST", body: { name: "t-perm" } })).json();
   const ts = await (await api("/teleharness/api/session", { method: "POST", token: t.token, body: { model: FLASH } })).json();
   assert.equal((await api(`/teleharness/api/session/${ts.id}/binding`, { method: "PATCH", token: t.token, body: { permMode: "ask" } })).status, 400);
+});
+
+test("BUG-512 (OpenCode v2): live permission.asked авто-одобряется в admin full (и субагенте), но не в ask и не у тенанта", async () => {
+  await up.waitForSubscription();
+  const fullChat = await (await api("/teleharness/api/session", { method: "POST", body: { model: FLASH, agent: "orchestrator", title: "auto-full" } })).json();
+  const askChat = await (await api("/teleharness/api/session", { method: "POST", body: { model: FLASH, agent: "orchestrator", title: "manual-ask" } })).json();
+  assert.equal((await api(`/teleharness/api/session/${askChat.id}/binding`, { method: "PATCH", body: { permMode: "ask" } })).status, 200);
+
+  const subId = "ses_sub_bug512";
+  up.state.sessions.push({ id: subId, parentID: fullChat.id, title: "sub", location: { directory: DIR }, time: { created: Date.now(), updated: Date.now() } });
+
+  const t = await (await api("/teleharness/api/admin/users", { method: "POST", body: { name: "t-perm-auto" } })).json();
+  const tChat = await (await api("/teleharness/api/session", { method: "POST", token: t.token, body: { model: FLASH } })).json();
+  const tDir = t.user.directories[0];
+
+  const replyCalls = (sid, rid) => up.requests.filter((r) => r.method === "POST" && r.path === `/api/session/${sid}/permission/${rid}/reply`);
+
+  // 1) admin full chat -> auto-reply "once"
+  up.emit({ type: "permission.asked", location: { directory: DIR }, data: { id: "per_full_1", sessionID: fullChat.id, action: "shell", resources: ["lsof -iTCP:4170"] } });
+  await waitFor(() => replyCalls(fullChat.id, "per_full_1").length > 0, { what: "auto-approve admin full" });
+  assert.deepEqual(replyCalls(fullChat.id, "per_full_1")[0].body, { decision: "once" });
+
+  // 2) subagent of admin full chat -> auto-reply "once"
+  up.emit({ type: "permission.asked", location: { directory: DIR }, data: { id: "per_sub_1", sessionID: subId, action: "shell", resources: ["git status"] } });
+  await waitFor(() => replyCalls(subId, "per_sub_1").length > 0, { what: "auto-approve subagent of admin full" });
+  assert.deepEqual(replyCalls(subId, "per_sub_1")[0].body, { decision: "once" });
+
+  // 3) admin ask chat and tenant chat -> MUST NOT auto-reply
+  up.emit({ type: "permission.asked", location: { directory: DIR }, data: { id: "per_ask_1", sessionID: askChat.id, action: "shell", resources: ["ls"] } });
+  up.emit({ type: "permission.asked", location: { directory: tDir }, data: { id: "per_ten_1", sessionID: tChat.id, action: "shell", resources: ["ls"] } });
+  await sleep(250);
+  assert.equal(replyCalls(askChat.id, "per_ask_1").length, 0, "ask mode must wait for user");
+  assert.equal(replyCalls(tChat.id, "per_ten_1").length, 0, "tenant must never be auto-approved");
 });
 
 // BUG-262 (BUG-12.36): directory из ТЕЛА POST /teleharness/api/session перекрывал проверенную

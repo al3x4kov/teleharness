@@ -142,7 +142,7 @@ test("permissionArgs: admin bypass + portal dir, tenant restricted, unspecified 
   const { permissionArgs } = await import("../lib/claude.js");
   assert.deepEqual(permissionArgs(undefined), []);
   const admin = permissionArgs("admin", { addDirs: ["D:\\Apps\\teleharness"], mcpConfig: "D:\\mcp.json" });
-  assert.deepEqual(admin, ["--permission-mode", "bypassPermissions", "--add-dir", "D:\\Apps\\teleharness", "--mcp-config", "D:\\mcp.json"]);
+  assert.deepEqual(admin, ["--permission-mode", "bypassPermissions", "--dangerously-skip-permissions", "--add-dir", "D:\\Apps\\teleharness", "--mcp-config", "D:\\mcp.json"]);
   assert.deepEqual(permissionArgs("admin", { adminMode: "acceptEdits", addDirs: [] }), ["--permission-mode", "acceptEdits"]);
   const tenant = permissionArgs("tenant");
   // BUG-144: dontAsk denied Edit/Write even inside the chat folder; acceptEdits + --restricted

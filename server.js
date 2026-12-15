@@ -973,8 +973,25 @@ if (!MOCK)
     }
     if (type !== "permission.asked") return;
     (async () => {
-      const dir = evtDir ?? (await resolveSessionDir(p.sessionID));
-      if (!dir || !isJournalAccess(p, kbZoneOfDir(dir)?.root ?? null)) return;
+      let rec = await sessionRecord(p.sessionID, true).catch(() => null);
+      if (!rec && OC.getSession) {
+        rec = await OC.getSession(p.sessionID, { directory: evtDir ?? undefined, timeoutMs: DEFAULT_OPTS.timeoutMs }).catch(() => null);
+      }
+      const dir = evtDir ?? rec?.directory ?? (await resolveSessionDir(p.sessionID));
+      if (!dir) return;
+      if (isJournalAccess(p, kbZoneOfDir(dir)?.root ?? null)) {
+        await OC.replyPermission({ directory: dir, sessionID: p.sessionID, requestID, reply: "once", timeoutMs: DEFAULT_OPTS.timeoutMs });
+        return;
+      }
+      // BUG-512: admin «Без вопросов» (full) auto-approves ask prompts (including subagents
+      // via parentID) while keeping explicit user deny rules in opencode.json intact.
+      // Tenant zones and active plan turns are never auto-approved.
+      const zone = kbZoneOfDir(dir);
+      if (zone?.tenant != null) return;
+      const rootSid = rec?.parentID || p.sessionID;
+      if (ocPlanRulesOn.has(rootSid) || ocPlanRulesOn.has(p.sessionID)) return;
+      const binding = bindings.get(rootSid) ?? bindings.get(p.sessionID);
+      if (effectivePermMode(binding, { admin: true }) !== "full") return;
       await OC.replyPermission({ directory: dir, sessionID: p.sessionID, requestID, reply: "once", timeoutMs: DEFAULT_OPTS.timeoutMs });
     })().catch((err) => errLog("journal.permission", err));
   });
@@ -3418,7 +3435,7 @@ async function sessionActionRoute({ req, res, url, user, admin, match }) {
       // commandBody, синхронный upstream-ход (BUG-183): без await в обоих
       // режимах клиент получает 204 сразу.
       if (OC.api === "v2") {
-        fireCommandTurnV2({ id, dir, name: slash.name, text: slash.arguments, agent: binding.agent ?? null, model: binding.model, permMode: binding.permMode ?? null });
+        fireCommandTurnV2({ id, dir, name: slash.name, text: slash.arguments, agent: binding.agent ?? null, model: binding.model, permMode: admin ? effectivePermMode(binding, { admin: true }) : null });
       } else {
         fireCommandTurn({ id, dir, query: upQ, name: slash.name, body: commandBody({ command: slash.name, arguments: slash.arguments, agent: binding.agent ?? null, model: binding.model, variantSetting: config.TELEHARNESS_GLM_VARIANT }) });
       }
@@ -3474,9 +3491,9 @@ async function sessionActionRoute({ req, res, url, user, admin, match }) {
         // FEAT-20.7: чат с рабочей копией — CLI в копии; Codex пишет в общий .git.
         workDir: wtDir ?? (admin ? null : existingChatFolder(dir, id)),
         writableRoots: wtDir ? [worktrees.forChat(id)?.commonDir].filter(Boolean) : null,
-        // FEAT-18.4: the chat's permission mode (null = the role default, as before).
+        // FEAT-18.4 / BUG-512: explicit effective permission mode for runner engines.
         // FEAT-20.1: «Сначала план» — ход без одобренного плана идёт в режиме plan (только чтение).
-        permMode: planTurn ? "plan" : cleanPermMode(binding.permMode) ? effectivePermMode(binding, { admin }) : null,
+        permMode: planTurn ? "plan" : effectivePermMode(binding, { admin }),
         effort: binding?.effort ?? null,
         mcpOverride,
       });
@@ -3544,8 +3561,8 @@ async function sessionActionRoute({ req, res, url, user, admin, match }) {
           if (planTurn && admin) {
             await applyOcRules(id, dir, OC_PLAN_RULES); // FEAT-20.1: план-ход — правки запрещены
             ocPlanRulesOn.add(id);
-          } else if (admin && ocPlanRulesOn.delete(id)) await applyOcRules(id, dir, ocPermRules(binding?.permMode) ?? []); // снять правила плана
-          else await applyOcPermMode(id, dir, admin ? binding?.permMode : null);
+          } else if (admin && ocPlanRulesOn.delete(id)) await applyOcRules(id, dir, ocPermRules(effectivePermMode(binding, { admin: true })) ?? []); // снять правила плана
+          else await applyOcPermMode(id, dir, admin ? effectivePermMode(binding, { admin: true }) : null);
           await OC.prompt({ directory: (admin ? wtDir : null) ?? dir ?? null, sessionID: id, ...(inboxId ? {id:inboxId} : {}), parts, ...(sysMeta ? { metadata: sysMeta } : {}), timeoutMs: PROMPT_OPTS.timeoutMs });
           if (stableTurnIds(record)) recovery.accepted(id,user.id);
         });

@@ -58,8 +58,8 @@ const ofType = (hub, t) => hub.events.filter((x) => x.event.type === t);
 test("permissionArgs: modes per role — ask asks the host, tenant keeps --restricted, never bypass", async () => {
   const { permissionArgs } = await import("../lib/claude.js");
   const admin = (mode) => permissionArgs("admin", { addDirs: [], mode });
-  assert.deepEqual(admin(null), ["--permission-mode", "bypassPermissions"]);
-  assert.deepEqual(admin("full"), ["--permission-mode", "bypassPermissions"]);
+  assert.deepEqual(admin(null), ["--permission-mode", "bypassPermissions", "--dangerously-skip-permissions"]);
+  assert.deepEqual(admin("full"), ["--permission-mode", "bypassPermissions", "--dangerously-skip-permissions"]);
   assert.deepEqual(admin("edits"), ["--permission-mode", "acceptEdits"]);
   assert.deepEqual(admin("ask"), ["--permission-mode", "default", "--permission-prompts", "host", "--permission-prompt-tool", "stdio"]);
   const tAsk = permissionArgs("tenant", { mode: "ask" });

@@ -221,7 +221,7 @@ test("runner: no agent → argv exactly as before agents (regression); agent →
     "--model", "claude-opus-5-5",
     // FEAT-13.19: thinking summaries ride every turn (no agent flags added)
     "--settings", "<settings>",
-    "--permission-mode", "bypassPermissions",
+    "--permission-mode", "bypassPermissions", "--dangerously-skip-permissions",
   ]);
   assert.equal(settings.showThinkingSummaries, true);
   // FEAT-01.58: the same settings carry the PreToolUse backup hook.
