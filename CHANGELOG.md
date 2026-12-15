@@ -6,6 +6,16 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.27.8] — 2026-12-15
+
+Patch release fixing the **"Without prompts" (`full`)** admin permission mode across all four CLI engines so local `ask` defaults in engine configs no longer stall unattended turns, while keeping explicit user `deny` rules in `opencode.json` intact.
+
+### Fixed
+- **OpenCode v2 `full` mode & subagent prompts (`server.js`, `lib/binding.js`, `9dea3cb`).** Kept `ocPermRules("full")` as `[]` (clearing prior session-level `ask` overrides without overriding explicit `deny` rules in `~/.config/opencode/opencode.json` such as `rm -rf *` or keychain/secret blocks) and added live auto-approval (`reply: "once"`) for admin `permission.asked` events in `full` mode, including child subagents resolved via `parentID` (with `OC.getSession` fallback for newly spawned subagents). Tenant chats and active `plan` turns are never auto-approved.
+- **Claude CLI `full` mode (`lib/claude.js`).** Passed `--permission-mode bypassPermissions --dangerously-skip-permissions` for admin `full` turns and auto-approved unexpected `can_use_tool` control requests outside `plan` mode.
+- **Codex CLI `full` mode (`lib/codex-shim.mjs`).** Added `codexAppServerArgs` / `turnPolicy` wiring (`sandbox=danger-full-access`, `approvalPolicy=never`) and auto-approved `requestApproval` prompts for admin `full` turns while keeping tenant isolation enforced.
+- **ACP (Gemini / Antigravity / Qwen / Copilot) `full` mode (`lib/acp-shim.mjs`, `lib/acp-chat.js`).** Propagated `admin` / `permMode` into `runAcpChat`, switched matching sessions to full/yolo mode via `session/set_mode` when advertised, and preferred `allow_always` / `allow_once` on permission requests for admin `full` turns.
+
 ## [2.27.7] — 2026-12-15
 
 Patch release publishing the cross-platform Windows CI fix for the untrusted `core.fsmonitor` git hardening regression test.
