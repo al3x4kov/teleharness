@@ -1,6 +1,6 @@
 {
   "name": "teleharness",
-  "version": "2.27.6",
+  "version": "2.27.7",
   "license": "MIT",
   "type": "module",
   "bin": {

@@ -6,6 +6,13 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.27.7] — 2026-12-15
+
+Patch release publishing the cross-platform Windows CI fix for the untrusted `core.fsmonitor` git hardening regression test.
+
+### Fixed
+- **Cross-platform `core.fsmonitor` test fixture on Windows (`tests/review-v2275-hardening.test.js`, `65bb609`).** Replaced the Unix-only `touch` `.git/config` edit with a platform-specific `.cmd`/`.sh` script configured via `git config core.fsmonitor`, ensuring the BUG-527 hardening test passes reliably on `windows-latest` CI runners.
+
 ## [2.27.6] — 2026-12-14
 
 Patch release delivering security, process/PTY/proxy reliability, Linux egress sandbox, and MCP/chat UI hardening across server, frontend, and Docker packaging.

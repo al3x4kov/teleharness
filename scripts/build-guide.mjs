@@ -966,7 +966,7 @@ function buildSitemapXml(listedSlugs) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n        xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${entries.join("\n")}\n</urlset>\n`;
 }
 
-export function buildGuide({ rootDir = ROOT, outDir, version = "2.27.6" } = {}) {
+export function buildGuide({ rootDir = ROOT, outDir, version = "2.27.7" } = {}) {
   const data = loadAndValidateGuide({ rootDir, checkFreshness: true });
   if (data.errors.length > 0) {
     const err = new Error(`User Guide validation failed (${data.errors.length} errors):\n- ${data.errors.join("\n- ")}`);
@@ -1259,7 +1259,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (args[i] === "--out" && args[i + 1]) outDir = path.resolve(ROOT, args[i + 1]);
     else if (args[i].startsWith("--out=")) outDir = path.resolve(ROOT, args[i].slice("--out=".length));
   }
-  const summary = buildGuide({ rootDir: ROOT, outDir, version: pkg.version || "2.27.6" });
+  const summary = buildGuide({ rootDir: ROOT, outDir, version: pkg.version || "2.27.7" });
   console.log(
     `Built User Guide → ${outDir}/docs/ (${summary.pageCount} pages × 2 languages, ${summary.sectionCount} sections, ${summary.screenshotsUsed.length} screenshots)`
   );
