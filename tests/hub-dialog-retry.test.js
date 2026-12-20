@@ -106,13 +106,13 @@ test("BUG-213: 5 неудач подряд — запись удаляется �
 test("BUG-213: abort упал — busy остаётся, часы тишины заводятся заново; успех — снимается", async () => {
   const oc = fakeOc();
   oc.setAbortErr(() => new OcError("upstream 503", { status: 503 }));
-  const hub = hubWith(oc, { stallAbortMs: 40, stallTickMs: 20 });
+  const hub = hubWith(oc, { stallAbortMs: 250, stallTickMs: 25 });
   const S = "ses_stuck";
   hub.emit(busyOn(S));
   await waitUntil(() => oc.calls.aborts >= 1, 3000);
   assert.ok(hub.busySnapshot()[S], "abort не прошёл — чат не считался свободным");
   const t1 = oc.calls.aborts;
-  await sleep(30); // меньше порога тишины
+  await sleep(60); // меньше порога тишины (запас под Windows timer granularity и шаг waitUntil)
   assert.equal(oc.calls.aborts, t1, "без шторма: следующая попытка — через тот же порог тишины");
   oc.setAbortErr(null);
   assert.ok(await waitUntil(() => hub.busySnapshot()[S] === undefined, 3000), "успешный abort снимает запись");
