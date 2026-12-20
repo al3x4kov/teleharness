@@ -6,6 +6,18 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.27.9] — 2026-12-20
+
+Patch release updating frontend, Temporal worker, and GitHub Actions dependencies from Dependabot and stabilizing a timing-sensitive Windows CI hub retry test.
+
+### Changed
+- **Frontend dependencies (`package-lock.json`, PR #27).** Updated `@preact/signals` (`2.11.4 → 2.12.0`, `@preact/signals-core` `1.14.5 → 1.15.0`), `highlight.js` (`11.12.0 → 11.13.0`), and `marked` (`18.4.1 → 18.4.2`).
+- **Temporal worker type stubs (`worker/temporal/requirements.txt`, PR #26).** Updated `types-protobuf` (`7.35.1.20261122 → 7.35.1.20261215`) while preserving the `nexus-rpc==1.6.0` pin.
+- **GitHub Actions workflows (`.github/workflows/pages.yml`, `.github/workflows/security.yml`, PR #28).** Updated SHA-pinned `actions/upload-pages-artifact` (`5.0.0 → 5.0.1`) and `github/codeql-action/{init,analyze,upload-sarif}` (`4.39.6 → 4.39.7`).
+
+### Fixed
+- **Windows CI timing stability (`tests/hub-dialog-retry.test.js`, `f2c47a9`).** Widened the silence window in the `BUG-213` failed-abort retry test (`stallAbortMs: 250`, `stallTickMs: 25`, `sleep(60)`) to prevent false failures under Windows timer granularity and `waitUntil` polling jitter.
+
 ## [2.27.8] — 2026-12-15
 
 Patch release fixing the **"Without prompts" (`full`)** admin permission mode across all four CLI engines so local `ask` defaults in engine configs no longer stall unattended turns, while keeping explicit user `deny` rules in `opencode.json` intact.
