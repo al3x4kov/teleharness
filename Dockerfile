@@ -13,7 +13,7 @@
 # -----------------------------------------------------------------------------
 # 0. builder — frontend bundle only (keeps esbuild/node_modules out of runtime)
 # -----------------------------------------------------------------------------
-FROM node:22-trixie-slim@sha256:8aab0e10f343ab58893adc2250a47ec2bd1d3bf0d255e2d971a3045abbaea4e1 AS builder
+FROM node:22-trixie-slim@sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298 AS builder
 
 WORKDIR /app
 
@@ -30,7 +30,7 @@ RUN npm run build
 # -----------------------------------------------------------------------------
 # 1. lite — fast demo & PaaS (Render) image (no build toolchain / esbuild in runtime)
 # -----------------------------------------------------------------------------
-FROM node:22-trixie-slim@sha256:8aab0e10f343ab58893adc2250a47ec2bd1d3bf0d255e2d971a3045abbaea4e1 AS lite
+FROM node:22-trixie-slim@sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298 AS lite
 
 LABEL org.opencontainers.image.source="https://github.com/al3x4kov/teleharness" \
       org.opencontainers.image.url="https://al3x4kov.github.io/teleharness/" \
@@ -190,7 +190,7 @@ EXPOSE 4170
 # -----------------------------------------------------------------------------
 # 3. opencode — dedicated OpenCode 2.x server container
 # -----------------------------------------------------------------------------
-FROM node:22-trixie-slim@sha256:8aab0e10f343ab58893adc2250a47ec2bd1d3bf0d255e2d971a3045abbaea4e1 AS opencode
+FROM node:22-trixie-slim@sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298 AS opencode
 
 LABEL org.opencontainers.image.source="https://github.com/al3x4kov/teleharness" \
       org.opencontainers.image.url="https://al3x4kov.github.io/teleharness/" \
@@ -255,7 +255,7 @@ ENTRYPOINT ["/app/ops/docker/opencode-entrypoint.sh"]
 # -----------------------------------------------------------------------------
 # 4. temporal-server — lightweight single-node Temporal with SQLite & Web UI
 # -----------------------------------------------------------------------------
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS temporal-server
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS temporal-server
 
 LABEL org.opencontainers.image.source="https://github.com/al3x4kov/teleharness" \
       org.opencontainers.image.url="https://al3x4kov.github.io/teleharness/" \
@@ -302,7 +302,7 @@ CMD ["sh", "-c", "exec temporal server start-dev --ip 0.0.0.0 --port 7233 --ui-p
 # -----------------------------------------------------------------------------
 # 5. temporal-worker — Python 3.12 pipeline worker (UID 1000 matches node)
 # -----------------------------------------------------------------------------
-FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS temporal-worker
+FROM python:3.12-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS temporal-worker
 
 LABEL org.opencontainers.image.source="https://github.com/al3x4kov/teleharness" \
       org.opencontainers.image.url="https://al3x4kov.github.io/teleharness/" \
