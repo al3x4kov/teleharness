@@ -382,3 +382,47 @@ test("FEAT-21.3: rejects unsafe botToken characters locally (400) and maps Teleg
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("BUG-534: markHandledFromPortal respects sessionID filter and does not resolve another session's pending action", async () => {
+  const tg = await createMockTgServer();
+  const dir = mkdtempSync(path.join(os.tmpdir(), "th-tg-sid-"));
+  const replied = [];
+  try {
+    const bridge = new TelegramBridge({
+      dataDir: dir,
+      apiBase: tg.url,
+      env: {},
+      log: () => {},
+      hooks: {
+        replyPermission: async (arg) => {
+          replied.push(arg);
+          return { ok: true };
+        },
+      },
+    });
+    await bridge.updateConfig({ botToken: "111:TOKEN_VALID_1234567890", enabled: true });
+    bridge.stop();
+    const pc = bridge.generatePairCode();
+    await bridge.handleUpdate({ message: { chat: { id: 42 }, from: { username: "owner" }, text: `/pair ${pc.code}` } });
+    tg.reset();
+
+    const a = await bridge.notifyPermission({ requestId: "codex_ask_1", sessionID: "ses_A", projectName: "wt-a", tool: "Bash", command: "echo A" });
+    const b = await bridge.notifyPermission({ requestId: "codex_ask_1", sessionID: "ses_B", projectName: "wt-b", tool: "Bash", command: "echo B" });
+    assert.notEqual(a.actionId, b.actionId);
+
+    // Resolving ses_B in web portal must leave ses_A pending in Telegram
+    const count = await bridge.markHandledFromPortal("codex_ask_1", { sessionID: "ses_B" });
+    assert.equal(count, 1, "only ses_B action must be resolved");
+
+    // Clicking ses_A's Telegram button must still succeed and pass sessionID: "ses_A"
+    await bridge.handleUpdate({
+      callback_query: { id: "cb_a", from: { id: 42 }, message: { chat: { id: 42 }, message_id: 201 }, data: `cb:${a.actionId}:once` },
+    });
+    assert.equal(replied.length, 1);
+    assert.equal(replied[0].sessionID, "ses_A");
+    assert.equal(replied[0].requestId, "codex_ask_1");
+  } finally {
+    await tg.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

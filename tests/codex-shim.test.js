@@ -592,3 +592,42 @@ test("extractAuthError strips ANSI escapes, redacts secrets and prefers Failed t
   assert.equal(msg, "Failed to refresh token: Your refresh token was already used. Bearer [redacted]");
   assert.doesNotMatch(msg, /\u001b\[/);
 });
+
+test("BUG-534: parallel Codex threads in different worktrees emit unique request_ids and route approvals strictly per session", async () => {
+  const { ClaudeRunner } = await import("../lib/claude.js");
+  const hub = stubHub();
+  const dataDir = path.join(TMP, `data-${++seq}`);
+  mkdirSync(dataDir, { recursive: true });
+  const runner = new ClaudeRunner({ hub, storePath: path.join(dataDir, "claude-sessions.json"), binPath: WRAPPER, keepaliveMs: 1000, addDirs: [] });
+  const dirA = workDir();
+  const dirB = workDir();
+  try {
+    await Promise.all([
+      dispatchOk(runner, { sid: "cx_wt_a", dir: dirA, body: body("APPROVE"), access: "admin", permMode: "ask" }),
+      dispatchOk(runner, { sid: "cx_wt_b", dir: dirB, body: body("APPROVE"), access: "admin", permMode: "ask" }),
+    ]);
+    await waitFor(() => ofType(hub, "permission.asked").length >= 2, "two parallel permission.asked");
+    const askedEvents = ofType(hub, "permission.asked").map((x) => x.event.properties);
+    const askA = askedEvents.find((p) => p.sessionID === "cx_wt_a");
+    const askB = askedEvents.find((p) => p.sessionID === "cx_wt_b");
+    assert.ok(askA && askB, "both worktree sessions emitted permission.asked");
+    assert.match(askA.id, /^codex_ask_[0-9a-f]{16}_\d+$/, `expected crypto-unique id, got ${askA.id}`);
+    assert.match(askB.id, /^codex_ask_[0-9a-f]{16}_\d+$/, `expected crypto-unique id, got ${askB.id}`);
+    assert.notEqual(askA.id, askB.id, "parallel Codex processes must never collide on request_id");
+
+    // Wrong sessionID must not resolve the other session's approval
+    assert.equal(runner.dialogOf(askB.id, { sessionID: "cx_wt_a" }), null);
+    assert.equal(runner.replyDialog(askB.id, { reply: "once", sessionID: "cx_wt_a" }), false);
+
+    // Reject B, approve A — each goes strictly to its own session
+    assert.equal(runner.replyDialog(askB.id, { reply: "reject", sessionID: "cx_wt_b" }), true);
+    assert.equal(runner.replyDialog(askA.id, { reply: "once", sessionID: "cx_wt_a" }), true);
+    await waitFor(() => ofType(hub, "session.idle").length >= 2, "both idle");
+    assert.equal(textOf(runner.messages("cx_wt_a")[1]).includes("готово"), true);
+    assert.equal(textOf(runner.messages("cx_wt_b")[1]).includes("готово"), false);
+    await waitFor(() => Object.keys(runner.liveness()).length === 0, "all processes gone");
+  } finally {
+    runner.abort("cx_wt_a");
+    runner.abort("cx_wt_b");
+  }
+});

@@ -171,3 +171,75 @@ test("bridge: a stop with an open request — deny, dialog closed, CLI gone, cha
   assert.equal(existsSync(path.join(dir, "stop.txt")), false);
   assert.equal(runner.replyDialog(asked.event.properties.id, { reply: "once" }), false);
 });
+
+test("BUG-534: dialogOf and replyDialog strictly filter by sessionID even when two parallel runs collide on request_id", async () => {
+  const { writeFileSync } = await import("node:fs");
+  const { ClaudeRunner } = await import("../lib/claude.js");
+  // Minimal fake CLI that always emits the exact same colliding request_id ("codex_ask_1")
+  const collidingBin = path.join(TMP, `colliding-cli-${++seq}.mjs`);
+  writeFileSync(
+    collidingBin,
+    [
+      'import process from "node:process";',
+      'const out = (o) => process.stdout.write(JSON.stringify(o) + "\\n");',
+      'let buf = "";',
+      'let sid = "s_" + process.pid;',
+      'process.stdin.setEncoding("utf8");',
+      'process.stdin.on("data", (chunk) => {',
+      '  buf += chunk;',
+      '  let nl;',
+      '  while ((nl = buf.indexOf("\\n")) >= 0) {',
+      '    const line = buf.slice(0, nl).trim();',
+      '    buf = buf.slice(nl + 1);',
+      '    if (!line) continue;',
+      '    const m = JSON.parse(line);',
+      '    if (m.type === "user") {',
+      '      out({ type: "system", subtype: "init", session_id: sid });',
+      '      out({ type: "control_request", request_id: "codex_ask_1", request: { subtype: "can_use_tool", tool_name: "Bash", input: { command: m.message?.content ?? "cmd" }, permission_suggestions: [] } });',
+      '    } else if (m.type === "control_response") {',
+      '      const ok = m.response?.response?.behavior === "allow";',
+      '      const text = ok ? "ALLOWED:" + m.response.response.updatedInput.command : "DENIED:" + m.response.response.message;',
+      '      out({ type: "assistant", message: { id: "m1", type: "message", role: "assistant", content: [{ type: "text", text }] }, session_id: sid });',
+      '      out({ type: "result", subtype: "success", is_error: false, result: text, session_id: sid });',
+      '      process.exit(0);',
+      '    }',
+      '  }',
+      '});',
+      'process.stdin.on("end", () => process.exit(0));',
+    ].join("\n"),
+    "utf8",
+  );
+
+  const hub = stubHub();
+  const dirA = workDir();
+  const dirB = workDir();
+  const runner = new ClaudeRunner({ hub, storePath: freshStore(), binPath: collidingBin, keepaliveMs: 1000, addDirs: [] });
+  try {
+    await Promise.all([
+      runner.dispatch({ res: fakeRes(), sid: "ses_A", dir: dirA, body: body("echo A"), access: "admin", permMode: "ask" }),
+      runner.dispatch({ res: fakeRes(), sid: "ses_B", dir: dirB, body: body("echo B"), access: "admin", permMode: "ask" }),
+    ]);
+    await waitFor(() => ofType(hub, "permission.asked").length >= 2, "both colliding asks");
+
+    // dialogOf with sessionID returns the exact session's ask, never the other
+    assert.deepEqual(runner.dialogOf("codex_ask_1", { sessionID: "ses_B" }), { id: "codex_ask_1", sessionID: "ses_B", dir: dirB, tool: "Bash" });
+    assert.deepEqual(runner.dialogOf("codex_ask_1", { sessionID: "ses_A" }), { id: "codex_ask_1", sessionID: "ses_A", dir: dirA, tool: "Bash" });
+    assert.equal(runner.dialogOf("codex_ask_1", { sessionID: "ses_MISSING" }), null);
+
+    // Reply to ses_B ONLY — ses_A must stay open and untouched
+    assert.equal(runner.replyDialog("codex_ask_1", { reply: "once", sessionID: "ses_MISSING" }), false);
+    assert.equal(runner.replyDialog("codex_ask_1", { reply: "once", sessionID: "ses_B" }), true);
+    await waitFor(() => ofType(hub, "session.idle").some((x) => x.event.properties.sessionID === "ses_B"), "ses_B idle");
+    assert.equal(textOf(runner.messages("ses_B")[1]), "ALLOWED:echo B");
+    assert.ok(runner.dialogOf("codex_ask_1", { sessionID: "ses_A" }), "ses_A dialog must still be pending");
+
+    // Now reject ses_A
+    assert.equal(runner.replyDialog("codex_ask_1", { reply: "reject", message: "stop A", sessionID: "ses_A" }), true);
+    await waitFor(() => ofType(hub, "session.idle").some((x) => x.event.properties.sessionID === "ses_A"), "ses_A idle");
+    assert.equal(textOf(runner.messages("ses_A")[1]), "DENIED:stop A");
+    assert.deepEqual(runner.dialogs(), []);
+  } finally {
+    runner.abort("ses_A");
+    runner.abort("ses_B");
+  }
+});

@@ -1227,9 +1227,11 @@ telegramBridge = new TelegramBridge({
       return { version: VERSION, busyCount: activeIds.length, activeIds, degraded: false };
     },
     replyPermission: async ({ requestId, sessionID, dir, reply }) => {
-      const bridged = claude.dialogOf(requestId);
-      if (bridged) return claude.replyDialog(requestId, { reply }) ? { ok: true } : { ok: false, alreadyHandled: true };
-      const open = (await hub.collectDialogs({ alsoDirs: dir ? [dir] : [] }).catch(() => [])).find((e) => e?.id === requestId);
+      const bridged = claude.dialogOf(requestId, { sessionID });
+      if (bridged) return claude.replyDialog(requestId, { reply, sessionID: bridged.sessionID }) ? { ok: true } : { ok: false, alreadyHandled: true };
+      const open = (await hub.collectDialogs({ alsoDirs: dir ? [dir] : [] }).catch(() => [])).find(
+        (e) => e?.id === requestId && (!sessionID || !e?.sessionID || e.sessionID === sessionID),
+      );
       if (!open) return { ok: false, alreadyHandled: true };
       await OC.replyPermission({ directory: open.directory ?? open.dir ?? dir ?? undefined, sessionID: open.sessionID ?? sessionID, requestID: requestId, reply, timeoutMs: DEFAULT_OPTS.timeoutMs });
       return { ok: true };
@@ -4428,7 +4430,8 @@ async function dialogReplyRoute({ req, res, url, user, admin, match }) {
   // FEAT-18.4: a request of the Claude permission bridge — answered into the
   // live CLI (control_response). Tenants: only a dialog of their own folder;
   // the tenant CLI stays --restricted + jail, so «Разрешить» adds no right.
-  const bridged = m[1] === "permission" ? claude.dialogOf(m[2]) : null;
+  const reqSid = url.searchParams.get("sessionID") || null;
+  const bridged = m[1] === "permission" ? claude.dialogOf(m[2], { sessionID: reqSid }) : null;
   if (bridged) {
     if (!admin && !dirAllowed(user, bridged.dir)) {
       req.resume();
@@ -4441,7 +4444,11 @@ async function dialogReplyRoute({ req, res, url, user, admin, match }) {
       body = JSON.parse(raw.toString("utf8"));
     } catch {}
     if (!["once", "always", "reject"].includes(body?.reply)) return sendJson(res, 400, { error: "bad reply" });
-    if (!claude.replyDialog(m[2], { reply: body.reply, message: typeof body?.message === "string" ? body.message : null })) return sendJson(res, 410, { error: "dialog is gone" });
+    const bodySid = typeof body?.sessionID === "string" && body.sessionID ? body.sessionID : null;
+    const target = bodySid && bodySid !== bridged.sessionID ? claude.dialogOf(m[2], { sessionID: bodySid }) : bridged;
+    if (!target || (!admin && !dirAllowed(user, target.dir))) return sendJson(res, 404, { error: "dialog not found" });
+    if (!claude.replyDialog(m[2], { reply: body.reply, message: typeof body?.message === "string" ? body.message : null, sessionID: target.sessionID })) return sendJson(res, 410, { error: "dialog is gone" });
+    telegramBridge?.markHandledFromPortal(m[2], { sessionID: target.sessionID }).catch(() => {});
     return sendJson(res, 200, { ok: true });
   }
   if (OC.api === "v2") {
@@ -4449,7 +4456,7 @@ async function dialogReplyRoute({ req, res, url, user, admin, match }) {
     // ответ формы — {answer:{...}} (Э5). Адрес диалога — из открытых диалогов хаба
     // (для админа тоже: ?directory клиента не доверенный якорь).
     // BUG-260: ?directory= клиента — только подсказка, где искать (без веера по всем папкам)
-    const open = (await hub.collectDialogs({ alsoDirs: [url.searchParams.get("directory")] })).find((e) => e?.id === m[2] && (admin || dirAllowed(user, e.directory ?? e.dir)));
+    const open = (await hub.collectDialogs({ alsoDirs: [url.searchParams.get("directory")] })).find((e) => e?.id === m[2] && (!reqSid || !e?.sessionID || e.sessionID === reqSid) && (admin || dirAllowed(user, e.directory ?? e.dir)));
     if (!open) {
       req.resume();
       return sendJson(res, 404, { error: "dialog not found" });
@@ -4473,6 +4480,7 @@ async function dialogReplyRoute({ req, res, url, user, admin, match }) {
       } else {
         await OC.rejectQuestion({ directory: dir, sessionID: open.sessionID, formID: m[2], message: body?.message, timeoutMs: DEFAULT_OPTS.timeoutMs });
       }
+      telegramBridge?.markHandledFromPortal(m[2], { sessionID: open.sessionID }).catch(() => {});
       return sendJson(res, 200, { ok: true });
     } catch (err) {
       return ocUpstreamError(res, err, `dialog.${m[1]}`);
