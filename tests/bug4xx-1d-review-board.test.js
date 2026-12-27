@@ -2,7 +2,7 @@
 // BUG-427, BUG-428, BUG-430, BUG-431, BUG-432, BUG-433 (backend / snapshot / routes / verify / review).
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -108,6 +108,37 @@ describe("BUG-427: snapshotTree handles staged git mv / git rm cleanly", () => {
       const det2 = await svc.detail("u1", item.id, { untrusted: false });
       assert.equal(det2.stale, null);
       assert.ok(det2.fileList.some((f) => f.path === "new.js"));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(storeDir, { recursive: true, force: true });
+    }
+  });
+
+  test("snapshotTree preserves .git/index mtime so same-size racy-git edits are detected", async () => {
+    const { dir, git } = initRepo();
+    const storeDir = mkdtempSync(path.join(tmpdir(), "th-bug4xx-racy-"));
+    try {
+      git("config", "core.checkStat", "minimal");
+      const oldPath = path.join(dir, "old.js");
+      const idxPath = path.join(dir, ".git", "index");
+      const pastSec = Math.floor(Date.now() / 1000) - 5;
+      // Backdate both old.js and .git/index to the same past second, then edit
+      // old.js with identical byte length and identical mtime (racy-git case).
+      utimesSync(oldPath, pastSec, pastSec);
+      git("add", "old.js");
+      utimesSync(idxPath, pastSec, pastSec);
+      const repo = await openRepo(dir, { untrusted: false });
+      const baseSnap = await snapshotTree(repo, {
+        objDir: path.join(storeDir, "obj"),
+        tmpDir: path.join(storeDir, "tmp"),
+      });
+      writeFileSync(oldPath, "export const x = 2;\n");
+      utimesSync(oldPath, pastSec, pastSec);
+      const nextSnap = await snapshotTree(repo, {
+        objDir: path.join(storeDir, "obj"),
+        tmpDir: path.join(storeDir, "tmp"),
+      });
+      assert.notEqual(nextSnap.tree, baseSnap.tree, "racy same-size edit must produce a new tree");
     } finally {
       rmSync(dir, { recursive: true, force: true });
       rmSync(storeDir, { recursive: true, force: true });
