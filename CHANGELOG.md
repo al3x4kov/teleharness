@@ -6,6 +6,14 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.27.11] — 2026-12-28
+
+Patch release fixing cross-worktree Codex approval `request_id` collisions and adding session-scoped approval routing across `ClaudeRunner`, HTTP permission replies, and the Telegram bridge.
+
+### Fixed
+- **Crypto-unique Codex approval `request_id` (`lib/codex-shim.mjs`, `f9a9b64`).** Replaced the per-process `codex_ask_${++askSeq}` counter with `codex_ask_<16hex>_<seq>` (`randomBytes(8).toString("hex")`) so parallel Codex threads in separate worktrees never emit colliding approval IDs.
+- **Session-scoped approval routing (`lib/claude.js`, `server.js`, `lib/telegram-bridge.js`, `f9a9b64`).** Added optional `sessionID` scoping to `ClaudeRunner.dialogOf()`, `ClaudeRunner.replyDialog()`, `POST /permission/:id/reply` (`?sessionID=` / `body.sessionID`), the Telegram `replyPermission` hook, and `TelegramBridge.markHandledFromPortal()`, ensuring an approval or portal resolution for one session can never route to or clear another session's pending dialog even if IDs collide.
+
 ## [2.27.10] — 2026-12-27
 
 Patch release applying Dependabot security & maintenance updates (including `dompurify 3.5.2` hardening, Docker base image digests, and Temporal worker dependencies) and fixing two cross-platform CI race bugs on macOS and Windows.
