@@ -6,6 +6,22 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.27.10] — 2026-12-27
+
+Patch release applying Dependabot security & maintenance updates (including `dompurify 3.5.2` hardening, Docker base image digests, and Temporal worker dependencies) and fixing two cross-platform CI race bugs on macOS and Windows.
+
+### Security
+- **DOMPurify hardening (`package-lock.json`, PR #30).** Updated `dompurify` (`3.5.1 → 3.5.2`), incorporating upstream `SAFE_FOR_TEMPLATES` bypass and Trusted Types hardening fixes.
+
+### Changed
+- **Frontend & optional dependencies (`package-lock.json`, PR #30, `61161e0`).** Updated `marked` (`18.4.2 → 18.4.4`) and `patchright-core` (`1.66.0 → 1.66.1`), keeping `patchright-core` exclusively in `optionalDependencies`.
+- **Docker base image digests (`Dockerfile`, PR #29).** Refreshed SHA-256 digests for `node:22-trixie-slim`, `debian:trixie-slim`, and `python:3.12-slim-trixie` while preserving the Node 22 LTS and Python 3.12 pins.
+- **Temporal worker dependencies (`worker/temporal/requirements.txt`, PR #31).** Updated `psycopg` and `psycopg-binary` (`3.3.10 → 3.3.11`), `protobuf` (`7.37.0 → 7.37.1`), and `types-protobuf` (`7.35.1.20261215 → 7.37.0.20261223`) while preserving the `nexus-rpc==1.6.0` pin.
+
+### Fixed
+- **Review snapshot racy-git detection on macOS (`lib/review-snapshot.js`, `20eb0f0`).** Preserved `.git/index` mtime (floored to whole seconds) on the temporary snapshot index copy so git racy-git protection still re-hashes same-second, same-size edits on 1-second mtime filesystems and macOS git.
+- **ACP `finishHungAcp` teardown race on Windows (`lib/claude.js`, `8988040`).** Ignored late `is_error` disconnect results emitted by the ACP shim during `acp-release` teardown (when Windows `taskkill /T /F` terminates the child ACP binary before the shim), preventing the already-streamed assistant answer from being wiped by `dropText()`.
+
 ## [2.27.9] — 2026-12-20
 
 Patch release updating frontend, Temporal worker, and GitHub Actions dependencies from Dependabot and stabilizing a timing-sensitive Windows CI hub retry test.
