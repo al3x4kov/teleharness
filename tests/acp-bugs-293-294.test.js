@@ -98,6 +98,9 @@ for await (const line of readline.createInterface({ input: process.stdin })) {
         rawOutput: "ok",
       });
       upd({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Готово, выберите вариант." } });
+      if (textBlock.includes("EMIT_DISCONNECT_ON_EOF")) {
+        process.stdin.once("end", () => process.exit(1));
+      }
       continue;
     }
 
@@ -310,6 +313,32 @@ test("BUG-294 e2e: серверный watchdog acpPostAnswerIdleMs авто-за
     assert.equal(assts.length, 2);
     assert.ok(assts[1].parts.filter((p) => p.type === "text").map((p) => p.text).join("").includes("loaded=no"));
     assert.ok(events.some((e) => e.type === "teleharness.notice" && e.properties?.sessionID === sidHung), "сторож должен уведомить через teleharness.notice");
+  } finally {
+    runner.shutdown();
+    await runner.flushNow();
+    await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 30 });
+  }
+});
+
+test("BUG-294 regression (Windows teardown): finishHungAcp сохраняет ответ даже если ACP-процесс успел выдать disconnect is_error", async () => {
+  const dir = await setupFakeAcpEnv("teleharness-bug294-winrace-");
+  const events = [];
+  const runner = makeRunner(dir, events);
+  try {
+    const sid = "ses_bug294_winrace";
+    await sendAcp(runner, dir, sid, "HANG_AFTER_ANSWER EMIT_DISCONNECT_ON_EOF");
+    await waitFor(() => {
+      const live = runner.liveness()[sid];
+      return live?.hasAnswerText === true && (live.activeTasks?.length ?? 0) === 0;
+    });
+    assert.equal(runner.finishHungAcp(sid), true);
+    await waitFor(() => events.some((e) => e.type === "session.idle" && e.properties?.sessionID === sid), 8000);
+    const assts = runner.messages(sid).filter((m) => m.info.role === "assistant");
+    assert.equal(assts.length, 1);
+    const text = assts[0].parts.filter((p) => p.type === "text").map((p) => p.text).join("\n");
+    assert.ok(text.includes("Готово, выберите вариант."), `ответ потерян при teardown disconnect: ${text}`);
+    assert.ok(!text.includes("Процесс ACP завершился"), `ошибка teardown не должна затирать ответ: ${text}`);
+    assert.equal(assts[0].info?.turnError, undefined);
   } finally {
     runner.shutdown();
     await runner.flushNow();
