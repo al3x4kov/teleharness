@@ -6,6 +6,13 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.27.13] — 2026-12-31
+
+Security patch release updating transitive `ws` to `8.23.4` to resolve four high-severity WebSocket DoS vulnerabilities (version `2.27.13` also realigns the public release line with the production stream).
+
+### Security
+- **WebSocket DoS hardening (`package-lock.json`, `a791b78`).** Updated transitive `ws` (`8.23.1 → 8.23.4`, via `happy-dom`) to resolve `GHSA-8862-65x6-997w` (`CVE-2026-162250`), `GHSA-25qv-j4h4-x525` (`CVE-2026-162251`), `GHSA-w7p6-25gg-jppr` (`CVE-2026-162252`), and `GHSA-rx28-c24h-x234` (`CVE-2026-162253`).
+
 ## [2.27.11] — 2026-12-28
 
 Patch release fixing cross-worktree Codex approval `request_id` collisions and adding session-scoped approval routing across `ClaudeRunner`, HTTP permission replies, and the Telegram bridge.
