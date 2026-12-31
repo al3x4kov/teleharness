@@ -73,19 +73,27 @@ test("journalFile / findJournal / writeJournal: имя по дате перво�
   assert.deepEqual(readdirSync(path.dirname(f)), ["2026-11-12-ses_9.md"], "временных файлов не осталось");
 });
 
+async function waitUntil(pred, timeoutMs = 3000) {
+  const deadline = Date.now() + timeoutMs;
+  while (!pred() && Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 10));
+  }
+}
+
 test("JournalWriter: чат ещё не виден порталу — повтор, журнал первого хода не теряется", async () => {
   const zone = path.join(TMP, "zone3");
   let calls = 0;
   const w = new JournalWriter({ debounceMs: 5, resolve: async () => (++calls < 3 ? { retry: true } : { zoneRoot: zone, title: "t", dir: "d", messages: MESSAGES }) });
   w.note(JSON.stringify({ type: "session.idle", properties: { sessionID: "ses_new" } }));
-  await new Promise((r) => setTimeout(r, 120));
+  await waitUntil(() => Boolean(w.fileOf("ses_new")));
   assert.equal(calls, 3);
   assert.ok(w.fileOf("ses_new"), "после повторов журнал записан");
   // чат так и не появился (удалён) — после трёх повторов попытки прекращаются
   let gone = 0;
   const w2 = new JournalWriter({ debounceMs: 2, resolve: async () => { gone++; return { retry: true }; } });
   w2.schedule("ses_gone");
-  await new Promise((r) => setTimeout(r, 120));
+  await waitUntil(() => gone >= 4);
+  await new Promise((r) => setTimeout(r, 50));
   assert.equal(gone, 4, "первая попытка и три повтора");
 });
 
@@ -132,7 +140,8 @@ test("JournalWriter: конец хода → журнал записан; доч
   w.note(JSON.stringify({ type: "session.idle", properties: { sessionID: "ses_child" } }));
   w.note(JSON.stringify({ type: "session.idle", properties: { sessionID: "ses_nozone" } }));
   w.note("не json session.idle");
-  await new Promise((r) => setTimeout(r, 60));
+  await waitUntil(() => asked.length >= 3 && Boolean(w.fileOf("ses_1")));
+  await new Promise((r) => setTimeout(r, 30));
   assert.deepEqual(asked.sort(), ["ses_1", "ses_child", "ses_nozone"]);
   const f = w.fileOf("ses_1");
   assert.ok(f && existsSync(f));
