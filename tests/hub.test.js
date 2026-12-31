@@ -433,7 +433,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // per-directory /session/status, per-directory /permission + /question
 // listings (all four are directory-scoped), and per-session message lists
 // for GET /session/:id/message (the replay sweep reads tails from there).
-function startAbortUpstream({ sessionList = [], statusByDir = {}, permissionByDir = {}, questionByDir = {}, messagesById = {} } = {}) {
+function startAbortUpstream({ sessionList = [], statusByDir = {}, permissionByDir = {}, questionByDir = {}, messagesById = {}, postDelayMs = 0 } = {}) {
   const posts = [];
   const sseResponses = [];
   const sseWaiters = [];
@@ -444,8 +444,13 @@ function startAbortUpstream({ sessionList = [], statusByDir = {}, permissionByDi
       req.on("data", (c) => chunks.push(c));
       req.on("end", () => {
         posts.push({ url: req.url, path: url.pathname, body: Buffer.concat(chunks).toString("utf8") });
-        res.writeHead(200, { "content-type": "application/json" });
-        res.end("true");
+        const finish = () => {
+          if (res.writableEnded || res.destroyed) return;
+          res.writeHead(200, { "content-type": "application/json" });
+          res.end("true");
+        };
+        if (postDelayMs > 0) setTimeout(finish, postDelayMs);
+        else finish();
       });
       return;
     }
@@ -1126,6 +1131,27 @@ test("FEAT-20.2: stall abort emits teleharness.turn.stalled once, after the abor
   assert.equal(seen.length, 1, "one stalled event per stall");
   assert.equal(seen[0].properties.sessionID, "ses_st");
   assert.ok(seen[0].properties.silentMs >= 100);
+});
+
+test("stall watchdog single-flight: slow abort (> stallTickMs) does not double-abort or double-emit turn.stalled", async () => {
+  const up = startAbortUpstream({ postDelayMs: 120 });
+  const hub = new EventHub({ stallAbortMs: 80, stallTickMs: 25 });
+  const seen = [];
+  hub.onEvent((data) => { if (data.includes("teleharness.turn.stalled")) seen.push(JSON.parse(data)); });
+  hub.start(await up.base);
+  cleanups.push(async () => {
+    hub.stop();
+    await up.close();
+  });
+  await sleep(120);
+  up.emitSse(JSON.stringify({ type: "session.status", properties: { sessionID: "ses_slow", status: { type: "busy" } } }));
+  const deadline = Date.now() + 2000;
+  while (seen.length === 0 && Date.now() < deadline) await sleep(20);
+  await sleep(120);
+  const aborts = up.posts.filter((p) => p.path === "/session/ses_slow/abort");
+  assert.equal(aborts.length, 1, "only one abort POST even when abort latency exceeds stallTickMs");
+  assert.equal(seen.length, 1, "only one turn.stalled event per stall");
+  assert.equal(seen[0].properties.sessionID, "ses_slow");
 });
 
 test("FEAT-20.2: broadcastToUser reaches only that user's streams, without ring replay", async () => {
