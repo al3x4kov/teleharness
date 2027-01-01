@@ -6,6 +6,14 @@ and is shown in Settings → About.
 
 ## [Unreleased]
 
+## [2.27.14] — 2027-01-01
+
+Patch release preventing overlapping EventHub watchdog sweeps from emitting duplicate stall aborts or dialog expirations and eliminating a macOS CI timer flake in `chat-journal` tests.
+
+### Fixed
+- **Watchdog in-flight guards (`lib/hub.js`, `tests/hub.test.js`, `3f10b10`).** Added per-ID `#aborting` and `#expiring` in-flight sets to `EventHub.#abortStalled()` and `EventHub.#expireDialogs()` so overlapping `setInterval` watchdog ticks while an upstream abort/reject request is in flight cannot emit duplicate aborts, dialog rejections, or `turn.stalled` events.
+- **Deterministic chat-journal retry tests (`tests/chat-journal.test.js`, `b33dbd5`).** Replaced fixed sleeps with `waitUntil` polling in `JournalWriter` tests to eliminate timer-driven macOS CI flakiness.
+
 ## [2.27.13] — 2026-12-31
 
 Security patch release updating transitive `ws` to `8.23.4` to resolve four high-severity WebSocket DoS vulnerabilities (version `2.27.13` also realigns the public release line with the production stream).
